@@ -1,8 +1,8 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
 import { FACTIONS, REGION_IDS, REGIONS, UNIONS } from '../game/data';
-import { canMarch, isWinter, lands, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
-import type { GameState, RegionId } from '../game/types';
+import { canMarch, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
+import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { Icon } from './Icon';
 import { Legend } from './Legend';
@@ -40,7 +40,7 @@ const Lands = memo(({ game }: { game: GameState }) => {
     return union !== undefined && game.unions.includes(union);
   };
   const outline = (id: RegionId) => {
-    const own = game.regions[id].owner === 'R';
+    const own = game.regions[id].owner === me(game);
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 };
     if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4, strokeDasharray: '10 6' };
     // земля, на которую нажали: обводим, чтобы были видны её границы
@@ -93,9 +93,11 @@ interface Props {
   onToggleBare: () => void;
   onTap: (id: RegionId) => void;
   onOpenLog: () => void;
+  /** Имена игроков в игре по сети. */
+  names?: Partial<Record<FactionId, string>>;
 }
 
-export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
+export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const view = useMapView(
     svg,
@@ -128,7 +130,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
                   key={id}
                   {...line(game.selected!, id)}
                   className="order"
-                  stroke={game.regions[id].owner === 'R' ? MOVE : ATTACK}
+                  stroke={game.regions[id].owner === me(game) ? MOVE : ATTACK}
                   strokeWidth={3.5 * k}
                 />
               ))}
@@ -138,7 +140,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
                 id={id}
                 region={game.regions[id]}
                 unit={k}
-                dim={game.mode === 'march' && game.regions[id].owner === 'R' && !canMarch(game, id)}
+                dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
                 snow={id === 'rus' && isWinter(game)}
               />
             ))}
@@ -146,7 +148,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
         )}
       </svg>
 
-      {!bare && <Legend game={game} />}
+      {!bare && <Legend game={game} names={names} />}
       <div className={bare ? 'zoom bare' : 'zoom'}>
         {!bare && (
           <>

@@ -159,6 +159,21 @@ export const neighborMap = (edges: [RegionId, RegionId][]) => {
 export const NEIGHBORS = neighborMap([...LAND_EDGES, ...SEA_EDGES]);
 
 export const CAPITAL: RegionId = 'fra';
+/** Столицы держав: туда уходят нераспределённые рекруты. */
+export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
+  R: 'fra',
+  GBR: 'gbr',
+  AUT: 'aut',
+  PRU: 'pru',
+  RUS: 'rus',
+  ESP: 'spa',
+  OTT: 'ott',
+};
+/** За кого можно играть в каждом сценарии. */
+export const PLAYABLE: Record<ScenarioId, FactionId[]> = {
+  europe: ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT'],
+  egypt: ['R', 'OTT'],
+};
 
 /** Земли Египетского похода: Тулон (Франция), Египет, Палестина, Сирия, Мекка с Мединой и остальная Османская империя. */
 const EAST: RegionId[] = ['fra', 'egy', 'pal', 'syr', 'hej', 'ott'];

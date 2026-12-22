@@ -7,9 +7,11 @@ interface Props {
   onResume: () => void;
   onNew: (scenario: ScenarioId) => void;
   onRules: () => void;
+  /** Нет — сервер не настроен, кнопки нет. */
+  onOnline?: () => void;
 }
 
-export function TitleScreen({ hasSave, bests, onResume, onNew, onRules }: Props) {
+export function TitleScreen({ hasSave, bests, onResume, onNew, onRules, onOnline }: Props) {
   const records = [
     bests.europe !== null && `Европа — ${bests.europe}`,
     bests.egypt !== null && `Египет — ${bests.egypt}`,
@@ -38,6 +40,11 @@ export function TitleScreen({ hasSave, bests, onResume, onNew, onRules }: Props)
       <button className="big sec" onClick={() => onNew('egypt')}>
         🐫 Египетский поход
       </button>
+      {onOnline && (
+        <button className="big sec" onClick={onOnline}>
+          🌐 Игра по сети
+        </button>
+      )}
       <button className="big sec" onClick={onRules}>
         📜 Как играть
       </button>

@@ -17,6 +17,11 @@ France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ott
 Mecca and Medina are optional: across the Red Sea from Egypt, they add recruits. Run out of turns and Roman
 sails home for 18 Brumaire.
 
+**Online multiplayer:** create a room, send the link, everyone picks a power (Roman, Britain, Austria, Prussia,
+Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan), the computer plays the rest. Players move in turn,
+then the computer. The last power standing, or the one that takes every land, wins. The server runs the same engine,
+so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
+
 ## Commands
 
 ```sh
@@ -40,7 +45,11 @@ src/
   components/   interface
   assets/       portrait and land outlines
   styles/
+  net/          online.ts — rooms and the WebSocket connection
 tools/map/      scripts that built the map
+server/         Cloudflare Worker: one Durable Object per room
+  src/room.ts     room rules: seats, powers, whose turn
+  src/index.ts    HTTP and WebSocket, storage
 ```
 
 To change the balance, edit `BALANCE` in `src/game/data.ts` (lands, neighbours and unions are there too);
@@ -50,6 +59,19 @@ the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode w
 
 Every push to `main` runs the tests and deploys the site (`.github/workflows/deploy.yml`) to
 https://ayloryd.github.io/roman-conquest/. GitHub Pages is set to Settings → Pages → Source → **GitHub Actions**.
+
+The multiplayer server is a Cloudflare Worker (the free plan is enough):
+
+```sh
+cd server
+npm install
+npx wrangler dev      # local server on http://localhost:8787
+npx wrangler login    # once
+npx wrangler deploy   # prints the server URL
+```
+
+The site finds the server through `VITE_SERVER_URL` at build time (set in `deploy.yml`; for local play
+`VITE_SERVER_URL=http://localhost:8787 npm run dev`). Without it the online button is hidden.
 
 ## Map
 

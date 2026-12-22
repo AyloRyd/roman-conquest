@@ -95,6 +95,14 @@ export interface LogEntry {
 
 export interface GameState {
   scenario: ScenarioId;
+  /** Державы, за которые играют люди, по порядку ходов; первая всегда Роман. */
+  players: FactionId[];
+  /** Чей сейчас ход: номер в players. */
+  current: number;
+  /** Игроки, потерявшие все земли. */
+  out: FactionId[];
+  /** Кто победил в игре на нескольких. */
+  winner: FactionId | null;
   /** Сюжетные сцены, которые уже случились. */
   flags: string[];
   /** Сюжетные окна в очереди: первое показано. */
@@ -126,7 +134,7 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'new'; seed: number; scenario?: ScenarioId }
+  | { type: 'new'; seed: number; scenario?: ScenarioId; players?: FactionId[] }
   | { type: 'tap'; region: RegionId }
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }

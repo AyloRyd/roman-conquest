@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { FACTIONS, UNIONS } from '../game/data';
 import { lands } from '../game/engine';
-import type { GameState } from '../game/types';
+import type { FactionId, GameState } from '../game/types';
 
-export function Legend({ game }: { game: GameState }) {
+export function Legend({ game, names = {} }: { game: GameState; names?: Partial<Record<FactionId, string>> }) {
   const [open, setOpen] = useState(() => window.innerWidth > 600);
   const alive = [...new Set(lands(game).map((id) => game.regions[id].owner))];
   return (
@@ -16,6 +16,7 @@ export function Legend({ game }: { game: GameState }) {
           <div key={id}>
             <i style={{ background: FACTIONS[id].color }} />
             {id === 'R' ? 'Роман' : FACTIONS[id].name}
+            {names[id] && <small> · {names[id]}</small>}
           </div>
         ))}
         {game.unions.map((id) => (

@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, REGIONS, UNIONS } from '../game/data';
-import { isWinter, marchSize, unionOf } from '../game/engine';
+import { isWinter, marchSize, me, unionOf } from '../game/engine';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
 const amountLabel = (game: GameState) =>
@@ -13,15 +13,16 @@ const Card = ({ owner, children }: { owner: FactionId; children: ReactNode }) =>
   </>
 );
 
-function Info({ game }: { game: GameState }) {
+function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | null; waiting?: ReactNode }) {
   if (game.over) return <div className="txt">Игра окончена. Нажми ☰, чтобы начать заново.</div>;
+  const f = me(game);
 
   const land = (id: RegionId, extra: ReactNode) => {
     const { owner, troops } = game.regions[id];
     const union = unionOf(id);
     return (
       <Card owner={owner}>
-        <b>{REGIONS[id].name}</b> · {owner === 'R' ? 'твоя земля' : FACTIONS[owner].name}
+        <b>{REGIONS[id].name}</b> · {owner === viewer ? 'твоя земля' : FACTIONS[owner].name}
         <br />
         🪖 {troops} · 📈 +{REGIONS[id].income}
         {union && (game.unions.includes(union) ? ` · 🦅 ${UNIONS[union].name}` : ` · часть: ${UNIONS[union].name}`)}
@@ -41,22 +42,23 @@ function Info({ game }: { game: GameState }) {
     );
   }
   if (game.viewed) return land(game.viewed, game.viewed === 'rus' && isWinter(game) && ' · ❄️ зима: −35% армии при атаке');
+  if (waiting) return <Card owner={f}>{waiting}</Card>;
   if (game.mode === 'march')
     return (
-      <Card owner="R">
+      <Card owner={f}>
         <b>Поход</b>
         <br />
         Нажми на свою землю с армией больше 1
       </Card>
     );
   return game.reserve > 0 ? (
-    <Card owner="R">
+    <Card owner={f}>
       <b>Набор войск</b> · в резерве {game.reserve}
       <br />
-      Нажимай на свои синие земли
+      Нажимай на свои {f === 'R' ? 'синие ' : ''}земли
     </Card>
   ) : (
-    <Card owner="R">
+    <Card owner={f}>
       <b>Резерв пуст</b>
       <br />
       Переключись на «Поход»
@@ -64,25 +66,35 @@ function Info({ game }: { game: GameState }) {
   );
 }
 
-export function BottomPanel({ game, dispatch }: { game: GameState; dispatch: Dispatch<Action> }) {
+interface Props {
+  game: GameState;
+  dispatch: Dispatch<Action>;
+  /** Игра по сети: чья держава у этого экрана. */
+  viewer?: FactionId | null;
+  /** Ходит другой игрок: что показать вместо подсказок; кнопки неактивны. */
+  waiting?: ReactNode;
+}
+
+export function BottomPanel({ game, dispatch, viewer = me(game), waiting }: Props) {
+  const off = !!waiting;
   return (
     <footer className="panel">
       <div className="info">
-        <Info game={game} />
+        <Info game={game} viewer={viewer} waiting={waiting} />
       </div>
       <div className="actions">
         <div className="seg">
-          <button className={game.mode === 'deploy' ? 'on' : ''} onClick={() => dispatch({ type: 'mode', mode: 'deploy' })}>
+          <button disabled={off} className={game.mode === 'deploy' ? 'on' : ''} onClick={() => dispatch({ type: 'mode', mode: 'deploy' })}>
             🪖 Набор
           </button>
-          <button className={game.mode === 'march' ? 'on' : ''} onClick={() => dispatch({ type: 'mode', mode: 'march' })}>
+          <button disabled={off} className={game.mode === 'march' ? 'on' : ''} onClick={() => dispatch({ type: 'mode', mode: 'march' })}>
             ⚔️ Поход
           </button>
         </div>
-        <button className="step-btn" aria-label="Сколько войск" onClick={() => dispatch({ type: 'cycleAmount' })}>
+        <button disabled={off} className="step-btn" aria-label="Сколько войск" onClick={() => dispatch({ type: 'cycleAmount' })}>
           {amountLabel(game)}
         </button>
-        <button className="end-btn" onClick={() => dispatch({ type: 'endTurn' })}>
+        <button disabled={off} className="end-btn" onClick={() => dispatch({ type: 'endTurn' })}>
           Конец хода ▶
         </button>
       </div>

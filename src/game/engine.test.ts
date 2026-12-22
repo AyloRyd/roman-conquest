@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, NEIGHBORS, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
-import { canMarch, fleetLost, goalsTaken, income, marchSize, neighbors, newGame, ownedBy, reduce } from './engine';
+import { canMarch, fleetLost, goalsTaken, income, marchSize, me, neighbors, newGame, ownedBy, reduce } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -218,3 +218,50 @@ it('баланс Египта: бот выигрывает не всегда, н
   expect(rate).toBeGreaterThan(0.2);
   expect(rate).toBeLessThan(0.8);
 }, 60_000);
+
+describe('игра на нескольких', () => {
+  const duel = () => newGame(5, 'europe', ['R', 'GBR']);
+
+  it('игроки ходят по очереди, компьютер — после последнего', () => {
+    const s = duel();
+    expect(me(s)).toBe('R');
+    const gbr = play(s, { type: 'endTurn' });
+    expect(gbr).toMatchObject({ turn: 1, current: 1 });
+    expect(me(gbr)).toBe('GBR');
+    expect(gbr.reserve).toBe(income(gbr, 'GBR'));
+    const next = play(gbr, { type: 'endTurn' });
+    expect(next).toMatchObject({ turn: 2, current: 0 });
+  });
+
+  it('ходящий распоряжается только своими землями', () => {
+    const gbr = play(duel(), { type: 'endTurn' });
+    expect(play(gbr, tap('fra')).regions.fra.troops).toBe(gbr.regions.fra.troops);
+    expect(play(gbr, tap('gbr')).regions.gbr.troops).toBe(gbr.regions.gbr.troops + 1);
+  });
+
+  it('компьютер не ходит за державу игрока', () => {
+    let s = duel();
+    s.regions.gbr.troops = 90;
+    s.regions.por.troops = 90;
+    for (let i = 0; i < 12; i++) s = play(s, { type: 'endTurn' });
+    expect(s.regions.fra.owner).toBe('R');
+    expect(ownedBy(s, 'GBR')).toEqual(expect.arrayContaining(['gbr', 'por']));
+  });
+
+  it('держава без земель выбывает, последняя оставшаяся побеждает', () => {
+    let s = play(duel(), { type: 'endTurn' });
+    s.regions.gbr.troops = 1;
+    s.regions.por = { owner: 'R', troops: 5 };
+    s.regions.fra.troops = 80;
+    s = play(s, { type: 'endTurn' });
+    s = play(s, { type: 'mode', mode: 'march' }, tap('fra'), tap('gbr'));
+    expect(s.regions.gbr.owner).toBe('R');
+    expect(s).toMatchObject({ over: true, winner: 'R', out: ['GBR'] });
+  });
+
+  it('в Египте султан побеждает, если Роман не успел', () => {
+    let s = newGame(2, 'egypt', ['R', 'OTT']);
+    for (let i = 0; i < 40 && !s.over; i++) s = play(s, { type: 'endTurn' });
+    expect(s).toMatchObject({ over: true, winner: 'OTT' });
+  });
+});

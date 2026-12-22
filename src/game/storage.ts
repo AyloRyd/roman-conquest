@@ -21,7 +21,9 @@ export const loadGame = (): GameState | null =>
   attempt(() => {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as GameState | null;
     const valid = s && REGION_IDS.every((id) => s.regions[id]) && Array.isArray(s.unions) && Array.isArray(s.stories) && s.scenario;
-    return valid && !s.over ? { ...s, notice: null } : null;
+    // сохранения до игры на нескольких: один игрок, Роман
+    const solo: Partial<GameState> = { players: ['R'], current: 0, out: [], winner: null };
+    return valid && !s.over ? { ...solo, ...s, notice: null } : null;
   }, null);
 
 export const loadBest = (scenario: ScenarioId) => attempt(() => Number(localStorage.getItem(BEST_KEY[scenario])) || null, null);
