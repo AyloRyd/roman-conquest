@@ -1,0 +1,270 @@
+import json, sys
+import numpy as np
+from shapely.geometry import shape, mapping, box, Polygon, MultiPolygon, Point
+from shapely.ops import unary_union, transform
+from shapely.geometry.polygon import orient
+
+H = sys.argv[1]
+WIN = box(-12, 33, 75, 82)
+
+
+def load(g):
+    g = shape(g)
+    parts = list(g.geoms) if hasattr(g, 'geoms') else [g]
+    good = []
+    for p in parts:
+        b = p.bounds
+        if b[2] - b[0] > 300:  # crosses antimeridian -> shift west part
+            p = transform(lambda x, y, z=None: (np.where(np.asarray(x) < -100, np.asarray(x) + 360, x), y), p)
+        if not p.is_valid:
+            if not p.intersects(WIN) or (p.bounds[2] - p.bounds[0]) > 250:
+                continue
+            p = p.buffer(0)
+        good.append(p)
+    return unary_union(good).intersection(WIN) if good else Polygon()
+
+
+hist = [(f['properties'].get('NAME'), f['properties'].get('SUBJECTO'), load(f['geometry']))
+        for f in json.load(open(H + '/world_1800.geojson'))['features'] if f['geometry']]
+hist = [(n, s, g) for n, s, g in hist if not g.is_empty]
+cnt = {f['properties']['name']: load(f['geometry']) for f in json.load(open(H + '/countries50.geojson'))['features']}
+land = unary_union([load(f['geometry']) for f in json.load(open(H + '/land50.geojson'))['features']])
+
+
+def Hn(names, cond=None):
+    return unary_union([g for n, s, g in hist if n in names and (cond is None or cond(n, s))])
+
+
+def C(*names):
+    for n in names:
+        assert n in cnt, n
+    return unary_union([cnt[n] for n in names])
+
+
+def NN(x0, y0, x1, y1):
+    return unary_union([g for n, s, g in hist if not n and box(x0, y0, x1, y1).contains(g.centroid)])
+
+
+# --- Rhine: everything west of it (outside the Batavian & Helvetic republics) was French by 1800
+RHINE = [(7.59, 47.56), (7.62, 47.9), (7.70, 48.3), (7.80, 48.58), (8.0, 48.8), (8.20, 48.97), (8.33, 49.05), (8.44, 49.32),
+         (8.46, 49.49), (8.40, 49.63), (8.36, 49.85), (8.27, 50.0), (7.90, 49.97), (7.75, 50.1), (7.62, 50.35), (7.35, 50.55),
+         (7.10, 50.74), (6.96, 50.94), (6.77, 51.23), (6.73, 51.43), (6.62, 51.66), (6.25, 51.84), (5.9, 51.85)]
+WEST_OF_RHINE = Polygon(RHINE + [(4.5, 51.85), (4.5, 47.3), (7.59, 47.3)]).buffer(0)
+
+RE = Hn(['Russian Empire'])
+OE = Hn(['Ottoman Empire'])
+# Russian Empire sub-regions (internal lines only; the empire's outer border is 1800's)
+crimea = unary_union([p for p in getattr(cnt['Russia'], 'geoms', [cnt['Russia']])
+                      if 32 < p.centroid.x < 37 and 44 < p.centroid.y < 46.5])
+m_ukr = unary_union([C('Ukraine', 'Moldova'), crimea]).buffer(0.01)
+m_bel = C('Belarus', 'Poland').buffer(0.01)
+m_lit = C('Lithuania').buffer(0.01)
+m_ost = C('Latvia', 'Estonia').buffer(0.01)
+# Ottoman split at the straits (Dardanelles / Marmara / Bosporus), not at modern borders
+EUROPE_SIDE = Polygon([(10, 50), (10, 30), (26.0, 30), (26.1, 39.6), (26.4, 40.25), (27.3, 40.6), (28.6, 40.95),
+                       (29.05, 41.05), (29.15, 41.3), (29.6, 50)])
+
+order = [
+    ('fra', unary_union([Hn(['France', 'Austrian Netherlands', 'Luxembourg']),
+                         Hn(['Kingdom of Sardinia'], lambda n, s: s == 'France'),
+                         unary_union([g for n, s, g in hist if n not in ('Batavian Republic', 'Helvetic Republic')]).intersection(WEST_OF_RHINE)])),
+    ('ned', Hn(['Batavian Republic'])),
+    ('swi', Hn(['Helvetic Republic'])),
+    ('spa', Hn(['Spain'])), ('por', Hn(['Portugal'])),
+    ('gbr', Hn(['United Kingdom', 'Kingdom of Ireland']) | NN(-9, 53, 0, 63)),
+    ('rhe', Hn(['Swabia', 'Bavaria', 'Baden', 'Württemberg', 'Saxony', 'Thuringia', 'Hohenzollern', 'Waldeck', 'Lippe-Detmold',
+                'Brunswick', 'Anhalt', 'Lübeck', 'Oldenburg', 'Bremen', 'Cuxhaven', 'Hamburg', 'Schaumburg-Lippe',
+                'Mecklenburg-Strelitz', 'Mecklenburg-Schwerin', 'Hanover'])),
+    ('ita', Hn(['Lombardy', 'Venetia', 'Parma', 'Papal States', 'Tuscany', 'Modena', 'Lucca', 'Massa', 'Pontremoli', 'Fivizzano'])
+     | Hn(['Kingdom of Sardinia'], lambda n, s: s != 'France')),
+    ('nap', Hn(['Kingdom of the Two Sicilies'])),
+    ('den', Hn(['Denmark-Norway', 'Holstein', 'Finnmark'])),
+    ('swe', Hn(['Sweden']) | NN(18, 57, 20, 59)),
+    ('pru', Hn(['Prussia'])),
+    ('aut', Hn(['Austrian Empire']) | NN(14, 44, 16, 46)),
+    ('ukr', RE.intersection(m_ukr)),
+    ('ost', RE.intersection(m_ost)),
+    ('lit', RE.intersection(m_lit)),
+    ('bel', RE.intersection(m_bel)),
+    ('rus', RE),  # remainder after the above are subtracted
+    ('bal', OE.intersection(EUROPE_SIDE)),
+    ('ott', OE.intersection(box(25, 33, 45, 43)).difference(EUROPE_SIDE) | NN(26, 35, 29, 37.5)),
+]
+REG = {}
+taken = Polygon()
+for k, g in order:
+    g = g.buffer(0).difference(taken)
+    REG[k] = g
+    taken = taken.union(g)
+
+
+# ---------- hand-corrected 1800 borders, following real rivers ----------
+import heapq
+from collections import defaultdict
+def _rivers():
+    adj=defaultdict(list); B=box(3,43,33,57); ends=[]
+    for fn in ('ne_10m_rivers_lake_centerlines','ne_10m_rivers_europe'):
+        for f in json.load(open(H+'/'+fn+'.geojson'))['features']:
+            if not f['geometry']: continue
+            g=shape(f['geometry'])
+            if not g.intersects(B): continue
+            for l in getattr(g,'geoms',[g]):
+                c=[(round(p[0],4),round(p[1],4)) for p in l.coords]
+                for a,b in zip(c,c[1:]):
+                    d=((a[0]-b[0])**2+(a[1]-b[1])**2)**.5
+                    adj[a].append((b,d)); adj[b].append((a,d))
+                ends+= [c[0],c[-1]]
+    nodes=list(adj); arr=np.array(nodes)
+    for e in set(ends):
+        d=np.hypot(arr[:,0]-e[0],arr[:,1]-e[1])
+        for i in np.where((d<.12)&(d>0))[0]:
+            adj[e].append((nodes[i],d[i]*4)); adj[nodes[i]].append((e,d[i]*4))
+    return adj,nodes,arr
+ADJ_,NODES,ARR=_rivers()
+def near(p):
+    d=np.hypot(ARR[:,0]-p[0],ARR[:,1]-p[1]); i=int(d.argmin()); return NODES[i],float(d[i])
+def river(*pts):
+    out=[]
+    for a,b in zip(pts,pts[1:]):
+        (s0,da),(t0,db)=near(a),near(b)
+        dist={s0:0}; prev={}; q=[(0,s0)]
+        while q:
+            d,u=heapq.heappop(q)
+            if u==t0: break
+            if d>dist[u]: continue
+            for v,w in ADJ_[u]:
+                if d+w<dist.get(v,1e9): dist[v]=d+w; prev[v]=u; heapq.heappush(q,(d+w,v))
+        straight=((a[0]-b[0])**2+(a[1]-b[1])**2)**.5
+        ok=t0 in dist
+        print('river',a,b,'snap',round(da,2),round(db,2),'ratio',round(dist[t0]/straight,2) if ok else 'NO PATH',file=sys.stderr)
+        path=[t0]
+        while path[-1]!=s0: path.append(prev[path[-1]])
+        out+=path[::-1]
+    return out
+def poly(*parts):
+    c=[]
+    for p in parts: c+=p
+    return Polygon(c).buffer(0)
+def assign(k,g):
+    for j in REG:
+        if j!=k: REG[j]=REG[j].difference(g)
+    REG[k]=REG[k].union(g)
+
+admin=[f for f in json.load(open(H+'/ne_10m_admin_1_states_provinces.geojson'))['features'] if f['properties']['admin']=='Netherlands']
+NLp={f['properties']['name']:shape(f['geometry']).buffer(0) for f in admin}
+
+# Prussia / Russia (1795): Memelland, then the Neman to Grodno, then south to Nemirow on the Bug
+PR_RU=[(20.9,55.87),(21.05,55.87),(21.35,55.82),(21.37,55.70),(21.57,55.52),(21.68,55.38),(22.05,55.32),(22.10,55.22),(22.58,55.08)] \
+  + river((22.77,55.07),(23.85,54.89)) + river((23.95,54.75),(23.80,53.72)) \
+  + [(23.72,53.60),(23.80,53.40),(23.92,53.15),(23.88,52.93),(23.65,52.75),(23.45,52.50)]
+BUG_N=river((23.20,52.29),(21.55,52.58))           # Bug, Nemirow -> Kamienczyk
+VIST=[(21.35,52.32),(21.20,52.10)]+river((21.22,52.05),(21.28,51.86))
+PILICA=river((21.28,51.86),(19.68,50.50))
+PR_AT=BUG_N+VIST+PILICA+[(19.45,50.32),(19.22,50.05)]
+PRZ=poly(PR_RU,PR_AT,[(18.95,50.10),(18.6,50.6),(18.3,52),(18.3,54.0),(20,54.4),(20.6,55.1),(20.9,55.5)])
+# Austria / Russia: Bug up to Sokal, watershed, Zbruch, Dniester
+AT_RU=river((23.20,52.29),(23.60,51.50),(24.03,50.80))+[(24.10,50.62),(24.45,50.55),(24.80,50.33),(25.18,50.15),(25.45,50.00),(25.85,49.88),(26.05,49.72),
+  (26.17,49.53),(26.22,49.30),(26.18,49.05),(26.28,48.80),(26.38,48.56)]
+# Bukovina (Austrian since 1775)
+BUK=[(26.05,48.52),(26.12,48.35),(26.30,48.20),(26.45,47.98),(26.30,47.70),(26.22,47.50),(25.85,47.45),(25.60,47.25),(25.10,47.40)]
+ATZ=poly(AT_RU,BUK,[(24.5,47.9),(23,49.0),(20.5,49.5),(19.3,49.8)],PR_AT[::-1])
+# Ottoman / Russia: the Dniester (1792)
+DN=[(26.38,48.56)]+river((26.60,48.50),(30.25,46.35))+[(30.50,46.08),(30.9,45.9)]
+RU_S=poly(DN,[(31.2,46.6),(30.5,48.5),(28,49.6),(26.4,49.5),(26.22,49.30),(26.18,49.05),(26.28,48.80)])
+OT_N=poly(DN,[(30.2,45.2),(28.8,45.4),(27.5,46.5),(26.45,47.98),(26.30,48.20),(26.12,48.35),(26.05,48.52)])
+strays=REG['pru'].intersection(box(20.9,52,27,57)).difference(PRZ)
+EASTSTRIP=poly(PR_RU,[(23.20,52.29)],AT_RU,[(27,49.5),(27,56.3),(21.0,56.3)])
+assign('pru',PRZ)
+assign('aut',ATZ.difference(PRZ))
+rz=EASTSTRIP.difference(PRZ).difference(ATZ)
+hole=rz.difference(unary_union([REG['ost'],REG['lit'],REG['bel'],REG['ukr'],REG['rus']]))
+for k,m in (('ukr',m_ukr),('ost',m_ost),('lit',m_lit),('bel',m_bel)): assign(k,hole.intersection(m))
+assign('ukr',RU_S.difference(ATZ))
+assign('bal',OT_N.difference(ATZ))
+
+# Batavian Republic: without Zeelandic Flanders, Maastricht, Venlo (ceded to France 1795)
+ZF=Polygon([(3.2,51.1),(3.2,51.385),(3.55,51.425),(3.8,51.37),(4.0,51.40),(4.22,51.375),(4.35,51.36),(4.35,51.1)])
+NL=unary_union([g for n,g in NLp.items() if n!='Limburg' and g.bounds[0]>0]).difference(ZF)
+RH=river((8.45,49.30),(6.12,51.86))   # Rhine down to Schenkenschanz
+WR=poly([(7.59,47.56),(7.62,47.9),(7.70,48.3),(7.80,48.58),(8.0,48.8),(8.20,48.97),(8.33,49.05)],RH,[(5.8,51.95),(3.0,51.95),(3.0,49.5),(6.8,47.9),(7.3,47.6)])
+oldned=REG['ned']
+assign('ned',NL.buffer(0.004))
+assign('fra',WR.difference(NL.buffer(0.004)))
+# whatever the crude data called Dutch beyond the real border goes to its real neighbour
+assign('rhe',oldned.difference(NL.buffer(0.004)).difference(WR).intersection(box(6,51.8,8,54)))
+
+# Prussian lands in the west as of 1800 (Mark, Cleves, Minden-Ravensberg, Lingen, East Frisia, Ansbach, Bayreuth); the rest was other German states
+rhine_r=RH[::-1]
+W=box(5.9,49.8,9.9,53.0).intersection(REG['pru'])
+assign('rhe',W)
+KLEVE=poly(river((6.12,51.86),(6.72,51.36)),[(6.85,51.42),(6.90,51.58),(6.75,51.75),(6.45,51.85),(6.35,51.92)])
+MARK=Polygon([(7.05,51.42),(7.10,51.60),(7.45,51.68),(7.80,51.75),(8.15,51.66),(8.20,51.58),(7.85,51.48),(7.80,51.30),(7.85,51.08),(7.55,51.03),(7.40,51.22)])
+MINDEN=Polygon([(8.05,52.12),(8.35,52.22),(8.45,52.45),(8.75,52.50),(9.02,52.42),(9.05,52.25),(8.80,52.12),(8.75,51.95),(8.50,51.88),(8.30,51.95)])
+LINGEN=Polygon([(7.25,52.50),(7.30,52.62),(7.65,52.55),(7.95,52.32),(7.90,52.18),(7.65,52.20),(7.55,52.40)])
+FRISIA=Polygon([(6.9,53.75),(7.95,53.80),(7.92,53.50),(7.75,53.38),(7.65,53.20),(7.40,53.15),(7.21,53.18),(7.20,53.24),(6.95,53.38)])
+ANSBACH=Polygon([(10.05,49.25),(10.25,49.50),(10.55,49.62),(10.95,49.50),(11.10,49.30),(10.95,49.05),(10.60,48.98),(10.25,49.05)])
+BAYREUTH=Polygon([(11.20,49.75),(11.30,50.10),(11.60,50.40),(12.10,50.32),(12.15,50.05),(11.90,49.90),(11.70,49.72)])
+assign('pru',unary_union([KLEVE,MARK,MINDEN,LINGEN,FRISIA,ANSBACH,BAYREUTH]).difference(WR).difference(NL))
+HALLE=Polygon([(11.35,51.55),(11.7,51.75),(12.05,51.60),(12.05,51.45),(11.85,51.42)])
+COTTBUS=Polygon([(14.05,51.72),(14.15,51.88),(14.45,51.88),(14.50,51.68),(14.25,51.62)])
+assign('pru',HALLE.union(COTTBUS))
+# Swedish Pomerania
+assign('swe',Polygon([(12.45,54.25),(12.7,54.0),(12.95,53.92),(13.45,53.90),(13.72,53.95),(13.80,54.10),(13.85,54.75),(13.0,54.75),(12.5,54.45)]))
+
+out = {k: land.intersection(v) for k, v in REG.items()}
+out['spa'] = out['spa'].union(land.intersection(box(1, 38.5, 4.6, 40.3)))  # Balearics
+
+# only small coastal slivers go to the nearest historical owner
+allhist = unary_union([g for n, s, g in hist])
+nongame = allhist.difference(unary_union(list(REG.values())))
+claimed = unary_union(list(out.values()))
+left = land.difference(claimed).intersection(box(-12, 34, 50, 72))
+added = 0
+for p in getattr(left, 'geoms', [left]):
+    if p.is_empty or p.area > 1.2:
+        continue
+    best = min(((v.distance(p), k) for k, v in REG.items()))
+    if best[0] < 0.4 and best[0] <= nongame.distance(p):
+        out[best[1]] = out[best[1]].union(p); added += 1
+claimed = unary_union(list(out.values()))
+rest = land.difference(claimed).intersection(box(-11, 35, 45, 71))
+lakes = []
+for p in getattr(rest, 'geoms', [rest]):
+    if p.area > 0.3 and p.bounds[1] > 55 and p.bounds[0] > 10:
+        lakes.append(orient(p.simplify(0.02), sign=-1.0))
+    elif p.area > 0.3:
+        print('UNCLAIMED', [round(c, 1) for c in p.bounds], round(p.area, 1), file=sys.stderr)
+print('slivers', added, file=sys.stderr)
+
+res = []
+for k, g in out.items():
+    g = g.buffer(0).buffer(-0.03, join_style=2).buffer(0.03, join_style=2).simplify(0.01, preserve_topology=True)
+    polys = [g] if isinstance(g, Polygon) else [x for x in getattr(g, 'geoms', []) if isinstance(x, Polygon)]
+    polys = [orient(p, sign=-1.0) for p in polys if p.area > 0.002]
+    b = MultiPolygon(polys).bounds
+    print(k, len(polys), round(sum(p.area for p in polys), 1), [round(x) for x in b], file=sys.stderr)
+    res.append({'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
+res.append({'type': 'Feature', 'id': 'lakes', 'properties': {}, 'geometry': mapping(MultiPolygon(lakes))})
+json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w'))
+
+# sanity: who owns key cities
+fin = {f['id']: shape(f['geometry']) for f in res if f['id'] != 'lakes'}
+exp = {'fra':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Strasbourg':(7.70,48.58),'Aachen':(6.08,50.78),'Maastricht':(5.69,50.85),'Venlo':(6.15,51.37),'Roermond':(6,51.19),'Terneuzen':(3.83,51.29),'Kleve':(6.13,51.77),'Antwerp':(4.4,51.2),'Geneva':(6.12,46.2)},
+ 'ned':{'Breda':(4.78,51.59),'Eindhoven':(5.47,51.44),'Nijmegen':(5.86,51.84),'Middelburg':(3.61,51.5),'Groningen':(6.56,53.2),'Amsterdam':(4.88,52.35)},
+ 'pru':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Memel':(21.17,55.7),'Czestochowa':(19.12,50.8),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
+ 'aut':{'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Krakow':(19.94,50.06),'Zamosc':(23.25,50.72),'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65),'Venice-side Gorizia':(13.62,45.94)},
+ 'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
+ 'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.52,50.45),'Odessa':(30.70,46.48),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Lutsk':(25.33,50.75)},
+ 'bal':{'Khotyn':(26.48,48.48),'Chisinau':(28.86,47.0),'Akkerman':(30.33,46.18),'Izmail':(28.84,45.37),'Iasi':(27.6,47.16)},
+ 'rhe':{'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Hannover':(9.73,52.37),'Frankfurt':(8.68,50.12),'Munich':(11.57,48.14)},'swe':{'Stralsund':(13.05,54.28)}}
+bad=0
+for k,cs in exp.items():
+    for n,pt in cs.items():
+        o=[a for a,g in fin.items() if g.contains(Point(pt))]
+        if o!=[k]: bad+=1; print('WRONG',n,'want',k,'got',o,file=sys.stderr)
+print('wrong cities',bad,file=sys.stderr)
+ks=list(fin)
+for i,a in enumerate(ks):
+    for b in ks[i+1:]:
+        ar=fin[a].buffer(0).intersection(fin[b].buffer(0)).area
+        if ar>.08: print('OVERLAP',a,b,round(ar,2),file=sys.stderr)

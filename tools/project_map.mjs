@@ -1,0 +1,18 @@
+import fs from 'fs';
+import * as topo from 'topojson-client';
+import * as d3 from 'd3-geo';
+const W=1000,H=1000;
+const proj=d3.geoConicConformal().rotate([-17,0]).parallels([40,62]);
+const box={type:'Feature',geometry:{type:'MultiPoint',coordinates:[[-10,36],[42,36],[-10,61],[42,61],[17,66],[17,35]]}};
+proj.fitExtent([[10,10],[W-10,H-10]],box).clipExtent([[-400,-300],[W+400,H+300]]);
+const path=d3.geoPath(proj).digits(1);
+const l=JSON.parse(fs.readFileSync('node_modules/world-atlas/land-50m.json'));
+const out={W,H,land:path(topo.feature(l,l.objects.land)),reg:{}};
+const fc=JSON.parse(fs.readFileSync('src/regions1800.geojson'));
+for(const f of fc.features){
+  if(f.id==='lakes'){out.lakes=path(f);continue;}
+  const a=d3.geoArea(f); if(a>2*Math.PI) console.error('WINDING?',f.id,a);
+  out.reg[f.id]={d:path(f),c:path.centroid(f).map(Math.round)};
+}
+fs.writeFileSync('src/map1800.json',JSON.stringify(out));
+console.log(JSON.stringify(Object.fromEntries(Object.entries(out.reg).map(([k,v])=>[k,v.c]))),'size',JSON.stringify(out).length);
