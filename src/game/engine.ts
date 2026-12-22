@@ -15,7 +15,9 @@ export const fleetLost = (s: GameState) => s.flags.includes('aboukir');
 /** Соседи земли в текущем сценарии. */
 export function neighbors(s: GameState, id: RegionId): RegionId[] {
   const all = SCENARIO_NEIGHBORS[s.scenario][id];
-  if (fleetLost(s) && (id === 'fra' || id === 'egy')) return all.filter((n) => n !== 'fra' && n !== 'egy');
+  // флот сожжён: из Франции в Египет больше не доплыть (Красное море тут ни при чём)
+  if (fleetLost(s) && id === 'fra') return all.filter((n) => n !== 'egy');
+  if (fleetLost(s) && id === 'egy') return all.filter((n) => n !== 'fra');
   return all;
 }
 /** Морские пути, которые сейчас открыты. */

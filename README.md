@@ -7,13 +7,14 @@ React + TypeScript + Vite, the map is SVG. Works offline and saves the game auto
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-29 lands, from Portugal to Syria. Two unions proclaim themselves once Roman holds all of their lands and give extra
+30 lands, from Portugal to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
-France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing. Run out of turns and Roman
+France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing.
+Mecca and Medina are optional: across the Red Sea from Egypt, they add recruits. Run out of turns and Roman
 sails home for 18 Brumaire.
 
 ## Commands
@@ -64,7 +65,9 @@ The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pac
 
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
 Egypt is the Ottoman part of Africa in the 1800 data, cut off from Palestine along today's Sinai border.
-Palestine (today's Israel, Palestine and Jordan) and Syria (today's Syria and Lebanon) are cut from the Ottoman Empire by modern borders.
+Palestine (today's Israel, Palestine and Jordan) is cut from the Ottoman Empire by modern borders. Syria is today's Syria
+and Lebanon west of the desert, plus Hatay (old Antioch). Mecca and Medina are the Hejaz: today's Tabuk, Medina, Mecca
+and Al Bahah provinces. No Ottoman lands in Africa besides Egypt.
 Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
 Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
 border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.

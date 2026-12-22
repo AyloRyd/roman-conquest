@@ -46,7 +46,8 @@ const ROWS: Row[] = [
   ['ott', 'Османы', 3, 'OTT', 10, [845, 725]],
   ['egy', 'Египет', 3, 'OTT', 7, [810, 962]],
   ['pal', 'Палестина', 2, 'OTT', 6, [888, 895]],
-  ['syr', 'Сирия', 3, 'OTT', 8, [915, 818]],
+  ['syr', 'Сирия', 3, 'OTT', 8, [898, 800]],
+  ['hej', 'Мекка и Медина', 2, 'OTT', 6, [1012, 1030]],
 ];
 
 export const REGION_IDS: RegionId[] = ROWS.map((r) => r[0]);
@@ -121,6 +122,7 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['pal', 'syr'],
   ['pal', 'ott'],
   ['syr', 'ott'],
+  ['pal', 'hej'],
 ];
 
 export const SEA_EDGES: [RegionId, RegionId][] = [
@@ -136,6 +138,7 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['gbr', 'han'],
   ['nap', 'egy'],
   ['bal', 'egy'],
+  ['egy', 'hej'],
 ];
 
 /** Союзы: возьми все их земли — и они провозглашаются сами. */
@@ -157,8 +160,8 @@ export const NEIGHBORS = neighborMap([...LAND_EDGES, ...SEA_EDGES]);
 
 export const CAPITAL: RegionId = 'fra';
 
-/** Земли Египетского похода: Тулон (Франция), Египет, Палестина, Сирия и остальная Османская империя. */
-const EAST: RegionId[] = ['fra', 'egy', 'pal', 'syr', 'ott'];
+/** Земли Египетского похода: Тулон (Франция), Египет, Палестина, Сирия, Мекка с Мединой и остальная Османская империя. */
+const EAST: RegionId[] = ['fra', 'egy', 'pal', 'syr', 'hej', 'ott'];
 
 export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
   europe: {
@@ -176,8 +179,8 @@ export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
     goals: ['egy', 'pal', 'syr'],
     ai: ['OTT'],
     land: LAND_EDGES.filter(([a, b]) => EAST.includes(a) && EAST.includes(b)),
-    // из Тулона в Египет — пока у Романа есть флот
-    sea: [['fra', 'egy']],
+    // из Тулона в Египет — пока у Романа есть флот; из Египта по Красному морю — в Хиджаз
+    sea: [['fra', 'egy'], ['egy', 'hej']],
     start: {
       fra: { owner: 'R', troops: 22 },
       egy: { owner: 'OTT', troops: 15 },
@@ -186,7 +189,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
       ott: { owner: 'OTT', troops: 20 },
     },
     turns: 14,
-    view: { x: 240, y: 500, w: 760, h: 540 },
+    view: { x: 250, y: 500, w: 850, h: 600 },
   },
 };
 export const SCENARIO_NEIGHBORS = Object.fromEntries(
