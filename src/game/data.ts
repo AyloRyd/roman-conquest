@@ -24,7 +24,7 @@ const ROWS: Row[] = [
   ['gbr', 'Британия', 5, 'GBR', 13, [250, 402]],
   ['ned', 'Голландия', 2, 'NEU', 5, [346, 444]],
   ['rhe', 'Германия', 2, 'NEU', 5, [392, 498]],
-  ['han', 'Ганновер', 2, 'NEU', 4, [424, 430]],
+  ['han', 'Ганновер', 2, 'NEU', 4, [418, 440]],
   ['bav', 'Бавария', 2, 'NEU', 5, [440, 548]],
   ['sax', 'Саксония', 2, 'NEU', 4, [468, 488]],
   ['swi', 'Швейцария', 1, 'NEU', 4, [376, 582]],
@@ -33,9 +33,10 @@ const ROWS: Row[] = [
   ['den', 'Дания-Норвегия', 2, 'NEU', 5, [398, 250]],
   ['swe', 'Швеция', 2, 'NEU', 7, [530, 215]],
   ['pru', 'Пруссия', 3, 'PRU', 11, [492, 420]],
-  ['ppl', 'Прусская Польша', 2, 'PRU', 5, [560, 462]],
+  ['ppl', 'Прусская Польша', 2, 'PRU', 5, [535, 448]],
   ['aut', 'Австрия', 3, 'AUT', 12, [548, 572]],
-  ['apl', 'Галиция', 2, 'AUT', 5, [612, 512]],
+  ['apo', 'Австрийская Польша', 2, 'AUT', 5, [588, 480]],
+  ['apl', 'Галиция', 2, 'AUT', 5, [636, 526]],
   ['ost', 'Остзейский край', 2, 'RUS', 5, [628, 322]],
   ['lit', 'Литва', 2, 'RUS', 5, [606, 390]],
   ['bel', 'Белоруссия', 2, 'RUS', 6, [672, 428]],
@@ -43,7 +44,7 @@ const ROWS: Row[] = [
   ['rus', 'Россия', 4, 'RUS', 16, [845, 300]],
   ['bal', 'Балканы', 3, 'OTT', 7, [628, 665]],
   ['ott', 'Османы', 3, 'OTT', 10, [845, 725]],
-  ['egy', 'Египет', 3, 'OTT', 7, [815, 965]],
+  ['egy', 'Египет', 3, 'OTT', 7, [818, 962]],
 ];
 
 export const REGION_IDS: RegionId[] = ROWS.map((r) => r[0]);
@@ -84,8 +85,9 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['aut', 'bal'],
   ['den', 'swe'],
   ['den', 'han'],
+  ['den', 'rhe'],
   ['swe', 'rus'],
-  ['swe', 'han'],
+  ['swe', 'rhe'],
   ['pru', 'lit'],
   ['pru', 'ppl'],
   ['pru', 'apl'],
@@ -94,9 +96,13 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['pru', 'han'],
   ['bav', 'sax'],
   ['ppl', 'apl'],
+  ['ppl', 'apo'],
   ['ppl', 'lit'],
   ['ppl', 'bel'],
-  ['apl', 'bel'],
+  ['pru', 'apo'],
+  ['apo', 'apl'],
+  ['apo', 'bel'],
+  ['apo', 'ukr'],
   ['apl', 'ukr'],
   ['apl', 'bal'],
   ['lit', 'ost'],
@@ -129,7 +135,7 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
 
 /** Союзы: возьми все их земли — и они провозглашаются сами. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
-  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'apl'], bonus: 3 },
+  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'apo'], bonus: 3 },
   rhine: { name: 'Рейнский союз', parts: ['rhe', 'bav', 'sax', 'han'], bonus: 5 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
@@ -156,7 +162,7 @@ export const BALANCE = {
   eventChance: 0.35,
   coalitionEvery: 6,
   coalitionTroops: 3,
-  aiIncome: 0.55,
+  aiIncome: 0.5,
   aiAttackChance: 0.5,
   aiAttackRatio: 1.5,
   aiCapitalRatio: 1.8,

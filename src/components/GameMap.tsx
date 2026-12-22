@@ -32,7 +32,7 @@ const Backdrop = memo(() => (
 ));
 
 const Lands = memo(({ game }: { game: GameState }) => {
-  const { selected } = game;
+  const { selected, viewed } = game;
   const targets = selected ? NEIGHBORS[selected] : [];
   const united = (id: RegionId) => {
     const union = unionOf(id);
@@ -42,6 +42,8 @@ const Lands = memo(({ game }: { game: GameState }) => {
     const own = game.regions[id].owner === 'R';
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 };
     if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4, strokeDasharray: '10 6' };
+    // земля, на которую нажали: обводим, чтобы были видны её границы
+    if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 };
     // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
     if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 };
     if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 };
@@ -49,7 +51,7 @@ const Lands = memo(({ game }: { game: GameState }) => {
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
   // земли союза — первыми, чтобы граница с соседями осталась видна
-  const rank = (id: RegionId) => (id === selected ? 2 : targets.includes(id) ? 1 : united(id) ? -1 : 0);
+  const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : united(id) ? -1 : 0);
   return (
     <>
       {game.unions.map((union) => (

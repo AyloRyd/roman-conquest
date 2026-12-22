@@ -62,6 +62,7 @@ m_bel = C('Belarus', 'Poland').buffer(0.01)
 m_lit = C('Lithuania').buffer(0.01)
 m_ost = C('Latvia', 'Estonia').buffer(0.01)
 # Ottoman split at the straits (Dardanelles / Marmara / Bosporus), not at modern borders
+AFRICA_SIDE = Polygon([(20, 33), (34.22, 31.32), (34.9, 29.49), (34.7, 28.0), (35.6, 26.0), (37.2, 22.5), (38.4, 19.5), (39.5, 15), (20, 15)])
 EUROPE_SIDE = Polygon([(10, 50), (10, 30), (26.0, 30), (26.1, 39.6), (26.4, 40.25), (27.3, 40.6), (28.6, 40.95),
                        (29.05, 41.05), (29.15, 41.3), (29.6, 50)])
 
@@ -88,7 +89,11 @@ order = [
     ('lit', RE.intersection(m_lit)),
     ('bel', RE.intersection(m_bel)),
     ('rus', RE),  # remainder after the above are subtracted
-    ('egy', C('Egypt')),
+    # Egypt as the 1800 data draws it (the Nile valley, not today's desert box); cut from the rest of the empire
+    # along today's Sinai border (Rafah - Taba) and down the middle of the Red Sea
+    # (south of 21.9N the empire's Red Sea ports belonged to Habesh, not Egypt; the coarse 1800 coast is widened to the sea)
+    ('egy', (OE.intersection(AFRICA_SIDE) | OE.intersection(AFRICA_SIDE).buffer(0.25).intersection(box(25, 30.5, 34.3, 32))
+             | C('Egypt').intersection(AFRICA_SIDE).intersection(box(32.2, 27.5, 35, 31.5))).intersection(box(20, 21.9, 37, 33))),
     ('bal', OE.intersection(EUROPE_SIDE).intersection(box(10, 34.5, 30, 50))),
     ('ott', OE.difference(EUROPE_SIDE.intersection(box(10, 34.5, 30, 50))) | NN(26, 35, 29, 37.5)),
 ]
@@ -225,15 +230,28 @@ PPL = Polygon([(16.4, 51.6), (15.8, 52.3), (16.0, 52.9), (16.7, 53.2), (17.6, 53
                (18.9, 49.5), (18.75, 50.15), (18.55, 50.85), (18.1, 51.15), (17.55, 51.3), (16.9, 51.55)])
 REG['ppl'] = REG['pru'].intersection(PPL)
 REG['pru'] = REG['pru'].difference(PPL)
-# Galicia with Bukovina: everything Austrian in today's Poland, Ukraine (but Transcarpathia) and Suceava/Botosani
-GAL = unary_union([C('Poland').intersection(box(18.5, 49, 25, 55)), C('Ukraine').difference(A('Ukraine', 'Transcarpathia')), A('Romania', 'Suceava', 'Botosani')]).buffer(0.01)
+# Galicia with Bukovina: everything Austrian in today's Poland, the Galician oblasts of Ukraine and Suceava/Botosani
+# (all from one admin source, so no slivers along the Carpathians)
+GAL = unary_union([C('Poland').intersection(box(18.5, 49, 25, 55)),
+                   A('Ukraine', "L'viv", "Ternopil'", "Ivano-Frankivs'k", 'Chernivtsi'), A('Romania', 'Suceava', 'Botosani')]).buffer(0.01)
 REG['apl'] = REG['aut'].intersection(GAL)
 REG['aut'] = REG['aut'].difference(GAL)
+# the border of 1809-1815 splits it: West Galicia (to the Duchy of Warsaw) north of the Vistula and the San,
+# the Zamosc district up to the Bug; Austria keeps Galicia proper
+VIS = river((19.35, 50.0), (21.82, 50.68))
+SAN = river((21.82, 50.68), (22.30, 50.45))
+WGAL = poly([(18.5, 49.95)], VIS, SAN, [(22.55, 50.38), (22.9, 50.33), (23.3, 50.35), (23.6, 50.38), (23.95, 50.4), (24.1, 50.55),
+                                     (24.15, 50.8), (24.6, 50.8), (24.6, 53.2), (18.5, 53.2)])
+REG['apo'] = REG['apl'].intersection(WGAL)
+REG['apl'] = REG['apl'].difference(WGAL)
 # German states: Bavaria, Saxony, Hanover (with the North German coast and Mecklenburg); the rest stays "Germany"
+# the 1800 data has only a sliver of Brunswick; this is the duchy's core around Brunswick and Wolfenbuttel
+BRUNSWICK = Polygon([(10.25, 52.0), (10.25, 52.45), (10.8, 52.45), (10.95, 52.2), (10.8, 51.9), (10.4, 51.85)])
 GER = {
     'bav': A('Germany', 'Bayern'),
     'sax': unary_union([A('Germany', 'Sachsen'), Hn(['Saxony'])]),
-    'han': A('Germany', 'Niedersachsen', 'Bremen', 'Hamburg', 'Mecklenburg-Vorpommern', 'Schleswig-Holstein'),
+    # the Electorate: today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe
+    'han': A('Germany', 'Niedersachsen').difference(Hn(['Oldenburg', 'Brunswick', 'Schaumburg-Lippe'])).difference(BRUNSWICK),
 }
 for k, g in GER.items():
     REG[k] = REG['rhe'].intersection(g.buffer(0.01))
@@ -246,7 +264,7 @@ out['spa'] = out['spa'].union(land.intersection(box(1, 38.5, 4.6, 40.3)))  # Bal
 allhist = unary_union([g for n, s, g in hist])
 nongame = allhist.difference(unary_union(list(REG.values())))
 claimed = unary_union(list(out.values()))
-left = land.difference(claimed).intersection(box(-12, 34, 50, 72))
+left = land.difference(claimed).intersection(box(-12, 12, 60, 72))  # down to the Red Sea coasts
 added = 0
 for p in getattr(left, 'geoms', [left]):
     if p.is_empty or p.area > 1.2:
@@ -265,12 +283,19 @@ for p in getattr(rest, 'geoms', [rest]):
 print('slivers', added, file=sys.stderr)
 
 res = []
+final = {}
 for k, g in out.items():
     g = g.buffer(0).buffer(-0.03, join_style=2).buffer(0.03, join_style=2).simplify(0.01, preserve_topology=True)
-    polys = [g] if isinstance(g, Polygon) else [x for x in getattr(g, 'geoms', []) if isinstance(x, Polygon)]
-    polys = [orient(p, sign=-1.0) for p in polys if p.area > 0.002]
+    final[k] = [g] if isinstance(g, Polygon) else [x for x in getattr(g, 'geoms', []) if isinstance(x, Polygon)]
+others = {k: unary_union([q for j, ps in final.items() if j != k for q in ps]) for k in final}
+for k, polys in final.items():
+    # tiny holes that no other land fills are gaps between data sources: close them
+    def fill(p):
+        keep = [h for h in p.interiors if Polygon(h).area > 0.03 or others[k].intersects(Polygon(h).buffer(-0.001))]
+        return Polygon(p.exterior, keep)
+    polys = [orient(fill(p), sign=-1.0) for p in polys if p.area > 0.002]
     b = MultiPolygon(polys).bounds
-    print(k, len(polys), round(sum(p.area for p in polys), 1), [round(x) for x in b], file=sys.stderr)
+    print(k, len(polys), round(sum(p.area for p in polys), 1), [round(x) for x in b], 'holes', sum(len(p.interiors) for p in polys), file=sys.stderr)
     res.append({'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
 res.append({'type': 'Feature', 'id': 'lakes', 'properties': {}, 'geometry': mapping(MultiPolygon(lakes))})
 json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w'))
@@ -281,15 +306,16 @@ exp = {'fra':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Strasbourg':(7.70,48.58),
  'ned':{'Breda':(4.78,51.59),'Eindhoven':(5.47,51.44),'Nijmegen':(5.86,51.84),'Middelburg':(3.61,51.5),'Groningen':(6.56,53.2),'Amsterdam':(4.88,52.35)},
  'ppl':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Czestochowa':(19.12,50.8)},
  'pru':{'Memel':(21.17,55.7),'Breslau':(17.03,51.11),'Danzig':(18.65,54.35),'Konigsberg':(20.5,54.7),'Allenstein':(20.48,53.78),'Glogau':(16.08,51.66),'Berlin':(13.4,52.52),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
- 'apl':{'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Krakow':(19.94,50.06),'Zamosc':(23.25,50.72),'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65)},
+ 'apo':{'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Krakow':(19.94,50.065),'Zamosc':(23.25,50.72),'Sandomierz':(21.75,50.68)},
+ 'apl':{'Tarnow':(20.99,50.01),'Rzeszow':(22.0,50.04),'Przemysl':(22.77,49.78),'Bochnia':(20.43,49.97),'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65)},
  'aut':{'Vienna':(16.37,48.21),'Prague':(14.42,50.08),'Budapest':(19.04,47.5),'Uzhhorod':(22.3,48.62),'Venice-side Gorizia':(13.62,45.94)},
  'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
  'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.52,50.45),'Odessa':(30.70,46.48),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Lutsk':(25.33,50.75)},
  'bal':{'Khotyn':(26.48,48.48),'Chisinau':(28.86,47.0),'Akkerman':(30.33,46.18),'Izmail':(28.84,45.37),'Iasi':(27.6,47.16)},
- 'rhe':{'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Frankfurt':(8.68,50.12),'Stuttgart':(9.18,48.78),'Kassel':(9.5,51.32),'Erfurt':(11.03,50.98)},
- 'han':{'Hannover':(9.73,52.37),'Bremen':(8.8,53.08),'Schwerin':(11.41,53.63),'Luneburg':(10.41,53.25)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'sax':{'Dresden':(13.74,51.05),'Leipzig':(12.37,51.34)},
+ 'rhe':{'Schwerin':(11.41,53.63),'Rostock':(12.1,54.09),'Oldenburg':(8.21,53.14),'Braunschweig':(10.52,52.27),'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Frankfurt':(8.68,50.12),'Stuttgart':(9.18,48.78),'Kassel':(9.5,51.32),'Erfurt':(11.03,50.98)},
+ 'han':{'Hannover':(9.73,52.37),'Luneburg':(10.41,53.25),'Gottingen':(9.93,51.53),'Celle':(10.08,52.62)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'sax':{'Dresden':(13.74,51.05),'Leipzig':(12.37,51.34)},
  'ppl':{'Poznan':(16.93,52.41),'Kalisz':(18.09,51.76),'Bydgoszcz':(18.0,53.12),'Torun':(18.6,53.01),'Plock':(19.7,52.55)},
- 'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09)},'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Damascus':(36.3,33.5),'Baghdad':(44.4,33.3),'Mecca':(39.83,21.42)},
+ 'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09),'ElArish':(33.8,31.1),'StCatherine':(33.97,28.56)},'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Damascus':(36.3,33.5),'Baghdad':(44.4,33.3),'Mecca':(39.83,21.42)},
  'rus':{'Moscow':(37.6,55.75),'Irkutsk':(104.3,52.3),'Yakutsk':(129.7,62.0),'Okhotsk':(143.0,59.5)},'bal':{'Athens':(23.73,37.98),'Istanbul':(28.9,41.1),'Heraklion':(25.13,35.34)},'swe':{'Stralsund':(13.05,54.28)}}
 bad=0
 for k,cs in exp.items():

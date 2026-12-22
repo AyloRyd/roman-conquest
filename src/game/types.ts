@@ -24,6 +24,7 @@ export type RegionId =
   | 'egy'
   | 'ppl'
   | 'apl'
+  | 'apo'
   | 'bav'
   | 'sax'
   | 'han';

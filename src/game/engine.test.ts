@@ -57,15 +57,13 @@ describe('правила', () => {
 
   it('союз провозглашается, когда взяты все его земли, и даёт рекрутов', () => {
     const s = newGame(1);
-    s.regions.ppl = { owner: 'R', troops: 3 };
-    s.regions.apl = { owner: 'AUT', troops: 1 };
-    s.regions.fra.troops = 2;
-    s.regions.ppl.troops = 40;
+    s.regions.ppl = { owner: 'R', troops: 40 };
+    s.regions.apo = { owner: 'AUT', troops: 1 };
     const before = income(s);
-    const after = play(s, { type: 'mode', mode: 'march' }, tap('ppl'), tap('apl'));
-    expect(after.regions.apl.owner).toBe('R');
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('ppl'), tap('apo'));
+    expect(after.regions.apo.owner).toBe('R');
     expect(after.unions).toEqual(['warsaw']);
-    expect(income(after)).toBe(before + REGIONS.apl.income + UNIONS.warsaw.bonus);
+    expect(income(after)).toBe(before + REGIONS.apo.income + UNIONS.warsaw.bonus);
   });
 
   it('союз распадается, если земля потеряна', () => {

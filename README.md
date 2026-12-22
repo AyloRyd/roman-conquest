@@ -7,8 +7,8 @@ React + TypeScript + Vite, the map is SVG. Works offline and saves the game auto
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-26 lands, from Portugal to Egypt. Two unions proclaim themselves once Roman holds all of their lands and give extra
-recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Galicia) and the Confederation of the Rhine
+27 lands, from Portugal to Egypt. Two unions proclaim themselves once Roman holds all of their lands and give extra
+recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 
 ## Commands
@@ -58,6 +58,8 @@ and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_
 The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pacific, not cut at the edge of Europe.
 
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
-Egypt, Bavaria and Hanover follow modern borders (Egypt, Bayern; Lower Saxony with Bremen, Hamburg and Mecklenburg).
-Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807; Galicia includes Bukovina.
+Egypt is the Ottoman part of Africa in the 1800 data, cut off from Palestine along today's Sinai border.
+Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
+Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
+border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.
 The lines between lands inside Russia are modern.

@@ -5,8 +5,13 @@
 .side-log {
   display: none;
 }
-.land {
+.map [data-id] {
   cursor: pointer;
+}
+@media (hover: hover) {
+  .land:hover {
+    filter: brightness(1.12);
+  }
 }
 
 @media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
