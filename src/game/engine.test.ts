@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
-import { NEIGHBORS, REGION_IDS, REGIONS, UNIONS } from './data';
-import { canMarch, income, marchSize, newGame, ownedBy, reduce } from './engine';
+import { BALANCE, NEIGHBORS, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
+import { canMarch, fleetLost, goalsTaken, income, marchSize, neighbors, newGame, ownedBy, reduce } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -133,4 +133,88 @@ it('баланс: бот выигрывает не всегда, но регул
   console.log(`доля побед бота: ${Math.round(rate * 100)}%`);
   expect(rate).toBeGreaterThan(0.2);
   expect(rate).toBeLessThan(0.7);
+}, 60_000);
+
+describe('Египетский поход', () => {
+  const march = (s: GameState, from: RegionId, to: RegionId) => play(s, { type: 'mode', mode: 'march' }, tap(from), tap(to));
+
+  it('начинается в Тулоне с флотом и тремя целями', () => {
+    const s = newGame(1, 'egypt');
+    expect(ownedBy(s, 'R')).toEqual(['fra']);
+    expect(neighbors(s, 'fra')).toEqual(['egy']);
+    expect(income(s)).toBe(BALANCE.egyptBase + BALANCE.egyptConvoy);
+    expect(s.dialog).toBe('intro');
+  });
+
+  it('Пирамиды, а через ход Абукир: флота и подкреплений больше нет', () => {
+    let s = newGame(1, 'egypt');
+    s.regions.fra.troops = 60;
+    s = march(s, 'fra', 'egy');
+    expect(s.regions.egy.owner).toBe('R');
+    expect(s.flags).toContain('pyramids');
+    expect(s.dialog).toBe('intro'); // сцена ждёт в очереди за вступлением
+    s = play(s, { type: 'closeDialog' });
+    expect(s.stories[0].title).toBe('Битва у Пирамид');
+    s = play(s, { type: 'closeDialog' }, { type: 'endTurn' });
+    expect(fleetLost(s)).toBe(true);
+    expect(neighbors(s, 'fra')).toEqual([]);
+    expect(income(s)).toBe(BALANCE.egyptBase + REGIONS.egy.income);
+  });
+
+  it('неудачный штурм Акры открывает сцену про осаду', () => {
+    const s = newGame(1, 'egypt');
+    s.regions.pal = { owner: 'R', troops: 3 };
+    s.regions.syr.troops = 40;
+    expect(march(s, 'pal', 'syr').flags).toContain('acre');
+  });
+
+  it('победа — Египет, Палестина и Сирия', () => {
+    const s = newGame(1, 'egypt');
+    s.regions.egy = { owner: 'R', troops: 3 };
+    s.regions.pal = { owner: 'R', troops: 90 };
+    s.regions.syr.troops = 1;
+    const after = march(s, 'pal', 'syr');
+    expect(goalsTaken(after)).toBe(3);
+    expect(after).toMatchObject({ over: true, dialog: 'victory' });
+  });
+
+  it('не успел за отведённые ходы — 18 брюмера', () => {
+    let s = newGame(1, 'egypt');
+    for (let i = 0; i < 30 && !s.over; i++) s = play(s, { type: 'endTurn' });
+    expect(s).toMatchObject({ over: true, dialog: 'defeat', ending: 'brumaire', turn: SCENARIOS.egypt.turns });
+  });
+});
+
+/** Бот для Египта: держит армию вместе и бьёт слабейшего соседа. */
+function egyptBot(seed: number) {
+  let s = newGame(seed, 'egypt');
+  const act = (a: Action) => (s = reduce(s, a));
+  const foes = (id: RegionId) =>
+    neighbors(s, id).filter((n) => s.regions[n].owner !== 'R').sort((a, b) => s.regions[a].troops - s.regions[b].troops);
+  for (let turn = 0; turn < 40 && !s.over; turn++) {
+    while (s.dialog && !s.over) act({ type: 'closeDialog' });
+    while (s.step !== 'all') act({ type: 'cycleAmount' });
+    const front = ownedBy(s, 'R')
+      .filter((id) => foes(id).length)
+      .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
+    if (s.reserve > 0 && front[0]) act(tap(front[0]));
+    act({ type: 'mode', mode: 'march' });
+    for (const id of ownedBy(s, 'R')) {
+      if (s.over || !canMarch(s, id)) continue;
+      const goal = foes(id).find((n) => SCENARIOS.egypt.goals.includes(n));
+      if (!goal || marchSize(s, id) <= s.regions[goal].troops * (goal === 'syr' ? 2 : goal === 'pal' ? 1.6 : 1.1) + 1) continue;
+      act(tap(id));
+      act(tap(goal));
+    }
+    if (!s.over) act({ type: 'endTurn' });
+  }
+  return s;
+}
+
+it('баланс Египта: бот выигрывает не всегда, но регулярно', () => {
+  const games = Array.from({ length: 200 }, (_, i) => egyptBot(i * 7919 + 3));
+  const rate = games.filter((g) => g.dialog === 'victory').length / games.length;
+  console.log(`доля побед бота в Египте: ${Math.round(rate * 100)}%`);
+  expect(rate).toBeGreaterThan(0.2);
+  expect(rate).toBeLessThan(0.8);
 }, 60_000);

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { newGame, reduce } from '../game/engine';
 import { loadBest, loadGame, saveBest, saveGame } from '../game/storage';
+import type { ScenarioId } from '../game/types';
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
-/** Партия + автосохранение, рекорд и вибрация. */
+const loadBests = () => ({ europe: loadBest('europe'), egypt: loadBest('egypt') });
+
+/** Партия + автосохранение, рекорды и вибрация. */
 export function useGame() {
   const [saved] = useState(loadGame);
   const [state, dispatch] = useReducer(reduce, saved, (s) => s ?? newGame(randomSeed()));
   const [started, setStarted] = useState(false);
-  const [best, setBest] = useState(loadBest);
+  const [bests, setBests] = useState(loadBests);
+  const best = bests[state.scenario];
 
   useEffect(() => {
     if (started) saveGame(state);
@@ -18,21 +22,24 @@ export function useGame() {
   const won = state.over && state.dialog === 'victory';
   useEffect(() => {
     if (won && (best === null || state.turn < best)) {
-      saveBest(state.turn);
-      setBest(state.turn);
+      saveBest(state.scenario, state.turn);
+      setBests((b) => ({ ...b, [state.scenario]: state.turn }));
     }
-  }, [won, best, state.turn]);
+  }, [won, best, state.turn, state.scenario]);
 
   const { notice } = state;
   useEffect(() => {
     if (notice?.vibrate) navigator.vibrate?.(notice.vibrate);
   }, [notice]);
 
-  const restart = useCallback(() => {
-    dispatch({ type: 'new', seed: randomSeed() });
-    setStarted(true);
-  }, []);
+  const restart = useCallback(
+    (scenario: ScenarioId = state.scenario) => {
+      dispatch({ type: 'new', seed: randomSeed(), scenario });
+      setStarted(true);
+    },
+    [state.scenario],
+  );
   const resume = useCallback(() => setStarted(true), []);
 
-  return { state, dispatch, started, hasSave: saved !== null, best, restart, resume };
+  return { state, dispatch, started, hasSave: saved !== null, best, bests, restart, resume };
 }

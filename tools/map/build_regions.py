@@ -257,6 +257,11 @@ for k, g in GER.items():
     REG[k] = REG['rhe'].intersection(g.buffer(0.01))
     REG['rhe'] = REG['rhe'].difference(REG[k])
 
+# the Levant of the Egyptian campaign, by today's borders: Palestine (Gaza, Jaffa, Acre, Jerusalem) and Syria
+REG['pal'] = REG['ott'].intersection(C('Israel', 'Palestine', 'Jordan').buffer(0.01))
+REG['syr'] = REG['ott'].difference(REG['pal']).intersection(C('Syria', 'Lebanon').buffer(0.01))
+REG['ott'] = REG['ott'].difference(REG['pal']).difference(REG['syr'])
+
 out = {k: land.intersection(v) for k, v in REG.items()}
 out['spa'] = out['spa'].union(land.intersection(box(1, 38.5, 4.6, 40.3)))  # Balearics
 
@@ -315,7 +320,9 @@ exp = {'fra':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Strasbourg':(7.70,48.58),
  'rhe':{'Schwerin':(11.41,53.63),'Rostock':(12.1,54.09),'Oldenburg':(8.21,53.14),'Braunschweig':(10.52,52.27),'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Frankfurt':(8.68,50.12),'Stuttgart':(9.18,48.78),'Kassel':(9.5,51.32),'Erfurt':(11.03,50.98)},
  'han':{'Hannover':(9.73,52.37),'Luneburg':(10.41,53.25),'Gottingen':(9.93,51.53),'Celle':(10.08,52.62)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'sax':{'Dresden':(13.74,51.05),'Leipzig':(12.37,51.34)},
  'ppl':{'Poznan':(16.93,52.41),'Kalisz':(18.09,51.76),'Bydgoszcz':(18.0,53.12),'Torun':(18.6,53.01),'Plock':(19.7,52.55)},
- 'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09),'ElArish':(33.8,31.1),'StCatherine':(33.97,28.56)},'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Damascus':(36.3,33.5),'Baghdad':(44.4,33.3),'Mecca':(39.83,21.42)},
+ 'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09),'ElArish':(33.8,31.1),'StCatherine':(33.97,28.56)},'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Baghdad':(44.4,33.3),'Mecca':(39.83,21.42),'Aleppo-north Antep':(37.38,37.07)},
+ 'pal':{'Gaza':(34.45,31.5),'Jaffa':(34.76,32.05),'Acre':(35.08,32.93),'Jerusalem':(35.22,31.77),'Amman':(35.93,31.95)},
+ 'syr':{'Damascus':(36.3,33.5),'Aleppo':(37.16,36.2),'Beirut':(35.5,33.89),'Homs':(36.72,34.73)},
  'rus':{'Moscow':(37.6,55.75),'Irkutsk':(104.3,52.3),'Yakutsk':(129.7,62.0),'Okhotsk':(143.0,59.5)},'bal':{'Athens':(23.73,37.98),'Istanbul':(28.9,41.1),'Heraklion':(25.13,35.34)},'swe':{'Stralsund':(13.05,54.28)}}
 bad=0
 for k,cs in exp.items():

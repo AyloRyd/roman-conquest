@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { FACTIONS, REGION_IDS, UNIONS } from '../game/data';
+import { FACTIONS, UNIONS } from '../game/data';
+import { lands } from '../game/engine';
 import type { GameState } from '../game/types';
 
 export function Legend({ game }: { game: GameState }) {
   const [open, setOpen] = useState(() => window.innerWidth > 600);
-  const alive = [...new Set(REGION_IDS.map((id) => game.regions[id].owner))];
+  const alive = [...new Set(lands(game).map((id) => game.regions[id].owner))];
   return (
     <div className={open ? 'legend open' : 'legend'}>
       <button className="legend-btn" aria-expanded={open} onClick={() => setOpen(!open)}>

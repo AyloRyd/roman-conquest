@@ -1,4 +1,4 @@
-import type { FactionId, RegionId, RegionInfo, RegionState, UnionId, UnionInfo } from './types';
+import type { FactionId, RegionId, RegionInfo, RegionState, ScenarioId, ScenarioInfo, UnionId, UnionInfo } from './types';
 
 export const FACTIONS: Record<FactionId, { name: string; color: string; dark: string }> = {
   R: { name: 'Империя Романа', color: '#3d68d8', dark: '#1d3f9e' },
@@ -44,7 +44,9 @@ const ROWS: Row[] = [
   ['rus', 'Россия', 4, 'RUS', 16, [845, 300]],
   ['bal', 'Балканы', 3, 'OTT', 7, [628, 665]],
   ['ott', 'Османы', 3, 'OTT', 10, [845, 725]],
-  ['egy', 'Египет', 3, 'OTT', 7, [818, 962]],
+  ['egy', 'Египет', 3, 'OTT', 7, [810, 962]],
+  ['pal', 'Палестина', 2, 'OTT', 6, [888, 895]],
+  ['syr', 'Сирия', 3, 'OTT', 8, [915, 818]],
 ];
 
 export const REGION_IDS: RegionId[] = ROWS.map((r) => r[0]);
@@ -115,7 +117,10 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['ukr', 'bal'],
   ['bal', 'ott'],
   ['ott', 'rus'],
-  ['ott', 'egy'],
+  ['egy', 'pal'],
+  ['pal', 'syr'],
+  ['pal', 'ott'],
+  ['syr', 'ott'],
 ];
 
 export const SEA_EDGES: [RegionId, RegionId][] = [
@@ -140,13 +145,53 @@ export const UNIONS: Record<UnionId, UnionInfo> = {
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
 
-export const NEIGHBORS = Object.fromEntries(REGION_IDS.map((id) => [id, [] as RegionId[]])) as Record<RegionId, RegionId[]>;
-for (const [a, b] of [...LAND_EDGES, ...SEA_EDGES]) {
-  NEIGHBORS[a].push(b);
-  NEIGHBORS[b].push(a);
-}
+export const neighborMap = (edges: [RegionId, RegionId][]) => {
+  const map = Object.fromEntries(REGION_IDS.map((id) => [id, [] as RegionId[]])) as Record<RegionId, RegionId[]>;
+  for (const [a, b] of edges) {
+    map[a].push(b);
+    map[b].push(a);
+  }
+  return map;
+};
+export const NEIGHBORS = neighborMap([...LAND_EDGES, ...SEA_EDGES]);
 
 export const CAPITAL: RegionId = 'fra';
+
+/** Земли Египетского похода: Тулон (Франция), Египет, Палестина, Сирия и остальная Османская империя. */
+const EAST: RegionId[] = ['fra', 'egy', 'pal', 'syr', 'ott'];
+
+export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
+  europe: {
+    name: 'Завоевание Европы',
+    lands: REGION_IDS,
+    goals: REGION_IDS,
+    ai: AI_FACTIONS,
+    land: LAND_EDGES,
+    sea: SEA_EDGES,
+    view: { x: 20, y: 80, w: 960, h: 960 },
+  },
+  egypt: {
+    name: 'Египетский поход',
+    lands: EAST,
+    goals: ['egy', 'pal', 'syr'],
+    ai: ['OTT'],
+    land: LAND_EDGES.filter(([a, b]) => EAST.includes(a) && EAST.includes(b)),
+    // из Тулона в Египет — пока у Романа есть флот
+    sea: [['fra', 'egy']],
+    start: {
+      fra: { owner: 'R', troops: 22 },
+      egy: { owner: 'OTT', troops: 15 },
+      pal: { owner: 'OTT', troops: 12 },
+      syr: { owner: 'OTT', troops: 22 },
+      ott: { owner: 'OTT', troops: 20 },
+    },
+    turns: 14,
+    view: { x: 240, y: 500, w: 760, h: 540 },
+  },
+};
+export const SCENARIO_NEIGHBORS = Object.fromEntries(
+  Object.entries(SCENARIOS).map(([id, info]) => [id, neighborMap([...info.land, ...info.sea])]),
+) as Record<ScenarioId, Record<RegionId, RegionId[]>>;
 export const SEASONS = ['🌸 Весна', '☀️ Лето', '🍂 Осень', '❄️ Зима'];
 
 /** Все числа баланса в одном месте. */
@@ -169,4 +214,18 @@ export const BALANCE = {
   supplyLimit: 22,
   starvation: 0.25,
   elbaTroops: 15,
+  /** Египетский поход */
+  egyptBase: 2,
+  /** Подкрепления из Франции, пока флот цел. */
+  egyptConvoy: 4,
+  /** Переход через Синай: часть армии гибнет в пустыне. */
+  sinaiLoss: 0.2,
+  pyramidsTroops: 5,
+  jaffaPlague: 0.3,
+  /** Акра — крепость: как Париж. */
+  acreBonus: 1.8,
+  /** Османы в Египте осторожнее европейских армий. */
+  egyptAiAttackChance: 0.3,
+  landingTurn: 7,
+  landingTroops: 12,
 };

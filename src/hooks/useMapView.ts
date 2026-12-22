@@ -14,16 +14,18 @@ interface Point {
   y: number;
 }
 
-// Европа с Египтом; карта двигается чуть дальше — до Аравии и Персидского залива
-const EUROPE = { x: 20, y: 80, w: 960, h: 960 };
+type Box = { x: number; y: number; w: number; h: number };
 const MIN_WIDTH = 260;
 const TAP_SLOP = 8;
 
-const fitWidth = (size: Size) => Math.max(EUROPE.w, (EUROPE.h * size.w) / size.h);
+const fitWidth = (size: Size, box: Box) => Math.max(box.w, (box.h * size.w) / size.h);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
+// карта двигается чуть дальше Европы — до Аравии и Персидского залива
+const WORLD: Box = { x: 20, y: 80, w: 960, h: 960 };
+
 function clampView(v: View, size: Size): View {
-  const w = clamp(v.w, MIN_WIDTH, fitWidth(size) * 1.15);
+  const w = clamp(v.w, MIN_WIDTH, fitWidth(size, WORLD) * 1.15);
   const h = (w * size.h) / size.w;
   // если карта целиком влезает в экран, держим её по центру
   const axis = (pos: number, len: number, min: number, max: number) =>
@@ -31,18 +33,16 @@ function clampView(v: View, size: Size): View {
   return { x: axis(v.x, w, -150, 1300), y: axis(v.y, h, -150, 1200), w };
 }
 
-function wholeEurope(size: Size): View {
-  const w = fitWidth(size);
-  return { x: EUROPE.x + EUROPE.w / 2 - w / 2, y: EUROPE.y + EUROPE.h / 2 - (w * size.h) / size.w / 2, w };
+function fitBox(size: Size, box: Box): View {
+  const w = fitWidth(size, box);
+  return { x: box.x + box.w / 2 - w / 2, y: box.y + box.h / 2 - (w * size.h) / size.w / 2, w };
 }
 
-/** На вертикальном экране начинаем с запада: там Роман. */
-function startingView(size: Size): View {
-  return size.w < size.h ? { x: 0, y: 470 - (700 * size.h) / size.w / 2, w: 700 } : wholeEurope(size);
-}
-
-/** Масштаб и перемещение карты: палец, щипок, колесо, кнопки. */
-export function useMapView(svg: RefObject<SVGSVGElement | null>, onTap: (target: Element) => void) {
+/** Масштаб и перемещение карты: палец, щипок, колесо, кнопки. `focus` — что показать в начале и по кнопке «Вся карта». */
+export function useMapView(svg: RefObject<SVGSVGElement | null>, onTap: (target: Element) => void, focus: Box = WORLD) {
+  /** На вертикальном экране в Европе начинаем с запада: там Роман. */
+  const startingView = (size: Size): View =>
+    size.w < size.h && focus === WORLD ? { x: 0, y: 470 - (700 * size.h) / size.w / 2, w: 700 } : fitBox(size, focus);
   const [size, setSize] = useState<Size>({ w: 1, h: 1 });
   const [view, setView] = useState<View | null>(null);
   const pointers = useRef(new Map<number, Point>());
@@ -70,7 +70,7 @@ export function useMapView(svg: RefObject<SVGSVGElement | null>, onTap: (target:
         if (!v) return v;
         const center = at ?? { x: size.w / 2, y: size.h / 2 };
         const k = v.w / size.w;
-        const w = clamp(v.w * factor, MIN_WIDTH, fitWidth(size) * 1.15);
+        const w = clamp(v.w * factor, MIN_WIDTH, fitWidth(size, WORLD) * 1.15);
         const k2 = w / size.w;
         return clampView({ x: v.x - dx * k + center.x * (k - k2), y: v.y - dy * k + center.y * (k - k2), w }, size);
       }),
@@ -129,7 +129,7 @@ export function useMapView(svg: RefObject<SVGSVGElement | null>, onTap: (target:
     unit: v.w / size.w,
     zoomIn: () => transform(0, 0, 1 / 1.4),
     zoomOut: () => transform(0, 0, 1.4),
-    fit: () => setView(clampView(wholeEurope(size), size)),
+    fit: () => setView(clampView(fitBox(size, focus), size)),
     handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd },
   };
 }

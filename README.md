@@ -7,9 +7,14 @@ React + TypeScript + Vite, the map is SVG. Works offline and saves the game auto
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-27 lands, from Portugal to Egypt. Two unions proclaim themselves once Roman holds all of their lands and give extra
+29 lands, from Portugal to Syria. Two unions proclaim themselves once Roman holds all of their lands and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
+
+**Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
+14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
+France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing. Run out of turns and Roman
+sails home for 18 Brumaire.
 
 ## Commands
 
@@ -38,7 +43,7 @@ tools/map/      scripts that built the map
 ```
 
 To change the balance, edit `BALANCE` in `src/game/data.ts` (lands, neighbours and unions are there too);
-the jokes live in `src/game/texts.ts`. `npm test` plays 200 games with a simple bot and expects it to win 20–70% of them.
+the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode with a simple bot and expects it to win regularly but not always.
 
 ## Publishing
 
@@ -59,6 +64,7 @@ The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pac
 
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
 Egypt is the Ottoman part of Africa in the 1800 data, cut off from Palestine along today's Sinai border.
+Palestine (today's Israel, Palestine and Jordan) and Syria (today's Syria and Lebanon) are cut from the Ottoman Empire by modern borders.
 Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
 Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
 border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.

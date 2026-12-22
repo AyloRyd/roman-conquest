@@ -22,6 +22,8 @@ export type RegionId =
   | 'bal'
   | 'ott'
   | 'egy'
+  | 'pal'
+  | 'syr'
   | 'ppl'
   | 'apl'
   | 'apo'
@@ -30,6 +32,33 @@ export type RegionId =
   | 'han';
 
 export type UnionId = 'warsaw' | 'rhine';
+
+/** europe — вся Европа; egypt — Египетский поход 1798 года. */
+export type ScenarioId = 'europe' | 'egypt';
+
+export interface ScenarioInfo {
+  name: string;
+  /** Земли, в которых идёт игра; остальные — фон. */
+  lands: RegionId[];
+  /** Что надо взять для победы. */
+  goals: RegionId[];
+  ai: FactionId[];
+  land: [RegionId, RegionId][];
+  sea: [RegionId, RegionId][];
+  /** Начальные армии, если отличаются от обычных. */
+  start?: Partial<Record<RegionId, RegionState>>;
+  /** Сколько ходов есть на победу. */
+  turns?: number;
+  /** Область карты, которую показываем в начале. */
+  view: { x: number; y: number; w: number; h: number };
+}
+
+/** Сюжетная сцена: окно с текстом. */
+export interface Story {
+  title: string;
+  text: string;
+  button: string;
+}
 
 export interface UnionInfo {
   name: string;
@@ -55,7 +84,7 @@ export type Mode = 'deploy' | 'march';
 export type DeployStep = 1 | 5 | 'all';
 export type MarchShare = 'all' | 'half';
 export type LogKind = 'turn' | 'good' | 'bad' | 'event' | 'plain';
-export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory';
+export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory' | 'story';
 
 export interface LogEntry {
   id: number;
@@ -64,6 +93,13 @@ export interface LogEntry {
 }
 
 export interface GameState {
+  scenario: ScenarioId;
+  /** Сюжетные сцены, которые уже случились. */
+  flags: string[];
+  /** Сюжетные окна в очереди: первое показано. */
+  stories: Story[];
+  /** Чем кончилась партия, для текста финала. */
+  ending: string | null;
   /** Зерно генератора случайных чисел: движок остаётся чистой функцией. */
   seed: number;
   regions: Record<RegionId, RegionState>;
@@ -89,7 +125,7 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'new'; seed: number }
+  | { type: 'new'; seed: number; scenario?: ScenarioId }
   | { type: 'tap'; region: RegionId }
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }

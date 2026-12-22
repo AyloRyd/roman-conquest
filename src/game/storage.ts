@@ -1,9 +1,9 @@
 import { REGION_IDS } from './data';
-import type { GameState } from './types';
+import type { GameState, ScenarioId } from './types';
 
-// v2: 26 земель и союзы — старые сохранения и рекорды с 20 землями не подходят
+// v2: 29 земель, союзы и Египетский поход — старые сохранения не подходят
 const SAVE_KEY = 'roman_save_v2';
-const BEST_KEY = 'roman_best_v2';
+const BEST_KEY: Record<ScenarioId, string> = { europe: 'roman_best_v2', egypt: 'roman_best_egypt' };
 
 // Хранилище бывает недоступно (приватный режим, песочница) — тогда играем без сохранений.
 const attempt = <T>(fn: () => T, fallback: T): T => {
@@ -20,8 +20,10 @@ export const saveGame = (s: GameState) =>
 export const loadGame = (): GameState | null =>
   attempt(() => {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as GameState | null;
-    return s && REGION_IDS.every((id) => s.regions[id]) && Array.isArray(s.unions) && !s.over ? { ...s, notice: null } : null;
+    const valid = s && REGION_IDS.every((id) => s.regions[id]) && Array.isArray(s.unions) && Array.isArray(s.stories) && s.scenario;
+    return valid && !s.over ? { ...s, notice: null } : null;
   }, null);
 
-export const loadBest = () => attempt(() => Number(localStorage.getItem(BEST_KEY)) || null, null);
-export const saveBest = (turn: number) => attempt(() => localStorage.setItem(BEST_KEY, String(turn)), undefined);
+export const loadBest = (scenario: ScenarioId) => attempt(() => Number(localStorage.getItem(BEST_KEY[scenario])) || null, null);
+export const saveBest = (scenario: ScenarioId, turn: number) =>
+  attempt(() => localStorage.setItem(BEST_KEY[scenario], String(turn)), undefined);

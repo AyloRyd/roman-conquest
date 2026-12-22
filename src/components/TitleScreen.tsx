@@ -1,14 +1,19 @@
 import face from '../assets/face.jpg?inline';
+import type { ScenarioId } from '../game/types';
 
 interface Props {
   hasSave: boolean;
-  best: number | null;
+  bests: Record<ScenarioId, number | null>;
   onResume: () => void;
-  onNew: () => void;
+  onNew: (scenario: ScenarioId) => void;
   onRules: () => void;
 }
 
-export function TitleScreen({ hasSave, best, onResume, onNew, onRules }: Props) {
+export function TitleScreen({ hasSave, bests, onResume, onNew, onRules }: Props) {
+  const records = [
+    bests.europe !== null && `Европа — ${bests.europe}`,
+    bests.egypt !== null && `Египет — ${bests.egypt}`,
+  ].filter(Boolean);
   return (
     <div className="title-screen">
       <div className="hero">
@@ -27,13 +32,16 @@ export function TitleScreen({ hasSave, best, onResume, onNew, onRules }: Props) 
           ▶ Продолжить
         </button>
       )}
-      <button className={hasSave ? 'big sec' : 'big'} onClick={onNew}>
+      <button className={hasSave ? 'big sec' : 'big'} onClick={() => onNew('europe')}>
         ⚔️ {hasSave ? 'Новая игра' : 'В поход!'}
+      </button>
+      <button className="big sec" onClick={() => onNew('egypt')}>
+        🐫 Египетский поход
       </button>
       <button className="big sec" onClick={onRules}>
         📜 Как играть
       </button>
-      <div className="best">{best !== null && `🏆 Рекорд, ходов: ${best}`}</div>
+      <div className="best">{records.length > 0 && `🏆 Рекорды, ходов: ${records.join(' · ')}`}</div>
     </div>
   );
 }

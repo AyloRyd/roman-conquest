@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
-import { FACTIONS, NEIGHBORS, REGION_IDS, REGIONS, SEA_EDGES, UNIONS } from '../game/data';
-import { canMarch, isWinter, unionOf } from '../game/engine';
+import { FACTIONS, REGION_IDS, REGIONS, UNIONS } from '../game/data';
+import { canMarch, isWinter, lands, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
 import type { GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { Icon } from './Icon';
@@ -33,7 +33,8 @@ const Backdrop = memo(() => (
 
 const Lands = memo(({ game }: { game: GameState }) => {
   const { selected, viewed } = game;
-  const targets = selected ? NEIGHBORS[selected] : [];
+  const targets = selected ? neighbors(game, selected) : [];
+  const active = lands(game);
   const united = (id: RegionId) => {
     const union = unionOf(id);
     return union !== undefined && game.unions.includes(union);
@@ -70,14 +71,17 @@ const Lands = memo(({ game }: { game: GameState }) => {
           <path
             key={id}
             className="land"
-            data-id={id}
+            data-id={active.includes(id) ? id : undefined}
             d={MAP.reg[id].d}
             fill={FACTIONS[game.regions[id].owner].color}
+            // земли вне кампании — бледный фон
+            opacity={active.includes(id) ? 1 : 0.3}
+            pointerEvents={active.includes(id) ? undefined : 'none'}
             {...outline(id)}
           />
         ))}
       <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />
-      {isWinter(game) && <path d={MAP.reg.rus.d} fill="url(#snow)" pointerEvents="none" />}
+      {isWinter(game) && active.includes('rus') && <path d={MAP.reg.rus.d} fill="url(#snow)" pointerEvents="none" />}
     </>
   );
 });
@@ -93,10 +97,14 @@ interface Props {
 
 export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
   const svg = useRef<SVGSVGElement>(null);
-  const view = useMapView(svg, (target) => {
-    const id = target.closest<SVGElement>('[data-id]')?.dataset.id;
-    if (id && !bare) onTap(id as RegionId);
-  });
+  const view = useMapView(
+    svg,
+    (target) => {
+      const id = target.closest<SVGElement>('[data-id]')?.dataset.id;
+      if (id && !bare) onTap(id as RegionId);
+    },
+    scenario(game).view,
+  );
   const k = view.unit;
   const line = (a: RegionId, b: RegionId) => {
     const [[x1, y1], [x2, y2]] = [REGIONS[a].pos, REGIONS[b].pos];
@@ -111,11 +119,11 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
         <Lands game={game} />
         {!bare && (
           <>
-            {SEA_EDGES.map(([a, b]) => (
+            {seaRoutes(game).map(([a, b]) => (
               <line key={a + b} {...line(a, b)} className="sea-route" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${5 * k}`} />
             ))}
             {game.selected &&
-              NEIGHBORS[game.selected].map((id) => (
+              neighbors(game, game.selected).map((id) => (
                 <line
                   key={id}
                   {...line(game.selected!, id)}
@@ -124,7 +132,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog }: Props) {
                   strokeWidth={3.5 * k}
                 />
               ))}
-            {REGION_IDS.map((id) => (
+            {lands(game).map((id) => (
               <Marker
                 key={id}
                 id={id}
