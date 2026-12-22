@@ -1,0 +1,86 @@
+.panel {
+  background: #f4ead1;
+  border-top: 3px solid #c9a24a;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  z-index: 2;
+  box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.2);
+}
+.info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+.info .dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+}
+.info .txt {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.info .txt b {
+  font-size: 15.5px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.seg {
+  display: flex;
+  background: #e0d1a7;
+  border-radius: 12px;
+  padding: 3px;
+  flex: 1.3;
+}
+.seg button {
+  flex: 1;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: bold;
+  color: #5a4626;
+  padding: 10px 4px;
+}
+.seg button.on {
+  background: #2f5fd0;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+.step-btn {
+  width: 56px;
+  border-radius: 12px;
+  background: #e0d1a7;
+  font-weight: bold;
+  font-size: 15px;
+  color: #5a4626;
+}
+.step-btn:disabled {
+  opacity: 0.35;
+}
+.end-btn {
+  flex: 1;
+  border-radius: 12px;
+  background: linear-gradient(#e2bd62, #c39538);
+  font-weight: bold;
+  font-size: 15px;
+  color: #2b2218;
+  box-shadow: 0 3px 0 #6b4e1e;
+  padding: 10px 6px;
+}
+.end-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #6b4e1e;
+}
+
+.attack {
+  color: #9a1f1f;
+}
+.move {
+  color: #0d7a2c;
+}

@@ -1,42 +1,50 @@
 # Роман: Завоевание Европы
 
 Пошаговая стратегия на карте Европы 1800 года. Вместо Наполеона — император Роман.
-Чистые HTML, CSS и JavaScript без фреймворков, карта — SVG. Вся игра в одном файле `index.html`, работает офлайн.
+React + TypeScript + Vite, карта — SVG. Работает офлайн, партия сохраняется сама.
 
-## Как играть
-
-- **Набор**: ставь рекрутов на свои синие земли.
-- **Поход**: выбери свою землю, потом соседнюю. Чужая — атака, своя — переброска.
-- Захвати все 20 земель и не потеряй Францию.
-
-## Сборка
-
-`index.html` и `sw.js` собираются из `src/`, руками их не правь:
-
-```sh
-python3 tools/build.py
-```
-
-- `src/template.html` — вся игра: разметка, стили, логика
-- `src/face.jpg` — портрет
-- `src/map1800.json` — готовые SVG-контуры земель
-
-### Пересобрать карту
+## Команды
 
 ```sh
 npm install
-npm run map      # src/regions1800.geojson -> src/map1800.json
-npm run build
+npm run dev           # разработка
+npm test              # правила игры и баланс
+npm run build         # dist/ — сайт с офлайн-режимом (GitHub Pages)
+npm run build:single  # dist-single/index.html — вся игра одним файлом
 ```
 
-Сами границы строит `tools/build_regions.py <папка с данными> src/regions1800.geojson` (нужны `shapely` и `numpy`).
-В папке должны лежать `world_1800.geojson`, `countries50.geojson` и `land50.geojson` (world-atlas, переведённый в GeoJSON)
+## Структура
+
+```
+src/
+  game/         правила, без React
+    data.ts       земли, соседи, числа баланса
+    engine.ts     reduce(состояние, действие) -> новое состояние
+    texts.ts      все тексты
+    storage.ts    автосохранение и рекорд
+  hooks/        useGame — партия, useMapView — масштаб и жесты
+  components/   интерфейс
+  assets/       портрет и контуры земель
+  styles/
+tools/map/      скрипты, которыми построена карта
+```
+
+Поменять баланс — `BALANCE` в `src/game/data.ts`, шутки — `src/game/texts.ts`.
+
+## Публикация
+
+Каждый пуш в `main` прогоняет тесты и выкладывает сайт (`.github/workflows/deploy.yml`).
+Один раз нужно включить: Settings → Pages → Source → **GitHub Actions**.
+
+## Карта
+
+`npm run map` переводит `tools/map/regions1800.geojson` в SVG-контуры `src/assets/map1800.json`.
+Сами границы строит `tools/map/build_regions.py <папка с данными> tools/map/regions1800.geojson` (нужны `shapely` и `numpy`).
+В папке должны лежать `world_1800.geojson`, `countries50.geojson` и `land50.geojson` (world-atlas в GeoJSON)
 и три файла Natural Earth: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_europe`, `ne_10m_admin_1_states_provinces`.
 
-## Данные
-
-- Границы 1800 года: [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0), с ручными исправлениями
-- Берега, реки, провинции: [Natural Earth](https://www.naturalearthdata.com/) (public domain)
+- Границы 1800 года: [historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0 (текст лицензии — `tools/map/COPYING`), с ручными исправлениями
+- Берега, реки, провинции: [Natural Earth](https://www.naturalearthdata.com/), public domain
 
 Мелкие прусские владения в Германии и участки границ не по рекам проведены приблизительно.
 Линии между землями внутри России — современные.

@@ -1,0 +1,62 @@
+import face from '../assets/face.jpg?inline';
+import { CAPITAL, FACTIONS, REGIONS } from '../game/data';
+import type { RegionId, RegionState } from '../game/types';
+
+interface Props {
+  id: RegionId;
+  region: RegionState;
+  /** Единиц карты в пикселе: кружки не меняют размер при масштабировании. */
+  unit: number;
+  dim: boolean;
+  snow: boolean;
+}
+
+export function Marker({ id, region, unit: k, dim, snow }: Props) {
+  const { name, pos } = REGIONS[id];
+  const { dark } = FACTIONS[region.owner];
+  const portrait = id === CAPITAL && region.owner === 'R';
+  const r = 15 * k;
+  const font = 13 * k;
+  const label = 11 * k;
+  const outer = portrait ? r * 1.55 : r;
+
+  const count = (radius: number) => (
+    <>
+      <circle r={radius} fill={dark} stroke="#fff" strokeWidth={2 * k} />
+      <text y={font * 0.36} textAnchor="middle" fontSize={font} fontWeight="bold" fill="#fff">
+        {region.troops}
+      </text>
+    </>
+  );
+
+  return (
+    <g data-id={id} transform={`translate(${pos[0]},${pos[1]})`} opacity={dim ? 0.55 : 1}>
+      <circle r={r * 1.9} fill="transparent" />
+      <circle r={outer + 2.5 * k} cy={1.5 * k} fill="#000" opacity={0.22} />
+      {portrait ? (
+        <>
+          <circle r={outer + 2.5 * k} fill="#d4ad55" />
+          <image href={face} x={-outer} y={-outer} width={outer * 2} height={outer * 2} clipPath="url(#round)" />
+          <g transform={`translate(${outer * 0.8},${outer * 0.75})`}>{count(r * 0.95)}</g>
+        </>
+      ) : (
+        count(r)
+      )}
+      {id === CAPITAL && (
+        <text x={-outer * 0.95} y={-outer * 0.6} fontSize={font * 1.3} textAnchor="middle">
+          👑
+        </text>
+      )}
+      {snow && (
+        <text x={r * 1.2} y={-r * 0.6} fontSize={font * 1.2}>
+          ❄️
+        </text>
+      )}
+      {k < 1.9 && (
+        <text className="marker-name" y={outer + label * 1.25} textAnchor="middle" fontSize={label} strokeWidth={3 * k}>
+          {name}
+        </text>
+      )}
+    </g>
+  );
+}

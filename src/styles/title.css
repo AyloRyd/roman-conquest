@@ -1,0 +1,70 @@
+.title-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #f3e7c9;
+  background: radial-gradient(circle at 50% 32%, #3456b4 0%, #1b2b63 55%, #0d1430 100%);
+}
+.hero {
+  position: relative;
+  width: 210px;
+  height: 236px;
+}
+.hero img {
+  position: absolute;
+  left: 15px;
+  top: 56px;
+  width: 180px;
+  height: 180px;
+  border-width: 5px;
+}
+.hero svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 210px;
+}
+.title-screen h1 {
+  font-size: 40px;
+  margin: 16px 0 2px;
+  letter-spacing: 3px;
+  text-shadow: 0 3px 0 #000;
+}
+.title-screen .sub {
+  font-size: 16px;
+  margin: 0 0 26px;
+  color: #e0c787;
+  font-style: italic;
+}
+.big {
+  display: block;
+  width: 240px;
+  margin: 7px auto;
+  font-size: 18px;
+  font-weight: bold;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(#e2bd62, #c39538);
+  color: #2b2218;
+  box-shadow: 0 4px 0 #6b4e1e;
+}
+.big.sec {
+  background: linear-gradient(#f2e7cb, #dccca3);
+  box-shadow: 0 4px 0 #8c7647;
+}
+.big:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #6b4e1e;
+}
+.best {
+  margin-top: 16px;
+  font-size: 14px;
+  color: #cdbb90;
+  min-height: 18px;
+}

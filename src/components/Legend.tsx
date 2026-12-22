@@ -1,0 +1,23 @@
+import { useState } from 'react';
+import { FACTIONS, REGION_IDS } from '../game/data';
+import type { GameState } from '../game/types';
+
+export function Legend({ game }: { game: GameState }) {
+  const [open, setOpen] = useState(() => window.innerWidth > 600);
+  const alive = [...new Set(REGION_IDS.map((id) => game.regions[id].owner))];
+  return (
+    <div className={open ? 'legend open' : 'legend'}>
+      <button className="legend-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        🎨 Легенда
+      </button>
+      <div className="legend-list">
+        {alive.map((id) => (
+          <div key={id}>
+            <i style={{ background: FACTIONS[id].color }} />
+            {id === 'R' ? 'Роман' : FACTIONS[id].name}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

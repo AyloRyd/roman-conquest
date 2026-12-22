@@ -1,0 +1,64 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0d1430;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #2b2218;
+}
+.app {
+  position: relative;
+  max-width: 760px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: #a9cbe0;
+  overflow: hidden;
+  overflow: clip;
+}
+.avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #d4ad55;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  background: #333;
+  display: block;
+}
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  color: inherit;
+}
+button:focus-visible {
+  outline: 3px solid #ffd400;
+  outline-offset: 2px;
+}
+.icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition: none !important;
+  }
+  .toast {
+    animation-duration: 1.7s !important;
+  }
+}
