@@ -4,7 +4,12 @@
 
 A turn-based strategy game on a map of Europe in 1800. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
+On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
+
+26 lands, from Portugal to Egypt. Two unions proclaim themselves once Roman holds all of their lands and give extra
+recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Galicia) and the Confederation of the Rhine
+(Germany, Bavaria, Saxony, Hanover).
 
 ## Commands
 
@@ -32,7 +37,8 @@ src/
 tools/map/      scripts that built the map
 ```
 
-To change the balance, edit `BALANCE` in `src/game/data.ts`; the jokes live in `src/game/texts.ts`.
+To change the balance, edit `BALANCE` in `src/game/data.ts` (lands, neighbours and unions are there too);
+the jokes live in `src/game/texts.ts`. `npm test` plays 200 games with a simple bot and expects it to win 20–70% of them.
 
 ## Publishing
 
@@ -43,11 +49,15 @@ https://ayloryd.github.io/roman-conquest/. GitHub Pages is set to Settings → P
 
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
-The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas as GeoJSON)
+The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
 and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_europe`, `ne_10m_admin_1_states_provinces`.
 
 - Borders of 1800: [historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0 (licence text in `tools/map/COPYING`), with manual corrections
 - Coastlines, rivers, provinces: [Natural Earth](https://www.naturalearthdata.com/), public domain
 
+The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pacific, not cut at the edge of Europe.
+
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
+Egypt, Bavaria and Hanover follow modern borders (Egypt, Bayern; Lower Saxony with Bremen, Hamburg and Mecklenburg).
+Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807; Galicia includes Bukovina.
 The lines between lands inside Russia are modern.

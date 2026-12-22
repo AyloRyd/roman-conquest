@@ -20,7 +20,23 @@ export type RegionId =
   | 'ukr'
   | 'rus'
   | 'bal'
-  | 'ott';
+  | 'ott'
+  | 'egy'
+  | 'ppl'
+  | 'apl'
+  | 'bav'
+  | 'sax'
+  | 'han';
+
+export type UnionId = 'warsaw' | 'rhine';
+
+export interface UnionInfo {
+  name: string;
+  /** Земли, которые надо держать все вместе. */
+  parts: RegionId[];
+  /** Прибавка к рекрутам каждый ход, пока союз цел. */
+  bonus: number;
+}
 
 export interface RegionInfo {
   name: string;
@@ -60,6 +76,8 @@ export interface GameState {
   /** Земли, чьи армии уже ходили в этом ходу. */
   acted: RegionId[];
   elbaUsed: boolean;
+  /** Провозглашённые союзы: все их земли у Романа. */
+  unions: UnionId[];
   coalitions: number;
   wins: number;
   over: boolean;

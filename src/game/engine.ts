@@ -1,13 +1,17 @@
-import { AI_FACTIONS, BALANCE as B, CAPITAL, FACTIONS, NEIGHBORS, REGION_IDS, REGIONS, SEASONS, startingRegions } from './data';
+import { AI_FACTIONS, BALANCE as B, CAPITAL, FACTIONS, NEIGHBORS, REGION_IDS, REGIONS, SEASONS, startingRegions, UNION_IDS, UNIONS } from './data';
 import { EVENTS, VICTORY_QUOTES } from './texts';
-import type { Action, GameState, LogKind, RegionId } from './types';
+import type { Action, GameState, LogKind, RegionId, UnionId } from './types';
 
 /* ---------- чтение состояния ---------- */
 
 export const season = (s: GameState) => SEASONS[(s.turn - 1) % 4];
 export const isWinter = (s: GameState) => (s.turn - 1) % 4 === 3;
 export const ownedBy = (s: GameState, owner: string) => REGION_IDS.filter((id) => s.regions[id].owner === owner);
-export const income = (s: GameState) => ownedBy(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome);
+export const income = (s: GameState) =>
+  ownedBy(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome) +
+  s.unions.reduce((sum, id) => sum + UNIONS[id].bonus, 0);
+/** Союз, в который входит земля. */
+export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
 export const canMarch = (s: GameState, id: RegionId) =>
   s.regions[id].owner === 'R' && s.regions[id].troops > 1 && !s.acted.includes(id);
 export const marchSize = (s: GameState, id: RegionId) => {
@@ -33,6 +37,23 @@ function log(s: GameState, text: string, kind: LogKind = 'plain') {
 }
 function notify(s: GameState, text: string, vibrate?: number[]) {
   s.notice = { id: (s.notice?.id ?? 0) + 1, text, vibrate };
+}
+
+/** Провозглашает союзы, чьи земли все у Романа, и распускает те, что развалились. */
+function updateUnions(s: GameState) {
+  for (const id of UNION_IDS) {
+    const { name, parts, bonus } = UNIONS[id];
+    const whole = parts.every((p) => s.regions[p].owner === 'R');
+    const formed = s.unions.includes(id);
+    if (whole && !formed) {
+      s.unions.push(id);
+      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${bonus} рекрутов, пока все его земли у Романа.`, 'good');
+      notify(s, `🦅 ${name}!`, [30, 60, 30, 60, 30]);
+    } else if (!whole && formed) {
+      s.unions = s.unions.filter((u) => u !== id);
+      log(s, `💔 «${name}» распалось: часть его земель потеряна.`, 'bad');
+    }
+  }
 }
 
 function startTurn(s: GameState, first = false) {
@@ -137,6 +158,7 @@ function tap(s: GameState, id: RegionId) {
     return log(s, `Переброска войск (${n}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
   attack(s, from, id);
+  updateUnions(s);
   if (ownedBy(s, 'R').length === REGION_IDS.length) Object.assign(s, { over: true, dialog: 'victory' });
 }
 
@@ -202,6 +224,7 @@ function endTurn(s: GameState) {
     s.reserve = 0;
   }
   enemiesTurn(s);
+  updateUnions(s);
   const capital = s.regions[CAPITAL];
   if (capital.owner !== 'R') {
     if (s.elbaUsed) return void Object.assign(s, { over: true, dialog: 'defeat', selected: null, viewed: null });
@@ -228,6 +251,7 @@ export function newGame(seed: number): GameState {
     viewed: null,
     acted: [],
     elbaUsed: false,
+    unions: [],
     coalitions: 0,
     wins: 0,
     over: false,

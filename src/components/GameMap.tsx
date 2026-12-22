@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
-import { FACTIONS, NEIGHBORS, REGION_IDS, REGIONS, SEA_EDGES } from '../game/data';
-import { canMarch, isWinter } from '../game/engine';
+import { FACTIONS, NEIGHBORS, REGION_IDS, REGIONS, SEA_EDGES, UNIONS } from '../game/data';
+import { canMarch, isWinter, unionOf } from '../game/engine';
 import type { GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { Icon } from './Icon';
@@ -34,17 +34,34 @@ const Backdrop = memo(() => (
 const Lands = memo(({ game }: { game: GameState }) => {
   const { selected } = game;
   const targets = selected ? NEIGHBORS[selected] : [];
+  const united = (id: RegionId) => {
+    const union = unionOf(id);
+    return union !== undefined && game.unions.includes(union);
+  };
   const outline = (id: RegionId) => {
     const own = game.regions[id].owner === 'R';
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 };
     if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4, strokeDasharray: '10 6' };
+    // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
+    if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 };
     if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 };
     return { stroke: '#4a3a1a', strokeWidth: 1.4 };
   };
-  // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур
-  const rank = (id: RegionId) => (id === selected ? 2 : targets.includes(id) ? 1 : 0);
+  // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
+  // земли союза — первыми, чтобы граница с соседями осталась видна
+  const rank = (id: RegionId) => (id === selected ? 2 : targets.includes(id) ? 1 : united(id) ? -1 : 0);
   return (
     <>
+      {game.unions.map((union) => (
+        <path
+          key={union}
+          d={UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ')}
+          fill="none"
+          stroke="#4a3a1a"
+          strokeWidth={2.8}
+          pointerEvents="none"
+        />
+      ))}
       {[...REGION_IDS]
         .sort((a, b) => rank(a) - rank(b))
         .map((id) => (

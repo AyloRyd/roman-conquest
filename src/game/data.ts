@@ -1,4 +1,4 @@
-import type { FactionId, RegionId, RegionInfo, RegionState } from './types';
+import type { FactionId, RegionId, RegionInfo, RegionState, UnionId, UnionInfo } from './types';
 
 export const FACTIONS: Record<FactionId, { name: string; color: string; dark: string }> = {
   R: { name: 'Империя Романа', color: '#3d68d8', dark: '#1d3f9e' },
@@ -22,15 +22,20 @@ const ROWS: Row[] = [
   ['spa', 'Испания', 3, 'ESP', 8, [160, 690]],
   ['por', 'Португалия', 2, 'GBR', 4, [66, 676]],
   ['gbr', 'Британия', 5, 'GBR', 13, [250, 402]],
-  ['ned', 'Голландия', 2, 'NEU', 5, [352, 438]],
-  ['rhe', 'Германия', 3, 'NEU', 6, [440, 500]],
+  ['ned', 'Голландия', 2, 'NEU', 5, [346, 444]],
+  ['rhe', 'Германия', 2, 'NEU', 5, [392, 498]],
+  ['han', 'Ганновер', 2, 'NEU', 4, [424, 430]],
+  ['bav', 'Бавария', 2, 'NEU', 5, [440, 548]],
+  ['sax', 'Саксония', 2, 'NEU', 4, [468, 488]],
   ['swi', 'Швейцария', 1, 'NEU', 4, [376, 582]],
   ['ita', 'Италия', 3, 'AUT', 7, [420, 640]],
   ['nap', 'Неаполь', 2, 'NEU', 5, [492, 738]],
   ['den', 'Дания-Норвегия', 2, 'NEU', 5, [398, 250]],
   ['swe', 'Швеция', 2, 'NEU', 7, [530, 215]],
-  ['pru', 'Пруссия', 4, 'PRU', 11, [540, 445]],
-  ['aut', 'Австрия', 4, 'AUT', 12, [548, 560]],
+  ['pru', 'Пруссия', 3, 'PRU', 11, [492, 420]],
+  ['ppl', 'Прусская Польша', 2, 'PRU', 5, [560, 462]],
+  ['aut', 'Австрия', 3, 'AUT', 12, [548, 572]],
+  ['apl', 'Галиция', 2, 'AUT', 5, [612, 512]],
   ['ost', 'Остзейский край', 2, 'RUS', 5, [628, 322]],
   ['lit', 'Литва', 2, 'RUS', 5, [606, 390]],
   ['bel', 'Белоруссия', 2, 'RUS', 6, [672, 428]],
@@ -38,6 +43,7 @@ const ROWS: Row[] = [
   ['rus', 'Россия', 4, 'RUS', 16, [845, 300]],
   ['bal', 'Балканы', 3, 'OTT', 7, [628, 665]],
   ['ott', 'Османы', 3, 'OTT', 10, [845, 725]],
+  ['egy', 'Египет', 3, 'OTT', 7, [815, 965]],
 ];
 
 export const REGION_IDS: RegionId[] = ROWS.map((r) => r[0]);
@@ -49,6 +55,7 @@ export const REGIONS = Object.fromEntries(
 export const startingRegions = () =>
   Object.fromEntries(ROWS.map(([id, , , owner, troops]) => [id, { owner, troops }])) as Record<RegionId, RegionState>;
 
+// сверено с выводом TOUCH из tools/map/build_regions.py
 export const LAND_EDGES: [RegionId, RegionId][] = [
   ['fra', 'spa'],
   ['fra', 'ned'],
@@ -59,30 +66,50 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['spa', 'por'],
   ['ned', 'rhe'],
   ['ned', 'pru'],
+  ['ned', 'han'],
   ['rhe', 'swi'],
-  ['rhe', 'den'],
   ['rhe', 'pru'],
   ['rhe', 'aut'],
+  ['rhe', 'bav'],
+  ['rhe', 'sax'],
+  ['rhe', 'han'],
   ['swi', 'ita'],
   ['swi', 'aut'],
   ['ita', 'aut'],
   ['ita', 'nap'],
   ['aut', 'pru'],
-  ['aut', 'bel'],
-  ['aut', 'ukr'],
+  ['aut', 'bav'],
+  ['aut', 'sax'],
+  ['aut', 'apl'],
   ['aut', 'bal'],
   ['den', 'swe'],
+  ['den', 'han'],
   ['swe', 'rus'],
+  ['swe', 'han'],
   ['pru', 'lit'],
-  ['pru', 'bel'],
+  ['pru', 'ppl'],
+  ['pru', 'apl'],
+  ['pru', 'bav'],
+  ['pru', 'sax'],
+  ['pru', 'han'],
+  ['bav', 'sax'],
+  ['ppl', 'apl'],
+  ['ppl', 'lit'],
+  ['ppl', 'bel'],
+  ['apl', 'bel'],
+  ['apl', 'ukr'],
+  ['apl', 'bal'],
   ['lit', 'ost'],
   ['lit', 'bel'],
+  ['ost', 'bel'],
   ['ost', 'rus'],
   ['bel', 'rus'],
   ['bel', 'ukr'],
   ['ukr', 'rus'],
   ['ukr', 'bal'],
   ['bal', 'ott'],
+  ['ott', 'rus'],
+  ['ott', 'egy'],
 ];
 
 export const SEA_EDGES: [RegionId, RegionId][] = [
@@ -95,7 +122,17 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['swe', 'pru'],
   ['ott', 'ukr'],
   ['spa', 'ita'],
+  ['gbr', 'han'],
+  ['nap', 'egy'],
+  ['bal', 'egy'],
 ];
+
+/** Союзы: возьми все их земли — и они провозглашаются сами. */
+export const UNIONS: Record<UnionId, UnionInfo> = {
+  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'apl'], bonus: 3 },
+  rhine: { name: 'Рейнский союз', parts: ['rhe', 'bav', 'sax', 'han'], bonus: 5 },
+};
+export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
 
 export const NEIGHBORS = Object.fromEntries(REGION_IDS.map((id) => [id, [] as RegionId[]])) as Record<RegionId, RegionId[]>;
 for (const [a, b] of [...LAND_EDGES, ...SEA_EDGES]) {
@@ -108,7 +145,7 @@ export const SEASONS = ['🌸 Весна', '☀️ Лето', '🍂 Осень',
 
 /** Все числа баланса в одном месте. */
 export const BALANCE = {
-  baseIncome: 3,
+  baseIncome: 4,
   attackBonus: 1.3,
   defenseBonus: 1.15,
   capitalBonus: 1.35,

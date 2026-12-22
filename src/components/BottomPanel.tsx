@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
-import { FACTIONS, REGIONS } from '../game/data';
-import { isWinter, marchSize } from '../game/engine';
+import { FACTIONS, REGIONS, UNIONS } from '../game/data';
+import { isWinter, marchSize, unionOf } from '../game/engine';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
 const amountLabel = (game: GameState) =>
@@ -18,11 +18,13 @@ function Info({ game }: { game: GameState }) {
 
   const land = (id: RegionId, extra: ReactNode) => {
     const { owner, troops } = game.regions[id];
+    const union = unionOf(id);
     return (
       <Card owner={owner}>
         <b>{REGIONS[id].name}</b> · {owner === 'R' ? 'твоя земля' : FACTIONS[owner].name}
         <br />
         🪖 {troops} · 📈 +{REGIONS[id].income}
+        {union && (game.unions.includes(union) ? ` · 🦅 ${UNIONS[union].name}` : ` · часть: ${UNIONS[union].name}`)}
         {extra}
       </Card>
     );

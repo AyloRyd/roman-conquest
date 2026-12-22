@@ -9,14 +9,20 @@ export function Chronicle({ log, open, onClose }: { log: LogEntry[]; open: boole
         <h4>
           📜 Летопись Романа <button onClick={onClose}>Закрыть</button>
         </h4>
-        <div className="log">
-          {log.map((entry) => (
-            <div key={entry.id} className={entry.kind}>
-              {entry.text}
-            </div>
-          ))}
-        </div>
+        <ChronicleList log={log} />
       </section>
     </>
+  );
+}
+
+export function ChronicleList({ log }: { log: LogEntry[] }) {
+  return (
+    <div className="log">
+      {log.map((entry) => (
+        <div key={entry.id} className={entry.kind}>
+          {entry.text}
+        </div>
+      ))}
+    </div>
   );
 }

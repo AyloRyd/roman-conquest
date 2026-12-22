@@ -14,7 +14,8 @@ interface Point {
   y: number;
 }
 
-const EUROPE = { x: 20, y: 110, w: 960, h: 700 };
+// Европа с Египтом; карта двигается чуть дальше — до Аравии и Персидского залива
+const EUROPE = { x: 20, y: 80, w: 960, h: 960 };
 const MIN_WIDTH = 260;
 const TAP_SLOP = 8;
 
@@ -27,7 +28,7 @@ function clampView(v: View, size: Size): View {
   // если карта целиком влезает в экран, держим её по центру
   const axis = (pos: number, len: number, min: number, max: number) =>
     len > max - min ? (min + max - len) / 2 : clamp(pos, min, max - len);
-  return { x: axis(v.x, w, -150, 1150), y: axis(v.y, h, -50, 1050), w };
+  return { x: axis(v.x, w, -150, 1300), y: axis(v.y, h, -150, 1200), w };
 }
 
 function wholeEurope(size: Size): View {

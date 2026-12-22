@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FACTIONS, REGION_IDS } from '../game/data';
+import { FACTIONS, REGION_IDS, UNIONS } from '../game/data';
 import type { GameState } from '../game/types';
 
 export function Legend({ game }: { game: GameState }) {
@@ -15,6 +15,11 @@ export function Legend({ game }: { game: GameState }) {
           <div key={id}>
             <i style={{ background: FACTIONS[id].color }} />
             {id === 'R' ? 'Роман' : FACTIONS[id].name}
+          </div>
+        ))}
+        {game.unions.map((id) => (
+          <div key={id}>
+            🦅 {UNIONS[id].name} · +{UNIONS[id].bonus}
           </div>
         ))}
       </div>

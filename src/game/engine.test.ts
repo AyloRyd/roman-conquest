@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NEIGHBORS, REGION_IDS } from './data';
+import { MAP } from '../assets/map';
+import { NEIGHBORS, REGION_IDS, REGIONS, UNIONS } from './data';
 import { canMarch, income, marchSize, newGame, ownedBy, reduce } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
@@ -52,6 +53,39 @@ describe('правила', () => {
     expect(elba).toMatchObject({ dialog: 'elba', over: false });
     expect(elba.regions.fra.owner).toBe('R');
     expect(until(elba, 'defeat')).toMatchObject({ dialog: 'defeat', over: true });
+  });
+
+  it('союз провозглашается, когда взяты все его земли, и даёт рекрутов', () => {
+    const s = newGame(1);
+    s.regions.ppl = { owner: 'R', troops: 3 };
+    s.regions.apl = { owner: 'AUT', troops: 1 };
+    s.regions.fra.troops = 2;
+    s.regions.ppl.troops = 40;
+    const before = income(s);
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('ppl'), tap('apl'));
+    expect(after.regions.apl.owner).toBe('R');
+    expect(after.unions).toEqual(['warsaw']);
+    expect(income(after)).toBe(before + REGIONS.apl.income + UNIONS.warsaw.bonus);
+  });
+
+  it('союз распадается, если земля потеряна', () => {
+    const s = newGame(1);
+    for (const id of UNIONS.rhine.parts) s.regions[id] = { owner: 'R', troops: 1 };
+    s.unions = ['rhine'];
+    s.regions.han.troops = 1;
+    s.regions.gbr.troops = 200;
+    s.regions.pru.troops = s.regions.aut.troops = 200;
+    let after = s;
+    for (let i = 0; i < 10 && after.unions.length; i++) after = play(after, { type: 'endTurn' });
+    expect(after.unions).toEqual([]);
+    expect(after.log.some((e) => e.text.includes('распалось'))).toBe(true);
+  });
+
+  it('у каждой земли есть контур на карте и соседи', () => {
+    for (const id of REGION_IDS) {
+      expect(MAP.reg[id]?.d, id).toBeTruthy();
+      expect(NEIGHBORS[id].length, id).toBeGreaterThan(0);
+    }
   });
 
   it('последняя захваченная земля приносит победу', () => {

@@ -5,7 +5,8 @@ from shapely.ops import unary_union, transform
 from shapely.geometry.polygon import orient
 
 H = sys.argv[1]
-WIN = box(-12, 33, 75, 82)
+# the whole world east to Chukotka: the Ottoman and Russian empires are kept whole, not cut at the map's edge
+WIN = box(-80, -5, 200, 85)
 
 
 def load(g):
@@ -87,8 +88,9 @@ order = [
     ('lit', RE.intersection(m_lit)),
     ('bel', RE.intersection(m_bel)),
     ('rus', RE),  # remainder after the above are subtracted
-    ('bal', OE.intersection(EUROPE_SIDE)),
-    ('ott', OE.intersection(box(25, 33, 45, 43)).difference(EUROPE_SIDE) | NN(26, 35, 29, 37.5)),
+    ('egy', C('Egypt')),
+    ('bal', OE.intersection(EUROPE_SIDE).intersection(box(10, 34.5, 30, 50))),
+    ('ott', OE.difference(EUROPE_SIDE.intersection(box(10, 34.5, 30, 50))) | NN(26, 35, 29, 37.5)),
 ]
 REG = {}
 taken = Polygon()
@@ -211,6 +213,32 @@ assign('pru',HALLE.union(COTTBUS))
 # Swedish Pomerania
 assign('swe',Polygon([(12.45,54.25),(12.7,54.0),(12.95,53.92),(13.45,53.90),(13.72,53.95),(13.80,54.10),(13.85,54.75),(13.0,54.75),(12.5,54.45)]))
 
+# ---------- new lands split out of old ones ----------
+ADM = {(f['properties']['admin'], f['properties']['name']): shape(f['geometry']).buffer(0)
+       for f in json.load(open(H + '/ne_10m_admin_1_states_provinces.geojson'))['features']
+       if f['properties']['admin'] in ('Germany', 'Ukraine', 'Romania')}
+def A(country, *names):
+    return unary_union([ADM[(country, n)] for n in names])
+# Prussian Poland (South Prussia, New East Prussia, the Netze district): the core of the Duchy of Warsaw of 1807
+PPL = Polygon([(16.4, 51.6), (15.8, 52.3), (16.0, 52.9), (16.7, 53.2), (17.6, 53.35), (18.3, 53.2), (19.0, 53.2), (19.7, 53.3),
+               (20.4, 53.2), (21.0, 53.3), (21.7, 53.45), (22.1, 53.7), (22.5, 54.3), (22.6, 55.1), (26, 55.1), (26, 49),
+               (18.9, 49.5), (18.75, 50.15), (18.55, 50.85), (18.1, 51.15), (17.55, 51.3), (16.9, 51.55)])
+REG['ppl'] = REG['pru'].intersection(PPL)
+REG['pru'] = REG['pru'].difference(PPL)
+# Galicia with Bukovina: everything Austrian in today's Poland, Ukraine (but Transcarpathia) and Suceava/Botosani
+GAL = unary_union([C('Poland').intersection(box(18.5, 49, 25, 55)), C('Ukraine').difference(A('Ukraine', 'Transcarpathia')), A('Romania', 'Suceava', 'Botosani')]).buffer(0.01)
+REG['apl'] = REG['aut'].intersection(GAL)
+REG['aut'] = REG['aut'].difference(GAL)
+# German states: Bavaria, Saxony, Hanover (with the North German coast and Mecklenburg); the rest stays "Germany"
+GER = {
+    'bav': A('Germany', 'Bayern'),
+    'sax': unary_union([A('Germany', 'Sachsen'), Hn(['Saxony'])]),
+    'han': A('Germany', 'Niedersachsen', 'Bremen', 'Hamburg', 'Mecklenburg-Vorpommern', 'Schleswig-Holstein'),
+}
+for k, g in GER.items():
+    REG[k] = REG['rhe'].intersection(g.buffer(0.01))
+    REG['rhe'] = REG['rhe'].difference(REG[k])
+
 out = {k: land.intersection(v) for k, v in REG.items()}
 out['spa'] = out['spa'].union(land.intersection(box(1, 38.5, 4.6, 40.3)))  # Balearics
 
@@ -251,12 +279,18 @@ json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w')
 fin = {f['id']: shape(f['geometry']) for f in res if f['id'] != 'lakes'}
 exp = {'fra':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Strasbourg':(7.70,48.58),'Aachen':(6.08,50.78),'Maastricht':(5.69,50.85),'Venlo':(6.15,51.37),'Roermond':(6,51.19),'Terneuzen':(3.83,51.29),'Kleve':(6.13,51.77),'Antwerp':(4.4,51.2),'Geneva':(6.12,46.2)},
  'ned':{'Breda':(4.78,51.59),'Eindhoven':(5.47,51.44),'Nijmegen':(5.86,51.84),'Middelburg':(3.61,51.5),'Groningen':(6.56,53.2),'Amsterdam':(4.88,52.35)},
- 'pru':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Memel':(21.17,55.7),'Czestochowa':(19.12,50.8),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
- 'aut':{'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Krakow':(19.94,50.06),'Zamosc':(23.25,50.72),'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65),'Venice-side Gorizia':(13.62,45.94)},
+ 'ppl':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Czestochowa':(19.12,50.8)},
+ 'pru':{'Memel':(21.17,55.7),'Breslau':(17.03,51.11),'Danzig':(18.65,54.35),'Konigsberg':(20.5,54.7),'Allenstein':(20.48,53.78),'Glogau':(16.08,51.66),'Berlin':(13.4,52.52),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
+ 'apl':{'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Krakow':(19.94,50.06),'Zamosc':(23.25,50.72),'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65)},
+ 'aut':{'Vienna':(16.37,48.21),'Prague':(14.42,50.08),'Budapest':(19.04,47.5),'Uzhhorod':(22.3,48.62),'Venice-side Gorizia':(13.62,45.94)},
  'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
  'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.52,50.45),'Odessa':(30.70,46.48),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Lutsk':(25.33,50.75)},
  'bal':{'Khotyn':(26.48,48.48),'Chisinau':(28.86,47.0),'Akkerman':(30.33,46.18),'Izmail':(28.84,45.37),'Iasi':(27.6,47.16)},
- 'rhe':{'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Hannover':(9.73,52.37),'Frankfurt':(8.68,50.12),'Munich':(11.57,48.14)},'swe':{'Stralsund':(13.05,54.28)}}
+ 'rhe':{'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Frankfurt':(8.68,50.12),'Stuttgart':(9.18,48.78),'Kassel':(9.5,51.32),'Erfurt':(11.03,50.98)},
+ 'han':{'Hannover':(9.73,52.37),'Bremen':(8.8,53.08),'Schwerin':(11.41,53.63),'Luneburg':(10.41,53.25)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'sax':{'Dresden':(13.74,51.05),'Leipzig':(12.37,51.34)},
+ 'ppl':{'Poznan':(16.93,52.41),'Kalisz':(18.09,51.76),'Bydgoszcz':(18.0,53.12),'Torun':(18.6,53.01),'Plock':(19.7,52.55)},
+ 'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09)},'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Damascus':(36.3,33.5),'Baghdad':(44.4,33.3),'Mecca':(39.83,21.42)},
+ 'rus':{'Moscow':(37.6,55.75),'Irkutsk':(104.3,52.3),'Yakutsk':(129.7,62.0),'Okhotsk':(143.0,59.5)},'bal':{'Athens':(23.73,37.98),'Istanbul':(28.9,41.1),'Heraklion':(25.13,35.34)},'swe':{'Stralsund':(13.05,54.28)}}
 bad=0
 for k,cs in exp.items():
     for n,pt in cs.items():
@@ -264,6 +298,10 @@ for k,cs in exp.items():
         if o!=[k]: bad+=1; print('WRONG',n,'want',k,'got',o,file=sys.stderr)
 print('wrong cities',bad,file=sys.stderr)
 ks=list(fin)
+# which lands share a land border (to check LAND_EDGES in src/game/data.ts)
+for i,a in enumerate(ks):
+    for b in ks[i+1:]:
+        if fin[a].buffer(0.03).intersection(fin[b].buffer(0.03)).area>0.002: print('TOUCH',a,b,file=sys.stderr)
 for i,a in enumerate(ks):
     for b in ks[i+1:]:
         ar=fin[a].buffer(0).intersection(fin[b].buffer(0)).area

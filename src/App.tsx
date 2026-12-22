@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { BottomPanel } from './components/BottomPanel';
-import { Chronicle } from './components/Chronicle';
+import { Chronicle, ChronicleList } from './components/Chronicle';
 import { GameMap } from './components/GameMap';
 import { Modal } from './components/Modal';
 import { TitleScreen } from './components/TitleScreen';
@@ -18,12 +18,20 @@ export function App() {
   const tap = useCallback((region: RegionId) => dispatch({ type: 'tap', region }), [dispatch]);
 
   return (
-    <div className="app">
+    <div className={bare ? 'app bare' : 'app'}>
       {started ? (
         <>
           {!bare && <TopBar game={game} onMenu={() => setPanel('menu')} />}
           <GameMap game={game} bare={bare} onToggleBare={() => setBare(!bare)} onTap={tap} onOpenLog={() => setPanel('log')} />
-          {!bare && <BottomPanel game={game} dispatch={dispatch} />}
+          {!bare && (
+            <aside className="side">
+              <BottomPanel game={game} dispatch={dispatch} />
+              <section className="side-log">
+                <h4>📜 Летопись</h4>
+                <ChronicleList log={game.log} />
+              </section>
+            </aside>
+          )}
           <Chronicle log={game.log} open={panel === 'log'} onClose={close} />
           {game.dialog && (
             <Modal {...DIALOGS[game.dialog](game, best)} onOk={game.over ? restart : () => dispatch({ type: 'closeDialog' })} />
