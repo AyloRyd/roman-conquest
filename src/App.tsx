@@ -5,6 +5,7 @@ import { BottomPanel } from './components/BottomPanel';
 import { Chronicle, ChronicleList } from './components/Chronicle';
 import { GameMap } from './components/GameMap';
 import { Modal } from './components/Modal';
+import { SnowToggle } from './components/SnowToggle';
 import { TitleScreen } from './components/TitleScreen';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
@@ -111,7 +112,9 @@ export function App() {
               close();
             },
           }}
-        />
+        >
+          <SnowToggle />
+        </Modal>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import face from '../assets/face.jpg?inline';
 
 export interface ModalProps {
@@ -8,6 +9,8 @@ export interface ModalProps {
   button: string;
   onOk: () => void;
   extra?: { label: string; onClick: () => void };
+  /** Настройки под заголовком. */
+  children?: ReactNode;
 }
 
 /** Строка правил «🎯 Цель: …»: значок отдельно, начало до двоеточия или тире — жирным. */
@@ -29,7 +32,7 @@ function RuleLine({ line }: { line: string }) {
   );
 }
 
-export function Modal({ title, text, sections, button, onOk, extra }: ModalProps) {
+export function Modal({ title, text, sections, button, onOk, extra, children }: ModalProps) {
   return (
     <div className="modal open" role="dialog" aria-modal="true" aria-label={title}>
       <div className={sections ? 'box wide' : 'box'}>
@@ -41,6 +44,7 @@ export function Modal({ title, text, sections, button, onOk, extra }: ModalProps
         <img className="avatar" src={face} alt="" />
         <h3>{title}</h3>
         {text && <p>{text}</p>}
+        {children}
         {sections?.map((section) => (
           <section className="rules" key={section.title}>
             <h4>{section.title}</h4>

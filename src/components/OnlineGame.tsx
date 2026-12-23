@@ -9,6 +9,7 @@ import { ChatSheet } from './ChatBox';
 import { Chronicle, ChronicleList } from './Chronicle';
 import { GameMap } from './GameMap';
 import { Modal, type ModalProps } from './Modal';
+import { SnowToggle } from './SnowToggle';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 
@@ -170,7 +171,9 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
           button="Продолжить"
           onOk={() => setPanel(null)}
           extra={{ label: '🚪 Выйти из комнаты', onClick: onLeave }}
-        />
+        >
+          <SnowToggle />
+        </Modal>
       )}
       {!bare && <Toast notice={toast} />}
     </div>

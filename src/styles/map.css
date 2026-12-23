@@ -129,6 +129,12 @@
     transform: translate(-44px, 88px);
   }
 }
+/* снег застыл: выключен в меню */
+.still-snow .snowfall,
+.still-snow .snowfall.far {
+  animation: none;
+  will-change: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .snowfall,
   .snowfall.far {

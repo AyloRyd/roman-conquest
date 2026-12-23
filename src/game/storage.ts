@@ -27,6 +27,11 @@ export const loadGame = (): GameState | null =>
     return valid && !s.over ? migrate({ ...solo, ...s, notice: null } as GameState) : null;
   }, null);
 
+/** Движется ли снег над Россией: настройка этого устройства, по умолчанию да. */
+const SNOW_KEY = 'roman_snow';
+export const loadSnow = () => attempt(() => localStorage.getItem(SNOW_KEY) !== 'still', true);
+export const saveSnow = (moving: boolean) => attempt(() => localStorage.setItem(SNOW_KEY, moving ? 'moving' : 'still'), undefined);
+
 export const loadBest = (scenario: ScenarioId) => attempt(() => Number(localStorage.getItem(BEST_KEY[scenario])) || null, null);
 export const saveBest = (scenario: ScenarioId, turn: number) =>
   attempt(() => localStorage.setItem(BEST_KEY[scenario], String(turn)), undefined);
