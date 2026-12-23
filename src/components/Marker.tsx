@@ -1,12 +1,14 @@
 import face from '../assets/face.jpg?inline';
 import { FACTIONS, REGIONS } from '../game/data';
 import { menShort } from '../game/men';
-import type { RegionId, RegionState } from '../game/types';
+import type { FactionId, RegionId, RegionState } from '../game/types';
 import { BicorneShape } from './Bicorne';
 
 interface Props {
   id: RegionId;
   region: RegionState;
+  /** Союзные армии в этой земле: число общее, а рядом — точки их цветов. */
+  guests: [FactionId, number][];
   /** Единиц карты в пикселе: кружки не меняют размер при масштабировании. */
   unit: number;
   dim: boolean;
@@ -17,7 +19,7 @@ interface Props {
   capital: boolean;
 }
 
-export function Marker({ id, region, unit: k, dim, snow, label: showName, capital }: Props) {
+export function Marker({ id, region, guests, unit: k, dim, snow, label: showName, capital }: Props) {
   const { name, pos } = REGIONS[id];
   const { dark } = FACTIONS[region.owner];
   const portrait = capital && region.owner === 'R';
@@ -26,7 +28,7 @@ export function Marker({ id, region, unit: k, dim, snow, label: showName, capita
   const label = 11 * k;
   const outer = portrait ? r * 1.55 : r;
 
-  const troops = menShort(region.troops);
+  const troops = menShort(guests.reduce((sum, [, n]) => sum + n, region.troops));
   // число солдат: кружок, а для длинных чисел («160к», «1,2м») — пилюля
   const count = (radius: number) => {
     const size = troops.length > 3 ? font * 0.8 : font * 0.9;
@@ -65,6 +67,9 @@ export function Marker({ id, region, unit: k, dim, snow, label: showName, capita
           👑
         </text>
       )}
+      {guests.map(([f], i) => (
+        <circle key={f} cx={(i - (guests.length - 1) / 2) * 11 * k} cy={-outer - 1 * k} r={5 * k} fill={FACTIONS[f].color} stroke="#fff" strokeWidth={1.5 * k} />
+      ))}
       {snow && (
         <text x={r * 1.2} y={-r * 0.6} fontSize={font * 1.2}>
           ❄️

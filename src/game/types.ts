@@ -179,7 +179,7 @@ export interface LogEntry {
 /** Сторона в дипломатии: держава или малое государство (ключ из states.json). */
 export type Side = string;
 export type Relation = 'war' | 'peace' | 'ally';
-export type OfferKind = 'peace' | 'ally';
+export type OfferKind = 'peace' | 'ally' | 'passage';
 
 /** Предложение живому игроку: ждёт ответа до следующего хода того, кто предложил. */
 export interface Offer {
@@ -206,6 +206,12 @@ export interface GameState {
   truces: Record<string, number>;
   /** Партия начата до дипломатии: все против людей, и силы компьютера прежние. */
   classic?: boolean;
+  /** Армии союзников, которые стоят в чужих землях и обороняют их вместе с хозяином. */
+  guests: Partial<Record<RegionId, Partial<Record<FactionId, number>>>>;
+  /** Кому разрешён проход: «гость>хозяин». Союзники ходят друг через друга и так. */
+  passages: string[];
+  /** Общая атака на просматриваемую землю: какие свои земли в ней не участвуют. */
+  aside: RegionId[];
   offers: Offer[];
   nextOfferId: number;
   /** Отказы: на каком ходу и почему. */
@@ -263,7 +269,10 @@ export type Action =
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }
   | { type: 'endTurn' }
-  | { type: 'declare' | 'peace' | 'ally' | 'break'; side: Side }
+  | { type: 'declare' | 'peace' | 'ally' | 'break' | 'passage' | 'close'; side: Side }
+  /** Общая атака: взять землю в удар или оставить в стороне; ударить по просматриваемой земле. */
+  | { type: 'aside'; region: RegionId }
+  | { type: 'assault' }
   /** Ответ на предложение. Кто отвечает, проверяет сервер. */
   | { type: 'answer'; offer: number; accept: boolean }
   | { type: 'closeDialog' };

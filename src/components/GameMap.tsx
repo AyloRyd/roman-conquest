@@ -1,8 +1,8 @@
 import { memo, useRef, useState } from 'react';
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
-import { canMarch, frozen, home, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
-import { atWar, sideOf } from '../game/diplomacy';
+import { assault, canMarch, frozen, routes, home, isWinter, lands, me, scenario, seaRoutes, unionOf } from '../game/engine';
+import { allied, atWar, guestsIn, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { STANCE, stance } from './Diplomacy';
@@ -12,8 +12,13 @@ import { Marker } from './Marker';
 
 const ATTACK = '#e0161e';
 const MOVE = '#13a03b';
+/** Рейнский союз и Варшавское герцогство: светлее самой империи. */
+const UNITED = '#6f93ea';
 /** Сосед, на которого нельзя напасть без войны. */
 const CLOSED = '#5d574c';
+
+/** Сюда можно привести войска миром: своя земля или земля союзника. */
+const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || allied(game, me(game), sideOf(game, id));
 
 const Backdrop = memo(() => (
   <>
@@ -76,33 +81,30 @@ const Snow = memo(() => {
 const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplomacy: FactionId | null }) => {
   const paint = (id: RegionId) => (diplomacy ? STANCE[stance(game, diplomacy, id)] : FACTIONS[game.regions[id].owner].color);
   const { selected, viewed } = game;
-  const targets = selected ? neighbors(game, selected) : [];
+  const targets = selected ? [...routes(game, selected, me(game)).keys()] : [];
   const active = lands(game);
   const united = (id: RegionId) => {
     const union = unionOf(id);
     return union !== undefined && game.unions.includes(union);
   };
   const outline = (id: RegionId) => {
-    const own = game.regions[id].owner === me(game);
+    const own = friendly(game, id);
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 * z };
     if (targets.includes(id)) return { stroke: own ? MOVE : atWar(game, me(game), sideOf(game, id)) ? ATTACK : CLOSED, strokeWidth: 4 * z, strokeDasharray: `${10 * z} ${6 * z}` };
     // земля, на которую нажали: обводим, чтобы были видны её границы
     if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 * z };
-    // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
-    if (united(id)) return { stroke: paint(id), strokeWidth: 1.2 * z };
     // границы провинций рисует общий пунктир ниже; тут — тонкий контур цвета земли, чтобы между соседями не было щелей
     return { stroke: paint(id), strokeWidth: 0.8 * Math.max(z, 0.6) };
   };
-  // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
-  // земли союза — первыми, чтобы граница с соседями осталась видна
-  const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : united(id) ? -1 : 0);
+  // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур
+  const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : 0);
   const land = (id: RegionId) => (
     <path
       key={id}
       className="land"
       data-id={active.includes(id) ? id : undefined}
       d={MAP.reg[id].d}
-      fill={paint(id)}
+      fill={united(id) && !diplomacy ? UNITED : paint(id)}
       // земли вне кампании — бледный фон
       opacity={active.includes(id) ? 1 : 0.3}
       pointerEvents={active.includes(id) ? undefined : 'none'}
@@ -112,19 +114,10 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
   // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
   const hatch = (id: RegionId) =>
     active.includes(id) &&
+    !united(id) &&
     occupied(id, game.regions[id].owner) && <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />;
   return (
     <>
-      {game.unions.map((union) => (
-        <path
-          key={union}
-          d={UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ')}
-          fill="none"
-          stroke="#4a3a1a"
-          strokeWidth={2.8 * z}
-          pointerEvents="none"
-        />
-      ))}
       {[...REGION_IDS]
         .sort((a, b) => rank(a) - rank(b))
         .filter((id) => rank(id) <= 0)
@@ -137,6 +130,17 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
       {Object.keys(STATES).map((state) => (
         <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />
       ))}
+      {/* объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри. Нажатия ловят провинции под ним */}
+      {game.unions.map((union) => {
+        const d = UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ');
+        const color = diplomacy ? paint(UNIONS[union].parts[0]) : UNITED;
+        return (
+          <g key={union} pointerEvents="none" strokeLinejoin="round">
+            <path d={d} fill="none" stroke="#3b2c12" strokeWidth={5 * Math.max(z, 0.5)} />
+            <path d={d} fill={color} stroke={color} strokeWidth={1.6 * Math.max(z, 0.5)} />
+          </g>
+        );
+      })}
       {/* выбранная земля и цели похода — поверх границ государств */}
       {[...REGION_IDS]
         .sort((a, b) => rank(a) - rank(b))
@@ -184,6 +188,15 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, na
     const [[x1, y1], [x2, y2]] = [REGIONS[a].pos, REGIONS[b].pos];
     return { x1, y1, x2, y2 };
   };
+  /** Стрелки похода: [откуда, путь по чужим землям, куда]. */
+  const plan = assault(game);
+  const orders: [RegionId, RegionId[], RegionId][] = plan
+    ? plan.from.map((id) => [id, routes(game, id, me(game)).get(plan.to)!, plan.to])
+    : game.selected
+      ? [...routes(game, game.selected, me(game))]
+          .filter(([id]) => friendly(game, id) || atWar(game, me(game), sideOf(game, id)))
+          .map(([id, path]) => [game.selected!, path, id])
+      : [];
   const news = game.log.find((entry) => entry.kind !== 'turn');
 
   return (
@@ -196,23 +209,22 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, na
             {seaRoutes(game).map(([a, b]) => (
               <line key={a + b} {...line(a, b)} className="sea-route" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${5 * k}`} />
             ))}
-            {game.selected &&
-              neighbors(game, game.selected)
-                .filter((id) => game.regions[id].owner === me(game) || atWar(game, me(game), sideOf(game, id)))
-                .map((id) => (
-                <line
-                  key={id}
-                  {...line(game.selected!, id)}
-                  className="order"
-                  stroke={game.regions[id].owner === me(game) ? MOVE : ATTACK}
-                  strokeWidth={3.5 * k}
-                />
-              ))}
+            {orders.map(([from, path, to]) => (
+              <polyline
+                key={from + to}
+                points={[from, ...path, to].map((id) => REGIONS[id].pos.join(',')).join(' ')}
+                className="order"
+                fill="none"
+                stroke={friendly(game, to) ? MOVE : ATTACK}
+                strokeWidth={3.5 * k}
+              />
+            ))}
             {lands(game).map((id) => (
               <Marker
                 key={id}
                 id={id}
                 region={game.regions[id]}
+                guests={guestsIn(game, id)}
                 unit={k * dot}
                 label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}

@@ -61,8 +61,10 @@ function move(game: GameState, action: unknown): Action | null {
   if (a.type === 'tap' && REGION_IDS.includes(a.region as RegionId)) return { type: 'tap', region: a.region as RegionId };
   if (a.type === 'mode' && (a.mode === 'deploy' || a.mode === 'march')) return { type: 'mode', mode: a.mode };
   if (a.type === 'cycleAmount' || a.type === 'endTurn' || a.type === 'deselect') return { type: a.type };
+  if (a.type === 'aside' && REGION_IDS.includes(a.region as RegionId)) return { type: 'aside', region: a.region as RegionId };
+  if (a.type === 'assault') return { type: 'assault' };
   // сторона — только из тех, что есть на карте; можно ли это сейчас, решает движок
-  if ((a.type === 'declare' || a.type === 'peace' || a.type === 'ally' || a.type === 'break') && typeof a.side === 'string' && livingSides(game).includes(a.side))
+  if ((a.type === 'declare' || a.type === 'peace' || a.type === 'ally' || a.type === 'break' || a.type === 'passage' || a.type === 'close') && typeof a.side === 'string' && livingSides(game).includes(a.side))
     return { type: a.type, side: a.side };
   return null;
 }
@@ -148,7 +150,7 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     if (seat.faction !== me(game)) return 'Сейчас не твой ход';
     const action = move(game, msg.action);
     if (!action) return 'Так ходить нельзя';
-    if (action.type === 'declare' || action.type === 'peace' || action.type === 'ally' || action.type === 'break') {
+    if ('side' in action) {
       const no = forbidden(game, action.type, me(game), action.side);
       if (no) return no;
     }

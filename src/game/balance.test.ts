@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { NEIGHBORS, WINTER_LANDS } from './data';
-import { atWar, forbidden, sideOf, troopsOf } from './diplomacy';
-import { canMarch, marchSize, newGame, ownedBy, reduce } from './engine';
+import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
+import { assault, canMarch, marchSize, newGame, ownedBy, reduce, routes } from './engine';
 import type { Action, RegionId } from './types';
 
 // отдельным файлом: 200 партий идут около минуты, vitest гоняет файлы параллельно
@@ -15,7 +15,7 @@ function botGame(seed: number) {
   let s = newGame(seed);
   const act = (a: Action) => (s = reduce(s, a));
   const foes = (id: RegionId) =>
-    NEIGHBORS[id].filter((n) => atWar(s, 'R', sideOf(s, n))).sort((a, b) => s.regions[a].troops - s.regions[b].troops);
+    [...routes(s, id).keys()].filter((n) => atWar(s, 'R', sideOf(s, n))).sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
   const findWar = () => {
     if (ownedBy(s, 'R').some((id) => foes(id).length)) return;
     const near = [...new Set(ownedBy(s, 'R').flatMap((id) => NEIGHBORS[id].map((n) => sideOf(s, n))))]
@@ -50,13 +50,24 @@ function botGame(seed: number) {
       for (let tries = 0; tries < 6 && !s.over && canMarch(s, id); tries++) {
         const target = foes(id).find((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
         if (!target) break;
-        const enough = () => marchSize(s, id) > s.regions[target].troops * 1.1 + 1;
+        const enough = () => marchSize(s, id) > defence(s, target, 'R') * 1.1 + 1;
         if (s.share !== 'half') act({ type: 'cycleAmount' });
         if (!enough() && id !== 'fra') act({ type: 'cycleAmount' });
         if (!enough()) break;
         act(tap(id));
         act(tap(target));
       }
+    }
+    // кого не взять из одной земли — общим ударом из нескольких (Париж остаётся в стороне)
+    const hard = [...new Set(ownedBy(s, 'R').flatMap(foes))].filter((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
+    for (const target of hard) {
+      if (s.over || s.regions[target].owner === 'R') continue;
+      if (s.share !== 'all') act({ type: 'cycleAmount' });
+      act(tap(target));
+      if (assault(s)?.from.includes('fra')) act({ type: 'aside', region: 'fra' });
+      const from = assault(s)?.from ?? [];
+      if (from.length > 1 && from.reduce((sum, id) => sum + marchSize(s, id), 0) > defence(s, target, 'R') * 1.1 + 1) act({ type: 'assault' });
+      else act({ type: 'deselect' });
     }
     // тылы подтягиваются: из земли без врагов рядом — на шаг к ближайшей границе, как сделал бы человек
     for (const id of ownedBy(s, 'R')) {

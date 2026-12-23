@@ -1,6 +1,8 @@
 import { type Dispatch, useState } from 'react';
-import { BALANCE, FACTIONS, STATE_OF, STATES } from '../game/data';
-import { allied, type Deed, forbidden, lawful, relation, sideName, sideOf, truceLeft, warCamps } from '../game/diplomacy';
+import { BALANCE, FACTIONS, REGIONS, STATE_OF, STATES } from '../game/data';
+import { assault, marchSize } from '../game/engine';
+import { men, menShort } from '../game/men';
+import { allied, canPass, type Deed, forbidden, lawful, relation, sideName, sideOf, truceLeft, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Modal } from './Modal';
 
@@ -10,6 +12,8 @@ const LABEL: Record<Deed, string> = {
   peace: '🕊️ Предложить мир',
   ally: '🤝 Предложить союз',
   break: '💔 Разорвать союз',
+  passage: '🚪 Попросить проход',
+  close: '🚪 Закрыть проход',
 };
 
 /** Чья земля по закону и что между её хозяином и игроком. */
@@ -28,6 +32,8 @@ export function Relations({ game, viewer, id }: { game: GameState; viewer: Facti
         <>
           <br />
           <b className={`rel ${relation(game, viewer, side)}`}>{RELATION[relation(game, viewer, side)]}</b>
+          {relation(game, viewer, side) === 'peace' && canPass(game, viewer, side) && ' · 🚪 пропускает твои войска'}
+          {relation(game, viewer, side) === 'peace' && canPass(game, side, viewer) && ' · 🚪 ты пропускаешь их войска'}
           {truce > 0 && ` · перемирие, осталось ходов: ${truce}`}
         </>
       )}
@@ -38,17 +44,22 @@ export function Relations({ game, viewer, id }: { game: GameState; viewer: Facti
 /** Кнопки дипломатии под карточкой чужой земли: только то, что сейчас возможно. */
 export function Deeds({ game, viewer, side, dispatch }: { game: GameState; viewer: FactionId; side: Side; dispatch: Dispatch<Action> }) {
   const [asking, setAsking] = useState<'declare' | 'break' | null>(null);
-  const deeds = (['declare', 'peace', 'ally', 'break'] as Deed[]).filter((deed) => !forbidden(game, deed, viewer, side));
+  const deeds = (['declare', 'peace', 'ally', 'passage', 'close', 'break'] as Deed[]).filter((deed) => !forbidden(game, deed, viewer, side));
   // отказ и отправленное предложение объясняем строкой: кнопки на это время нет
-  const pending = forbidden(game, relation(game, viewer, side) === 'war' ? 'peace' : 'ally', viewer, side);
-  const note = relation(game, viewer, side) !== 'ally' && pending;
+  const now = relation(game, viewer, side);
+  const kinds: Deed[] = now === 'war' ? ['peace'] : now === 'ally' ? [] : canPass(game, viewer, side) ? ['ally'] : ['ally', 'passage'];
+  const notes = kinds.map((kind) => forbidden(game, kind, viewer, side)).filter((text) => text !== null);
   const name = sideName(side);
 
   const camps = asking === 'declare' ? warCamps(game, viewer, side) : null;
   const join = (list: Side[]) => list.slice(1).map(sideName).join(', ');
   return (
     <>
-      {note && <p className="deed-note">{note}</p>}
+      {notes.map((note) => (
+        <p key={note} className="deed-note">
+          {note}
+        </p>
+      ))}
       {deeds.length > 0 && (
         <div className="deeds">
           {deeds.map((deed) => (
@@ -78,13 +89,34 @@ export function Deeds({ game, viewer, side, dispatch }: { game: GameState; viewe
   );
 }
 
+/** Общая атака: все свои армии, которые достают до вражеской земли. Лишние можно отключить. */
+export function Assault({ game, dispatch }: { game: GameState; dispatch: Dispatch<Action> }) {
+  const plan = assault(game);
+  if (!plan) return null;
+  const total = plan.from.reduce((sum, id) => sum + marchSize(game, id), 0);
+  return (
+    <div className="assault">
+      <div className="sources">
+        {plan.near.map((id) => (
+          <button key={id} aria-pressed={plan.from.includes(id)} className={plan.from.includes(id) ? 'on' : ''} onClick={() => dispatch({ type: 'aside', region: id })}>
+            {REGIONS[id].name} {menShort(marchSize(game, id))}
+          </button>
+        ))}
+      </div>
+      <button className="strike" disabled={!plan.from.length} onClick={() => dispatch({ type: 'assault' })}>
+        ⚔️ {plan.from.length > 1 ? 'Ударить вместе' : 'Атаковать'} · {men(total)}
+      </button>
+    </div>
+  );
+}
+
 /** Предложения других игроков: ответить можно и не в свой ход. */
 export function Offers({ offers, names, onAnswer }: { offers: Offer[]; names: Partial<Record<FactionId, string>>; onAnswer: (offer: number, accept: boolean) => void }) {
   return offers.map((o) => (
     <section key={o.id} className="offer" role="alert">
       <p>
-        {o.kind === 'peace' ? '🕊️' : '🤝'} <b>{FACTIONS[o.from].name}</b>
-        {names[o.from] && ` (${names[o.from]})`} предлагает {o.kind === 'peace' ? `мир. Каждый оставит себе занятое, перемирие ходов: ${BALANCE.truceTurns}` : 'союз'}.
+        {o.kind === 'peace' ? '🕊️' : o.kind === 'ally' ? '🤝' : '🚪'} <b>{FACTIONS[o.from].name}</b>
+        {names[o.from] && ` (${names[o.from]})`} {o.kind === 'passage' ? 'просит пропустить войска через твои земли' : o.kind === 'peace' ? `предлагает мир. Каждый оставит себе занятое, перемирие ходов: ${BALANCE.truceTurns}` : 'предлагает союз'}.
       </p>
       <div className="deeds">
         <button className="peace" onClick={() => onAnswer(o.id, true)}>

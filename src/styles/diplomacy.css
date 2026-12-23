@@ -69,3 +69,51 @@
     animation-duration: 5s !important;
   }
 }
+/* общая атака: участники и кнопка удара */
+.assault {
+  margin-bottom: 10px;
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+.sources button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: #e0d1a7;
+  color: #5a4626;
+  font-size: 13px;
+  text-decoration: line-through;
+}
+.sources button.on {
+  background: #2f5fd0;
+  color: #fff;
+  text-decoration: none;
+}
+.strike {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  background: #9a1f1f;
+  color: #fff;
+  font-size: 15px;
+  font-weight: bold;
+}
+.strike:disabled {
+  opacity: 0.4;
+}
+/* на телефоне армии в одну строку, чтобы карта оставалась видна */
+@media (max-width: 999px) {
+  .sources {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .sources button {
+    flex: none;
+  }
+}

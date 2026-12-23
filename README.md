@@ -15,7 +15,7 @@ recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Aust
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
 the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
-a six-turn truce, land taken back from an enemy returns to an allied lawful owner, and neutral powers may join a coalition against Roman.
+a six-turn truce, armies cross allied lands (and neutral ones that agree to it) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner, and neutral powers may join a coalition against Roman.
 Roman wins when all of Europe belongs to him and his allies. The map has a diplomacy mode that shows friends and enemies.
 
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in

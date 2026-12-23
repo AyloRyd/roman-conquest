@@ -25,7 +25,15 @@ const allLands = (s: GameState) => SCENARIOS[s.scenario].lands;
 /** Стороны, у которых есть хоть одна земля. */
 export const livingSides = (s: GameState): Side[] => [...new Set(allLands(s).map((id) => sideOf(s, id)))];
 export const landsOf = (s: GameState, side: Side) => allLands(s).filter((id) => sideOf(s, id) === side);
-export const troopsOf = (s: GameState, side: Side) => landsOf(s, side).reduce((sum, id) => sum + s.regions[id].troops, 0);
+/** Союзные армии в земле: [держава, войска]. */
+export const guestsIn = (s: GameState, id: RegionId) => Object.entries(s.guests[id] ?? {}) as [FactionId, number][];
+/** Все войска стороны: в своих землях и в гостях у союзников. */
+export const troopsOf = (s: GameState, side: Side) =>
+  landsOf(s, side).reduce((sum, id) => sum + s.regions[id].troops, 0) +
+  (Object.keys(s.guests) as RegionId[]).reduce((sum, id) => sum + (s.guests[id]?.[side as FactionId] ?? 0), 0);
+/** Сколько войск встретит нападающего: хозяин и те его гости, кто с нападающим воюет. */
+export const defence = (s: GameState, id: RegionId, attacker: Side) =>
+  guestsIn(s, id).reduce((sum, [f, n]) => sum + (atWar(s, f, attacker) ? n : 0), s.regions[id].troops);
 const isHumanSide = (s: GameState, side: Side) => s.players.includes(side as FactionId);
 
 /* ---------- отношения ---------- */
@@ -43,11 +51,22 @@ export const allied = (s: GameState, a: Side, b: Side) => a !== b && relation(s,
 /** Сколько ходов ещё нельзя объявить войну. */
 export const truceLeft = (s: GameState, a: Side, b: Side) => Math.max(0, (s.truces[pair(a, b)] ?? 0) - s.turn);
 
+export const passageKey = (guest: Side, host: Side) => `${guest}>${host}`;
+/** Пускает ли host войска guest через свои земли: союзники всегда, остальные — по договору. */
+export function canPass(s: GameState, guest: Side, host: Side) {
+  if (guest === host || s.scenario === 'egypt') return false;
+  // в партиях до дипломатии компьютерные державы друг через друга не ходили
+  if (allied(s, guest, host)) return !s.classic || isHumanSide(s, guest);
+  return s.passages.includes(passageKey(guest, host));
+}
+
 /** Меняет черновик. Предложения этой пары сгорают: они были про старые отношения. */
 export function setRelation(s: GameState, a: Side, b: Side, r: Relation) {
   if (r === 'peace') delete s.relations[pair(a, b)];
   else s.relations[pair(a, b)] = r;
   s.offers = s.offers.filter((o) => pair(o.from, o.to) !== pair(a, b));
+  // война и разрыв союза закрывают проход
+  if (r !== 'ally') s.passages = s.passages.filter((p) => p !== passageKey(a, b) && p !== passageKey(b, a));
 }
 
 /**
@@ -142,9 +161,20 @@ export function allyAnswer(s: GameState, ai: Side, from: Side): Answer {
   return { yes: true, why: `общий враг — ${sideName(foes[0])}` };
 }
 
+/** Проход просят у того, с кем мир: пустит, если не дружит с твоим врагом, ты не держишь его земли и не слабее его. */
+export function passageAnswer(s: GameState, ai: Side, from: Side): Answer {
+  const friend = livingSides(s).find((x) => allied(s, x, ai) && atWar(s, x, from));
+  if (friend) return { yes: false, why: `мы в союзе с вашим врагом (${sideName(friend)})` };
+  if (landsOf(s, from).some((id) => lawful(id) === ai)) return { yes: false, why: 'вы держите наши земли' };
+  const [ours, theirs] = [troopsOf(s, ai), troopsOf(s, from)];
+  if (theirs < ours) return { yes: false, why: `ваша армия слабее нашей (у вас ${men(theirs)} солдат, у нас ${men(ours)})` };
+  return { yes: true, why: 'ссориться с вами не хотят' };
+}
+
 /* ---------- что можно сделать ---------- */
 
-export type Deed = 'declare' | 'peace' | 'ally' | 'break';
+export type Deed = 'declare' | 'peace' | 'ally' | 'break' | 'passage' | 'close';
+export const KIND: Record<OfferKind, string> = { peace: 'мир', ally: 'союз', passage: 'проход' };
 export const refusalKey = (kind: OfferKind, from: Side, to: Side) => `${kind}:${from}>${to}`;
 
 /** Почему нельзя: null — можно. Проверяет и движок, и интерфейс. */
@@ -160,14 +190,19 @@ export function forbidden(s: GameState, deed: Deed, f: Side, side: Side): string
     const left = truceLeft(s, f, side);
     return left ? `Действует перемирие, осталось ходов: ${left}` : null;
   }
+  if (deed === 'close') return s.passages.includes(passageKey(side, f)) ? null : 'Права прохода и так нет';
+  if (deed === 'passage') {
+    if (now !== 'peace') return now === 'war' ? 'Сначала заключи мир' : 'Союзники и так пропускают войска';
+    if (canPass(s, f, side)) return 'Право прохода уже есть';
+  }
   if (deed === 'peace' && now !== 'war') return 'Войны и так нет';
   if (deed === 'ally') {
     if (now !== 'peace') return now === 'war' ? 'Сначала заключи мир' : 'Союз уже есть';
     const third = clash(s, f, side);
     if (third) return allied(s, side, third) ? `Союз невозможен: ${name} в союзе с твоим врагом (${sideName(third)})` : `Союз невозможен: ${name} воюет с твоим союзником (${sideName(third)})`;
   }
-  if (s.offers.some((o) => o.kind === deed && o.from === f && o.to === side)) return 'Предложение отправлено, ждём ответа';
+  if (s.offers.some((o) => o.kind === deed && o.from === f && o.to === side)) return `Предложение отправлено (${KIND[deed]}), ждём ответа`;
   const no = s.refusals[refusalKey(deed, f, side)];
-  if (no?.turn === s.turn) return `Отказ: ${no.why}. Снова предложить можно на следующем ходу`;
+  if (no?.turn === s.turn) return `Отказ (${KIND[deed]}): ${no.why}. Снова предложить можно на следующем ходу`;
   return null;
 }

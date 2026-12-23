@@ -1,9 +1,9 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, POPULATION, REGIONS, UNIONS } from '../game/data';
 import { frozen, marchSize, me, unionOf } from '../game/engine';
-import { sideName, sideOf } from '../game/diplomacy';
+import { guestsIn, sideName, sideOf } from '../game/diplomacy';
 import { men, menShort, people } from '../game/men';
-import { Deeds, Relations } from './Diplomacy';
+import { Assault, Deeds, Relations } from './Diplomacy';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
 const amountLabel = (game: GameState) =>
@@ -22,13 +22,19 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
 
   const land = (id: RegionId, extra: ReactNode) => {
     const { owner, troops } = game.regions[id];
+    const guests = guestsIn(game, id);
     const union = unionOf(id);
     return (
       <Card owner={owner}>
         <b>{REGIONS[id].name}</b> · {owner === viewer ? 'твоя земля' : sideName(sideOf(game, id))}
         <br />
-        🪖 {men(troops)} · 👥 {people(POPULATION[id])} · 📈 +{men(REGIONS[id].income)} в ход
+        🪖 {men(guests.reduce((sum, [, n]) => sum + n, troops))} · 👥 {people(POPULATION[id])} · 📈 +{men(REGIONS[id].income)} в ход
         {union && (game.unions.includes(union) ? ` · 🦅 ${UNIONS[union].name}` : ` · часть: ${UNIONS[union].name}`)}
+        {guests.length > 0 && (
+          <>
+            <br />🛡️ Обороняют вместе: {sideName(sideOf(game, id))} {men(troops)}, {guests.map(([f, n]) => `${sideName(f)} ${men(n)}`).join(', ')}
+          </>
+        )}
         {extra}
         <Relations game={game} viewer={viewer} id={id} />
       </Card>
@@ -52,7 +58,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
       <Card owner={f}>
         <b>Поход</b>
         <br />
-        Нажми на свою землю: войска могут пойти из неё в разные стороны
+        Нажми на свою землю, чтобы пойти из неё, или сразу на вражескую, чтобы ударить с нескольких сторон
       </Card>
     );
   return game.reserve > 0 ? (
@@ -91,6 +97,7 @@ export function BottomPanel({ game, dispatch, viewer = me(game), waiting }: Prop
       <div className="info">
         <Info game={game} viewer={viewer} waiting={waiting} />
       </div>
+      {!off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
       {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       <div className="actions">
         <div className="seg">

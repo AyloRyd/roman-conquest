@@ -116,4 +116,13 @@ describe('дипломатия', () => {
     r = ok(act(r, B, { type: 'endTurn' }));
     expect(handle(r, B, { t: 'answer', offer, accept: true }, none, 1)).toBe('Предложение уже не действует');
   });
+
+  it('общая атака и проход: только настоящие ходы и только в свой ход', () => {
+    const r = game();
+    expect(act(r, B, { type: 'assault' })).toBe('Сейчас не твой ход');
+    expect(act(r, A, { type: 'aside', region: 'xxx' })).toBe('Так ходить нельзя');
+    expect(ok(act(r, A, { type: 'aside', region: 'lyo' })).game!.aside).toEqual(['lyo']);
+    expect(ok(act(r, A, { type: 'passage', side: 'SWI' })).game!.passages).toEqual(['R>SWI']);
+    expect(typeof act(r, A, { type: 'close', side: 'SWI' })).toBe('string');
+  });
 });
