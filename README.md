@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Play:** https://ayloryd.github.io/roman-conquest/
+**Play:** https://roman-conquest.pages.dev
 
 A turn-based strategy game on a map of Europe in 1800. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
@@ -57,8 +57,12 @@ the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode w
 
 ## Publishing
 
-Every push to `main` runs the tests and deploys the site (`.github/workflows/deploy.yml`) to
-https://ayloryd.github.io/roman-conquest/. GitHub Pages is set to Settings → Pages → Source → **GitHub Actions**.
+The site lives on Cloudflare Pages at https://roman-conquest.pages.dev (project `roman-conquest`):
+
+```sh
+VITE_SERVER_URL=https://roman-conquest.roman-conquest-server.workers.dev npm run build
+npx wrangler pages deploy dist --project-name roman-conquest --branch main
+```
 
 The multiplayer server is a Cloudflare Worker (the free plan is enough):
 
