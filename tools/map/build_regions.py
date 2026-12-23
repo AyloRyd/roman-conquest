@@ -302,6 +302,44 @@ final = {}
 for k, g in out.items():
     g = g.buffer(0).buffer(-0.03, join_style=2).buffer(0.03, join_style=2).simplify(0.01, preserve_topology=True)
     final[k] = [g] if isinstance(g, Polygon) else [x for x in getattr(g, 'geoms', []) if isinstance(x, Polygon)]
+# crumbs: bits of one land stuck in another where data sources disagree (Ottomans in Bessarabia, France in
+# Catalonia, Austria beyond the Zbruch...). A small part that borders other lands goes to the neighbour it shares
+# the longest border with. Real enclaves of 1800 (Ansbach, Bayreuth, Cottbus, Swedish Pomerania) are bigger and stay.
+CRUMB = 0.06
+FORCE = {'ott': [(29.50, 45.16)], 'den': [(9.38, 53.67)]}  # bigger crumbs: Danube delta, Danish land south of the Elbe
+ISLAND = {'ott': [((40.04, 15.74), None)]}  # Dahlak off Africa
+# the Moon Sound islands (Saaremaa, Hiiumaa, Muhu...) belong to the Ostsee province, not to Russia proper
+MOONSUND = box(21.5, 57.7, 23.6, 59.2)
+whole = {k: unary_union(ps) for k, ps in final.items()}
+incoming = {k: [] for k in final}
+moved = []
+for k in list(final):
+    polys = sorted(final[k], key=lambda q: -q.area)
+    keep = [polys[0]]
+    for q in polys[1:]:
+        to = next((t for pt, t in ISLAND.get(k, []) if q.distance(Point(pt)) < 0.05), False)
+        if to is False and k == 'rus' and MOONSUND.contains(q.representative_point()):
+            to = 'ost'
+        if to is False:
+            near = [(q.boundary.intersection(whole[j].buffer(0.02)).length, j) for j in final if j != k]
+            length, j = max(near)
+            forced = any(q.distance(Point(pt)) < 0.05 for pt in FORCE.get(k, []))
+            if length > 0 and sum(n for n, _ in near) >= 0.25 * q.boundary.length and (q.area < CRUMB or forced):
+                to = j
+        if to is False:
+            keep.append(q)
+            continue
+        c = q.representative_point()
+        moved.append(f'{k}->{to} {q.area:.3f} ({c.x:.2f},{c.y:.2f})')
+        if to:
+            incoming[to].append(q.buffer(0.015, join_style=2))
+    final[k] = keep
+kept = {k: unary_union(ps) for k, ps in final.items()}
+for k in final:
+    # a crumb, widened a little to close the seam, must not eat into the lands around it
+    g = unary_union(final[k] + incoming[k]).difference(unary_union([kept[j] for j in final if j != k]).buffer(-0.001))
+    final[k] = [x for x in getattr(g, 'geoms', [g]) if isinstance(x, Polygon)]
+print('crumbs moved', len(moved), *moved, sep='\n  ', file=sys.stderr)
 others = {k: unary_union([q for j, ps in final.items() if j != k for q in ps]) for k in final}
 for k, polys in final.items():
     # tiny holes that no other land fills are gaps between data sources: close them

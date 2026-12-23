@@ -221,7 +221,7 @@ function tap(s: GameState, id: RegionId) {
     if (s.reserve === 0) {
       s.mode = 'march';
       s.viewed = null;
-      notify(s, 'Все рекруты на местах. Время похода!', [10]);
+      notify(s, '⚔️ Рекруты на местах — в поход!', [10]);
     }
     return;
   }

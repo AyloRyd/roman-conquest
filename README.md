@@ -99,4 +99,6 @@ and Al Bahah provinces. No Ottoman lands in Africa besides Egypt.
 Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
 Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
 border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.
+The Moon Sound islands (Saaremaa, Hiiumaa, Muhu) belong to the Ostsee province. Where data sources disagree, a land
+gets small crumbs inside its neighbours; the script hands each one to the neighbour it shares the longest border with.
 The lines between lands inside Russia are modern.
