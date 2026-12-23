@@ -11,7 +11,7 @@
   "OTT": { "name": "Османская империя", "home": "OTT", "parts": ["ott", "mes", "bul", "gre", "ser", "bos", "alb", "wal", "mol", "egy", "pal", "syr", "hej"] },
   "ESP": { "name": "Испания", "home": "ESP", "parts": ["spa", "cat", "ara", "gal", "and"] },
   "POR": { "name": "Португалия", "home": "GBR", "parts": ["por"] },
-  "GBR": { "name": "Британия", "home": "GBR", "parts": ["gbr"] },
+  "GBR": { "name": "Британия", "home": "GBR", "parts": ["gbr", "wls", "sco", "irl"] },
   "NED": { "name": "Батавская республика", "home": "NEU", "parts": ["ned"] },
   "SWI": { "name": "Гельветическая республика", "home": "NEU", "parts": ["swi"] },
   "DEN": { "name": "Дания-Норвегия", "home": "NEU", "parts": ["den", "nor", "ice"] },

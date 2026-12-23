@@ -85,9 +85,8 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
     if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 * z };
     // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
     if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 * z };
-    if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 * z };
-    // граница провинций внутри государства — тонкая пунктирная; границы государств рисуются отдельно, толще
-    return { stroke: '#4a3a1a', strokeOpacity: 0.55, strokeWidth: 0.9 * Math.max(z, 0.6), strokeDasharray: `${4 * z} ${3 * z}` };
+    // границы провинций рисует общий пунктир ниже; тут — тонкий контур цвета земли, чтобы между соседями не было щелей
+    return { stroke: FACTIONS[game.regions[id].owner].color, strokeWidth: 0.8 * Math.max(z, 0.6) };
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
   // земли союза — первыми, чтобы граница с соседями осталась видна
@@ -123,6 +122,10 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
         .map(land)}
       {REGION_IDS.filter((id) => active.includes(id) && occupied(id, game.regions[id].owner)).map((id) => (
         <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />
+      ))}
+      {/* пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются */}
+      {Object.entries(MAP.inner).map(([state, d]) => (
+        <path key={'in' + state} d={d} fill="none" stroke="#4a3a1a" strokeOpacity={0.7} strokeWidth={1.1 * Math.max(z, 0.6)} strokeDasharray={`${4 * z} ${3 * z}`} pointerEvents="none" />
       ))}
       {Object.keys(STATES).map((state) => (
         <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />

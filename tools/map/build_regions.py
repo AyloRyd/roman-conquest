@@ -1,10 +1,18 @@
 import json, os, sys
 import numpy as np
-from shapely.geometry import shape, mapping, box, Polygon, MultiPolygon, Point
-from shapely.ops import unary_union, transform
+from shapely.geometry import shape, mapping, box, MultiLineString, Polygon, MultiPolygon, Point
+from shapely.ops import linemerge, nearest_points, unary_union, transform
 from shapely.geometry.polygon import orient
 
 H = sys.argv[1]
+def smooth(pts, n=3):
+    """a hand-drawn line without its corners (Chaikin); the ends stay where they are"""
+    for _ in range(n):
+        out = [pts[0]]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            out += [(.75 * x0 + .25 * x1, .75 * y0 + .25 * y1), (.25 * x0 + .75 * x1, .25 * y0 + .75 * y1)]
+        pts = out + [pts[-1]]
+    return pts
 # the whole world east to Chukotka: the Ottoman and Russian empires are kept whole, not cut at the map's edge
 WIN = box(-80, -5, 200, 85)
 
@@ -253,17 +261,6 @@ WGAL = poly([(18.5, 49.95)], VIS, SAN, [(22.55, 50.38), (22.9, 50.33), (23.3, 50
                                      (24.15, 50.8), (24.6, 50.8), (24.6, 53.2), (18.5, 53.2)])
 REG['apo'] = REG['apl'].intersection(WGAL)
 REG['apl'] = REG['apl'].difference(WGAL)
-# Austrian Poland's narrow tail west to Krakow goes to Prussian Poland: the border runs on along the Vistula
-# Prussian Poland narrows to a wedge whose tip touches the Austrian border west of Krakow
-# (lines drawn by hand on the game map): west of it Prussian Silesia, east of it Austrian Poland
-TIP = (19.35, 49.95)
-KRAKOW_TAIL = Polygon([(18.5, 49.7), (18.5, 50.9), (20.15, 50.85), TIP, (19.2, 49.7)])
-WEDGE_W = Polygon([(17.5, 50.8), (18.95, 50.75), TIP, (19.2, 49.7), (17.5, 49.7)])
-REG['ppl'] = REG['ppl'].union(REG['apo'].intersection(KRAKOW_TAIL))
-REG['apo'] = REG['apo'].difference(KRAKOW_TAIL).union(REG['ppl'].difference(KRAKOW_TAIL).intersection(Polygon([(20.15, 50.85), (21.5, 50.85), (21.5, 49.7), (19.2, 49.7), TIP])))
-REG['ppl'] = REG['ppl'].difference(REG['apo'])
-REG['pru'] = REG['pru'].union(REG['ppl'].intersection(WEDGE_W))
-REG['ppl'] = REG['ppl'].difference(WEDGE_W)
 # German states: Bavaria, Saxony, Hanover (with the North German coast and Mecklenburg); the rest stays "Germany"
 # the 1800 data has only a sliver of Brunswick; this is the duchy's core around Brunswick and Wolfenbuttel
 BRUNSWICK = Polygon([(10.25, 52.0), (10.25, 52.45), (10.8, 52.45), (10.95, 52.2), (10.8, 51.9), (10.4, 51.85)])
@@ -297,28 +294,24 @@ pyr = land.intersection(PYR).intersection(unary_union([out['fra'], out['spa'], l
 spa_side = pyr.intersection(C('Spain', 'Andorra').buffer(0.2)).difference(C('France'))
 out['spa'] = out['spa'].difference(PYR).union(spa_side)
 out['fra'] = out['fra'].difference(PYR).union(pyr.difference(spa_side))
-# Ottoman Mesopotamia ends at a smooth line along the desert edge from Syria to Basra, instead of the data's straight cut
-# drawn by hand on the game map: from Syria's south-east corner to the Gulf below Basra
-MESO = [(38.6, 34.8), (39.5, 34.75), (40.5, 34.45), (41.5, 33.9), (42.5, 33.2), (43.5, 32.5), (44.5, 31.8), (45.5, 31.1), (46.5, 30.5), (47.4, 30.0), (47.9, 29.6), (48.6, 29.4)]
-meso_s = Polygon(MESO + [(48.6, 25), (38.6, 25)]).buffer(0)
+# The desert edge from Palestine to the Gulf is one smooth line: Syria's and Mesopotamia's south, then the Ottoman
+# coast strip of Kuwait and al-Hasa that belongs to Mesopotamia
+DESERT = smooth([(36.95, 32.0), (37.35, 32.7), (37.85, 33.5), (38.45, 34.15), (39.3, 34.4), (40.2, 34.1), (41.2, 33.3), (42.65, 31.95), (44.0, 30.75),
+                 (45.3, 29.95), (46.5, 29.2), (47.3, 28.4), (48.1, 27.2), (49.0, 25.9), (49.7, 24.6), (50.5, 23.9)])
+desert = Polygon(DESERT + [(50.5, 20), (36.95, 20)]).buffer(0)
+gulf_strip = Polygon(DESERT + [(51.2, 23.9), (51.2, 27), (49, 30.2), (47, 33), (40, 36), (36.95, 36)]).buffer(0)
 free = land.difference(unary_union(list(out.values())))
-# Syria takes the whole country west of its line; the Ottomans what is left of Syria and Iraq north of the desert line
-out['syr'] = out['syr'].union(free.intersection(SYR_WEST).intersection(C('Syria').buffer(0.01)))
-free = land.difference(unary_union(list(out.values())))
-out['ott'] = out['ott'].difference(meso_s).union(free.intersection(unary_union([C('Iraq'), C('Syria').intersection(box(38, 35, 43, 38))]).buffer(0.01)).difference(meso_s))
+fertile = unary_union([C('Iraq', 'Kuwait', 'Syria'), C('Saudi Arabia').intersection(box(46, 23.9, 51.2, 30))]).buffer(0.01)
+levant = out['ott'].union(out['syr']).union(free.intersection(fertile).intersection(
+    gulf_strip.union(C('Iraq', 'Syria', 'Kuwait')))).difference(desert)
+# Syria: a smooth arc from the coast above Iskenderun round to the desert, down to today's border with Jordan and Israel
+SYR_E = smooth([(36.1, 36.95), (36.4, 37.05), (37.0, 37.0), (37.6, 36.95), (38.1, 36.75), (38.45, 36.3), (38.62, 35.7), (38.62, 35.0), (38.45, 34.15), (38.3, 33.6)])
+syr_area = Polygon(SYR_E + [(38.3, 31.8), (35.0, 31.8), (35.0, 34.5), (35.6, 36.0), (35.85, 36.6), (36.0, 36.85)]).buffer(0)
+out['syr'] = levant.intersection(syr_area)
+out['ott'] = levant.difference(syr_area)
 for k in out:
-    if k != 'ott':
-        out[k] = out[k].difference(out['ott'])
-wedge = out['ott'].intersection(C('Syria').buffer(0.01)).intersection(box(37, 33, 39.3, 35.25))
-out['syr'] = out['syr'].union(wedge)
-out['ott'] = out['ott'].difference(wedge)
-# Syria's northern border: a smooth arc from the coast above Iskenderun to the desert corner (drawn by hand)
-SYR_N = [(36.1, 36.95), (36.4, 37.05), (37.0, 37.0), (37.6, 36.95), (38.1, 36.75), (38.45, 36.3), (38.6, 35.7), (38.6, 34.8)]
-syr_area = Polygon(SYR_N + [(38.6, 33.2), (35.3, 33.2), (35.6, 36.0), (35.85, 36.6), (36.0, 36.85)]).buffer(0)
-syr_add = out['ott'].intersection(syr_area)
-out['syr'] = out['syr'].union(syr_add).intersection(syr_area.union(out['syr'].difference(syr_area).buffer(-0.05).buffer(0.05)))
-out['ott'] = out['ott'].difference(syr_area).union(out['syr'].difference(syr_area))
-out['syr'] = out['syr'].intersection(syr_area)
+    if k not in ('ott', 'syr'):
+        out[k] = out[k].difference(out['ott']).difference(out['syr'])
 # Russia's steppe frontier of 1800: the Ural river and the Orenburg and Siberian lines along the Tobol, Ishim and Irtysh
 STEPPE = [(51.92, 47.1), (51.6, 48.0), (51.4, 49.0), (51.37, 50.3), (51.37, 51.2), (52.5, 51.5), (54.0, 51.6), (55.1, 51.77), (56.5, 51.6),
           (57.5, 51.0), (58.55, 51.2), (59.5, 52.0), (60.2, 53.0), (61.0, 53.5), (61.55, 54.1), (63.2, 54.3), (64.85, 54.46), (66.5, 54.8),
@@ -367,6 +360,11 @@ for f in json.load(open(H + '/ne_10m_admin_1_states_provinces.geojson'))['featur
         ADM2.setdefault((pp['admin'], pp['name']), []).append(g)
         if pp.get('region'):
             ADM2.setdefault((pp['admin'], pp['region']), []).append(g)
+UK = {}
+for f in json.load(open(H + '/ne_10m_admin_1_states_provinces.geojson'))['features']:
+    if f['properties']['admin'] == 'United Kingdom':
+        UK.setdefault(f['properties']['geonunit'], []).append(shape(f['geometry']).buffer(0))
+UK = {k: unary_union(v) for k, v in UK.items()}
 def RG(country, *names):
     return unary_union([g for n in names for g in ADM2[(country, n)]]).buffer(0.02)
 def take(k, g, *srcs):
@@ -374,6 +372,10 @@ def take(k, g, *srcs):
         piece = out[src].intersection(g)
         out[k] = out[k].union(piece) if k in out else piece
         out[src] = out[src].difference(piece)
+# Britain: Scotland, Wales, Ireland; England keeps the id 'gbr' with the Channel Islands
+take('irl', box(-11, 51, -5.3, 55.5).intersection(unary_union([C('Ireland'), UK['Northern Ireland']]).buffer(0.1)), 'gbr')
+take('sco', UK['Scotland'].buffer(0.02), 'gbr')
+take('wls', UK['Wales'].buffer(0.02), 'gbr')
 # France: Belgium (with the Dutch bits ceded in 1795), the left bank of the Rhine, Alsace-Lorraine with Champagne, Burgundy
 take('blg', C('Belgium', 'Luxembourg', 'Netherlands').buffer(0.02), 'fra')
 take('rhl', C('Germany').buffer(0.02), 'fra')
@@ -398,11 +400,29 @@ take('ill', C('Slovenia', 'Croatia', 'Bosnia and Herz.', 'Montenegro').buffer(0.
 take('hun', C('Hungary', 'Slovakia', 'Romania', 'Serbia', 'Ukraine').buffer(0.02), 'aut')
 # Bukovina (Chernivtsi and Suceava) apart from Galicia
 take('buk', unary_union([A('Ukraine', 'Chernivtsi'), A('Romania', 'Suceava')]).buffer(0.01), 'apl')
-# the Balkans by today's countries; Moldavia with Bessarabia, Dobruja and Thrace with Bulgaria
-take('gre', C('Greece').buffer(0.02), 'bal')
+# where Prussia, Prussian Poland, Austrian Poland and Galicia meet west of Krakow, by lines drawn by hand on the game map:
+# Prussian Poland narrows to a tip at one point, with Silesia west of it and Austrian Poland east of it
+KTIP = (19.28, 50.07)
+K_W = smooth([(18.55, 50.72), (18.92, 50.61), (19.09, 50.45), (19.25, 50.28), KTIP])
+K_E = smooth([(19.89, 51.3), (19.8, 50.88), (19.93, 50.6), (19.75, 50.36), (19.44, 50.12), KTIP])
+K_S = smooth([(18.29, 49.88), (18.48, 49.7), (18.72, 49.63), (18.92, 49.74), (19.02, 49.9), KTIP])
+K_G = smooth([KTIP, (19.44, 50.06), (19.73, 49.97), (20.1, 50.0), (20.47, 50.12)])
+KZONE = {'pru': Polygon(K_W + K_S[::-1] + [(18.29, 50.72)]), 'ppl': Polygon(K_W + K_E[::-1] + [(18.7, 51.3), (18.7, 50.9)]),
+         'apo': Polygon(K_E + K_G + [(20.47, 51.3)]), 'apl': Polygon(K_S + K_G + [(20.47, 49.7), (18.72, 49.45), (18.4, 49.62)])}
+KSRC = ('pru', 'ppl', 'apo', 'apl', 'boh', 'aut', 'hun')
+for k, g in KZONE.items():
+    take(k, g.buffer(0), *[x for x in KSRC if x != k and not (k == 'apl' and x in ('boh', 'aut', 'hun'))])
+    if k != 'apl':
+        out[k] = out[k].union(land.intersection(g.buffer(0)))  # no seams inside the zone
+# the Balkans by today's countries; Moldavia with Bessarabia, Dobruja with Bulgaria, Macedonia with Serbia
+# a bit of Suceava county that the old data left Ottoman is Austrian Bukovina
+take('buk', A('Romania', 'Suceava').buffer(0.03), 'bal')
+# the Ottomans keep Eastern Thrace with Constantinople; Bulgaria reaches the Aegean east of the Strymon
+take('ott', C('Turkey').buffer(0.02), 'bal')
+take('gre', C('Greece').buffer(0.02).difference(Polygon(smooth([(22.95, 41.6), (22.97, 41.34), (23.44, 41.2), (23.8, 41.0), (24.07, 40.7)]) + [(24.5, 40.45), (26.8, 40.3), (26.8, 42.0)])), 'bal')
 take('bos', C('Bosnia and Herz.').buffer(0.02), 'bal')
 take('alb', C('Albania', 'Montenegro').buffer(0.02), 'bal')
-take('ser', C('Serbia', 'Kosovo').buffer(0.02), 'bal')
+take('ser', C('Serbia', 'Kosovo', 'Macedonia').buffer(0.02), 'bal')
 # Romania by today's counties, so the Austrian border runs along the Carpathians, not along the old data's ragged line:
 # Transylvania with the Banat is Hungarian (Austrian), Wallachia and Moldavia (with Botosani) are Ottoman vassals
 TRANSYLVANIA = ['Satu Mare', 'Arad', 'Bihor', 'Timis', 'Caras-Severin', 'Maramures', 'Cluj', 'Bistrita-Nasaud', 'Salaj',
@@ -416,8 +436,8 @@ take('wal', ro_land.intersection(RG('Romania', *WALLACHIA)), 'bal', 'hun', 'aut'
 take('mol', ro_land.intersection(RG('Romania', *MOLDAVIA)), 'bal', 'hun', 'apl', 'buk', 'aut')
 take('mol', C('Moldova', 'Ukraine').buffer(0.02), 'bal')
 out['bul'] = out.pop('bal')
-# Mesopotamia: Iraq and the Jazira east of Syria
-take('mes', unary_union([C('Iraq', 'Kuwait'), C('Syria').intersection(box(38.6, 33, 43, 38))]).buffer(0.02), 'ott')
+# Mesopotamia: Iraq, the Jazira east of Syria and the Gulf coast
+take('mes', unary_union([C('Iraq', 'Kuwait', 'Syria').buffer(0.03), box(38.3, 23, 51.5, 34), box(44.5, 34, 51.5, 36.3)]), 'ott')
 # Spain: Catalonia, the Crown of Aragon (Aragon, Valencia, the Balearics), Galicia with Asturias, Andalusia with Murcia
 take('cat', RG('Spain', 'Cataluña'), 'spa')
 take('ara', RG('Spain', 'Aragón', 'Valenciana', 'Islas Baleares'), 'spa')
@@ -428,13 +448,26 @@ take('nor', C('Norway').buffer(0.02), 'den')
 take('ice', C('Iceland').buffer(0.05), 'den')
 take('fin', C('Finland').buffer(0.02), 'swe')
 # Germany: Mecklenburg, Thuringia, Baden, Wurttemberg, Franconia; the rest of the small states is Westphalia
-# Wurttemberg: the duchy of 1800 (smoothed into one piece) and Upper Swabia east of the Danube's springs, as after 1806;
-# Baden is the strip along the Rhine with the Black Forest and the north shore of Lake Constance
-WURT = unary_union([Hn(['Württemberg']).buffer(0.15).buffer(-0.1), box(9.25, 47.62, 10.6, 49.8)])
-# Franconia ends where the Prussian enclaves Ansbach and Bayreuth meet: the line runs from Ansbach's south edge, then
-# from its east corner straight to Bayreuth's south corner and past it to Bohemia, so the inner Bavarian border is short
-FRANK = Polygon([(8.9, 51), (8.9, 49.0), (10.45, 48.92), (10.6, 48.98), (11.10, 49.30), (11.70, 49.72), (11.90, 49.90),
-                 (12.15, 50.05), (12.6, 50.05), (12.7, 51)])
+# Baden and Wurttemberg: the border of 1810-1945 from Lake Constance to the Main, drawn between the towns of either side
+# (checked against them below); Hohenzollern in the middle counts as Wurttemberg
+BAD_WUR = [(9.42, 47.50), (9.41, 47.66), (9.37, 47.72), (9.41, 47.79), (9.36, 47.85), (9.40, 47.91), (9.33, 47.97), (9.24, 47.97), (9.20, 48.03),
+           (9.08, 48.06), (8.99, 48.03), (8.97, 47.96), (8.89, 47.91), (8.79, 47.90), (8.72, 47.93), (8.66, 47.91), (8.62, 47.97), (8.56, 48.00),
+           (8.55, 48.03), (8.49, 48.05), (8.49, 48.09), (8.44, 48.12), (8.40, 48.10), (8.34, 48.14), (8.30, 48.19), (8.31, 48.25), (8.37, 48.27),
+           (8.38, 48.31), (8.33, 48.33), (8.32, 48.38), (8.25, 48.41), (8.22, 48.47), (8.24, 48.53), (8.20, 48.60), (8.27, 48.63), (8.36, 48.62),
+           (8.42, 48.66), (8.46, 48.70), (8.43, 48.76), (8.48, 48.80), (8.50, 48.86), (8.57, 48.88), (8.64, 48.86), (8.70, 48.84), (8.77, 48.86),
+           (8.79, 48.91), (8.74, 48.95), (8.75, 49.01), (8.79, 49.06), (8.86, 49.08), (8.94, 49.09), (9.01, 49.12), (9.01, 49.18), (9.06, 49.22),
+           (9.09, 49.27), (9.17, 49.28), (9.22, 49.31), (9.31, 49.32), (9.37, 49.35), (9.44, 49.36), (9.50, 49.41), (9.56, 49.42), (9.62, 49.44),
+           (9.70, 49.46), (9.70, 49.51), (9.74, 49.55), (9.81, 49.56), (9.86, 49.62), (9.95, 49.70)]
+WURT = Polygon(BAD_WUR + [(10.9, 49.7), (10.9, 47.3), (9.42, 47.3)]).buffer(0)
+# Franconia ends at the narrowest gap between the Prussian enclaves Ansbach and Bayreuth: the inner Bavarian border
+# is the shortest line from one to the other
+def enclave(pt):
+    return min(getattr(out['pru'], 'geoms', [out['pru']]), key=lambda q: q.distance(Point(pt)))
+ANSBACH, BAYREUTH = enclave((10.57, 49.3)), enclave((11.68, 50.08))
+P1, P2 = nearest_points(ANSBACH, BAYREUTH)
+print('Franconia gap', P1.coords[0], P2.coords[0], file=sys.stderr)
+CA, CB = ANSBACH.centroid.coords[0], BAYREUTH.centroid.coords[0]
+FRANK = Polygon([(8.9, 51), (8.9, CA[1]), CA, P1.coords[0], P2.coords[0], CB, (12.7, 50.2), (12.7, 51)])
 take('mec', RG('Germany', 'Mecklenburg-Vorpommern'), 'rhe', 'han')
 take('thu', RG('Germany', 'Thüringen'), 'rhe')
 take('wur', RG('Germany', 'Baden-Württemberg').intersection(WURT), 'rhe')
@@ -509,15 +542,35 @@ for st, info in STATES.items():
     assert not missing, (st, missing)
 for k in ids:
     assert sum(k in info['parts'] for info in STATES.values()) == 1, ('province in no state or in two', k)
+geo = {f['id']: shape(f['geometry']) for f in res}
+def lines(g):
+    return [x for x in getattr(g, 'geoms', [g]) if x.geom_type == 'LineString' and x.length > 0]
 for st, info in STATES.items():
-    g = unary_union([shape(f['geometry']).buffer(0.004) for f in res if f['id'] in info['parts']]).buffer(-0.004)
-    polys = [orient(p, sign=-1.0) for p in getattr(g, 'geoms', [g]) if isinstance(p, Polygon) and p.area > 0.002]
+    # close the seams between the provinces, so that a gap between two data sources is not drawn as a thick dot
+    g = unary_union([geo[k].buffer(0.03, join_style=2) for k in info['parts']]).buffer(-0.03, join_style=2)
+    alien = unary_union([geo[k] for k in geo if k not in info['parts']])
+    polys = []
+    for p in getattr(g, 'geoms', [g]):
+        if isinstance(p, Polygon) and p.area > 0.002:
+            holes = [h for h in p.interiors if Polygon(h).intersection(alien).area > 0.02 or Polygon(h).area > 0.3]
+            polys.append(orient(Polygon(p.exterior, holes), sign=-1.0))
     res.append({'type': 'Feature', 'id': 'state:' + st, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
+    # the borders between its provinces, each drawn once
+    inner = []
+    for i, a in enumerate(info['parts']):
+        for b in info['parts'][i + 1:]:
+            near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
+            if near_b.is_empty:
+                continue
+            merged = linemerge(lines(near_b)) if len(lines(near_b)) > 1 else near_b
+            inner += [x for x in lines(merged) if x.length > 0.12]
+    if inner:
+        res.append({'type': 'Feature', 'id': 'inner:' + st, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
 res.append({'type': 'Feature', 'id': 'lakes', 'properties': {}, 'geometry': mapping(MultiPolygon(lakes))})
 json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w'))
 
 # sanity: who owns key cities
-fin = {f['id']: shape(f['geometry']) for f in res if f['id'] != 'lakes' and not f['id'].startswith('state:')}
+fin = {f['id']: shape(f['geometry']) for f in res if f['id'] != 'lakes' and not f['id'].startswith(('state:', 'inner:'))}
 exp = {'fra':{'Paris':(2.35,48.86),'Lyon':(4.83,45.76),'Nice':(7.27,43.70),'Corte':(9.15,42.31),'Geneva':(6.12,46.2)},
  'blg':{'Antwerp':(4.4,51.2),'Brussels':(4.35,50.85),'Maastricht':(5.69,50.85),'Venlo':(6.15,51.37),'Roermond':(6,51.19),'Terneuzen':(3.83,51.29),'Luxembourg':(6.13,49.61)},
  'rhl':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Aachen':(6.08,50.78),'Kleve':(6.13,51.77),'Trier':(6.64,49.75)},
@@ -536,17 +589,21 @@ exp = {'fra':{'Paris':(2.35,48.86),'Lyon':(4.83,45.76),'Nice':(7.27,43.70),'Cort
  'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
  'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.52,50.45),'Odessa':(30.70,46.48),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Lutsk':(25.33,50.75)},
  'mol':{'Khotyn':(26.48,48.48),'Chisinau':(28.86,47.0),'Akkerman':(30.33,46.18),'Izmail':(28.84,45.37),'Iasi':(27.6,47.16)},'wal':{'Bucharest':(26.1,44.43),'Craiova':(23.8,44.32)},
- 'gre':{'Athens':(23.73,37.98),'Heraklion':(25.13,35.34),'Thessaloniki':(22.94,40.64)},'bul':{'Istanbul':(28.9,41.1),'Sofia':(23.32,42.7),'Varna':(27.91,43.21)},
- 'ser':{'Belgrade':(20.46,44.82),'Nis':(21.9,43.32)},'bos':{'Sarajevo':(18.41,43.86)},'alb':{'Tirana':(19.82,41.33)},
+ 'gre':{'Athens':(23.73,37.98),'Heraklion':(25.13,35.34),'Thessaloniki':(22.94,40.64)},'bul':{'Xanthi':(24.88,41.14),'Sofia':(23.32,42.7),'Varna':(27.91,43.21)},
+ 'ser':{'Skopje':(21.43,42.0),'Belgrade':(20.46,44.82),'Nis':(21.9,43.32)},'bos':{'Sarajevo':(18.41,43.86)},'alb':{'Tirana':(19.82,41.33)},
  'wes':{'Oldenburg':(8.21,53.14),'Braunschweig':(10.52,52.27),'Munster':(7.62,51.96),'Dusseldorf':(6.88,51.23),'Arnsberg':(8.06,51.4),'Frankfurt':(8.68,50.12),'Kassel':(9.5,51.32)},
- 'mec':{'Schwerin':(11.41,53.63),'Rostock':(12.1,54.09)},'thu':{'Erfurt':(11.03,50.98)},'wur':{'Stuttgart':(9.18,48.78)},'bad':{'Karlsruhe':(8.4,49.01),'Freiburg':(7.85,47.99)},
- 'han':{'Hannover':(9.73,52.37),'Luneburg':(10.41,53.25),'Gottingen':(9.93,51.53),'Celle':(10.08,52.62)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'frk':{'Nuremberg':(11.08,49.45),'Wurzburg':(9.93,49.79)},
+ 'mec':{'Schwerin':(11.41,53.63),'Rostock':(12.1,54.09)},'thu':{'Erfurt':(11.03,50.98)},'wur':{'Stuttgart':(9.18,48.78),'Ravensburg':(9.61,47.78),'Sigmaringen':(9.22,48.09),'Tuttlingen':(8.82,47.98),'Rottweil':(8.63,48.17),'Freudenstadt':(8.41,48.46),
+  'Wildbad':(8.55,48.75),'Maulbronn':(8.81,49.0),'Heilbronn':(9.22,49.14),'Mergentheim':(9.77,49.49),'Ulm':(9.95,48.42)},
+ 'bad':{'Karlsruhe':(8.4,49.01),'Freiburg':(7.85,47.99),'Uberlingen':(9.17,47.8),'Pfullendorf':(9.25,47.92),'Donaueschingen':(8.5,47.95),'Villingen':(8.46,48.06),'Triberg':(8.23,48.13),
+  'Offenburg':(7.94,48.47),'Pforzheim':(8.70,48.89),'Bretten':(8.7,49.04),'Sinsheim':(8.88,49.25),'Heidelberg':(8.69,49.4),'Mosbach':(9.15,49.35),'Tauberbischofsheim':(9.66,49.62)},
+ 'han':{'Hannover':(9.73,52.37),'Luneburg':(10.41,53.25),'Gottingen':(9.93,51.53),'Celle':(10.08,52.62)},'bav':{'Munich':(11.57,48.14),'Regensburg':(12.1,49.02)},'frk':{'Bamberg':(10.89,49.89),'Wurzburg':(9.93,49.79)},
  'sax':{'Dresden':(13.74,51.05),'Leipzig':(12.37,51.34)},
+ 'gbr':{'London':(-0.12,51.6),'York':(-1.08,53.96)},'wls':{'Builth':(-3.4,52.15)},'sco':{'Stirling':(-3.94,56.12),'Inverness':(-4.3,57.4)},'irl':{'Athlone':(-7.94,53.42),'Omagh':(-7.3,54.6)},
  'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09),'ElArish':(33.8,31.1),'StCatherine':(33.97,28.56)},
- 'ott':{'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Antep':(37.38,37.07),'Adana':(35.32,37.0)},'mes':{'Baghdad':(44.4,33.3),'Mosul':(43.13,36.34),'Deir ez-Zor':(40.14,35.33),'Basra':(47.78,30.51)},
+ 'ott':{'Istanbul':(28.9,41.1),'Edirne':(26.7,41.6),'Istanbul-Asia':(29.15,40.98),'Ankara':(32.85,39.93),'Antep':(37.38,37.07),'Adana':(35.32,37.0)},'mes':{'Baghdad':(44.4,33.3),'Mosul':(43.13,36.34),'Deir ez-Zor':(40.14,35.33),'Basra':(47.78,30.51),'Kuwait':(47.8,29.3),'Hofuf':(49.6,25.4)},
  'hej':{'Mecca':(39.83,21.42),'Medina':(39.61,24.47),'Jeddah':(39.25,21.55),'Tabuk':(36.57,28.38)},
  'pal':{'Gaza':(34.45,31.5),'Jaffa':(34.76,32.05),'Acre':(35.08,32.93),'Jerusalem':(35.22,31.77),'Amman':(35.93,31.95)},
- 'syr':{'Damascus':(36.3,33.5),'Aleppo':(37.16,36.2),'Beirut':(35.53,33.87),'Homs':(36.72,34.73),'Antakya':(36.16,36.2),'Iskenderun':(36.2,36.58)},
+ 'syr':{'Daraa':(36.2,32.7),'Damascus':(36.3,33.5),'Aleppo':(37.16,36.2),'Beirut':(35.53,33.87),'Homs':(36.72,34.73),'Antakya':(36.16,36.2),'Iskenderun':(36.2,36.58)},
  'spa':{'Madrid':(-3.7,40.42),'Valladolid':(-4.72,41.65),'Bilbao':(-2.93,43.26)},'cat':{'Barcelona':(2.17,41.39)},'ara':{'Zaragoza':(-0.88,41.65),'Valencia':(-0.38,39.47),'Palma':(2.65,39.57)},
  'gal':{'Santiago':(-8.54,42.88),'Oviedo':(-5.85,43.36)},'and':{'Seville':(-5.98,37.39),'Cordoba':(-4.78,37.88),'Murcia':(-1.13,37.99)},
  'den':{'Roskilde':(12.08,55.64),'Kiel':(10.13,54.32)},'nor':{'Oslo':(10.75,59.91),'Bergen':(5.32,60.39)},'ice':{'Iceland':(-19.0,64.8)},

@@ -507,6 +507,7 @@ export function reduce(state: GameState, action: Action): GameState {
 /** Из какой старой земли выросла новая провинция (до раздела на 60 земель). */
 const PARENT: Record<string, string> = {
   nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
+  wls: 'gbr', sco: 'gbr', irl: 'gbr',
   ven: 'ita', flo: 'ita', rom: 'ita',
   boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
   bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
