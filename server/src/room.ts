@@ -1,5 +1,6 @@
 // Комната игры по сети: чистая логика без Cloudflare, чтобы её можно было проверять тестами.
 import { PLAYABLE, REGION_IDS } from '../../src/game/data';
+import { forbidden, livingSides } from '../../src/game/diplomacy';
 import { me, newGame, reduce } from '../../src/game/engine';
 import type { Action, FactionId, GameState, RegionId, ScenarioId } from '../../src/game/types';
 
@@ -34,6 +35,7 @@ export type ClientMsg =
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
+  | { t: 'answer'; offer: number; accept: boolean }
   | { t: 'skip' }
   | { t: 'chat'; text: string };
 
@@ -53,12 +55,15 @@ export const CHAT_MAX = 300;
 /** Не чаще одного сообщения в секунду с одного места. */
 const CHAT_GAP = 1000;
 /** Ход игрока из сообщения: только то, что можно делать в свой ход, и только с настоящими значениями. Окна закрывает каждый у себя. */
-function move(action: unknown): Action | null {
+function move(game: GameState, action: unknown): Action | null {
   if (!action || typeof action !== 'object') return null;
   const a = action as Record<string, unknown>;
   if (a.type === 'tap' && REGION_IDS.includes(a.region as RegionId)) return { type: 'tap', region: a.region as RegionId };
   if (a.type === 'mode' && (a.mode === 'deploy' || a.mode === 'march')) return { type: 'mode', mode: a.mode };
   if (a.type === 'cycleAmount' || a.type === 'endTurn' || a.type === 'deselect') return { type: a.type };
+  // сторона — только из тех, что есть на карте; можно ли это сейчас, решает движок
+  if ((a.type === 'declare' || a.type === 'peace' || a.type === 'ally' || a.type === 'break') && typeof a.side === 'string' && livingSides(game).includes(a.side))
+    return { type: a.type, side: a.side };
   return null;
 }
 
@@ -130,10 +135,23 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     return { ...room, game: reduce(game, { type: 'endTurn' }) };
   }
 
+  if (msg.t === 'answer') {
+    // отвечает адресат, в любой момент, пока предложение живо
+    const offer = game.offers.find((o) => o.id === msg.offer);
+    if (!offer) return 'Предложение уже не действует';
+    if (seat.faction !== offer.to) return 'Это предложение не тебе';
+    if (typeof msg.accept !== 'boolean') return 'Непонятное сообщение';
+    return { ...room, game: reduce(game, { type: 'answer', offer: offer.id, accept: msg.accept }) };
+  }
+
   if (msg.t === 'act') {
     if (seat.faction !== me(game)) return 'Сейчас не твой ход';
-    const action = move(msg.action);
+    const action = move(game, msg.action);
     if (!action) return 'Так ходить нельзя';
+    if (action.type === 'declare' || action.type === 'peace' || action.type === 'ally' || action.type === 'break') {
+      const no = forbidden(game, action.type, me(game), action.side);
+      if (no) return no;
+    }
     return { ...room, game: reduce(game, action) };
   }
   return 'Непонятное сообщение';

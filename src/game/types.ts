@@ -176,7 +176,40 @@ export interface LogEntry {
   kind: LogKind;
 }
 
+/** Сторона в дипломатии: держава или малое государство (ключ из states.json). */
+export type Side = string;
+export type Relation = 'war' | 'peace' | 'ally';
+export type OfferKind = 'peace' | 'ally';
+
+/** Предложение живому игроку: ждёт ответа до следующего хода того, кто предложил. */
+export interface Offer {
+  id: number;
+  kind: OfferKind;
+  from: FactionId;
+  to: FactionId;
+}
+
+export interface Notice {
+  id: number;
+  text: string;
+  vibrate?: number[];
+  /** Дипломатические новости: каждую видят только те, кого она касается. */
+  news?: { to: Side[]; text: string }[];
+  /** Показано в прошлом действии: новые новости сюда не дописываем. */
+  old?: boolean;
+}
+
 export interface GameState {
+  /** Отношения пар сторон, ключ — `pair(a, b)`. Чего нет — мир. */
+  relations: Record<string, 'war' | 'ally'>;
+  /** Перемирия: на каком ходу снова можно объявить войну. */
+  truces: Record<string, number>;
+  /** Партия начата до дипломатии: все против людей, и силы компьютера прежние. */
+  classic?: boolean;
+  offers: Offer[];
+  nextOfferId: number;
+  /** Отказы: на каком ходу и почему. */
+  refusals: Record<string, { turn: number; why: string }>;
   scenario: ScenarioId;
   /** Державы, за которые играют люди, по порядку ходов; первая всегда Роман. */
   players: FactionId[];
@@ -186,6 +219,8 @@ export interface GameState {
   out: FactionId[];
   /** Кто победил в игре на нескольких. */
   winner: FactionId | null;
+  /** Все победители, если победил союз. */
+  winners?: FactionId[];
   /** Сюжетные сцены, которые уже случились. */
   flags: string[];
   /** Сюжетные окна в очереди: первое показано. */
@@ -217,7 +252,7 @@ export interface GameState {
   log: LogEntry[];
   nextLogId: number;
   dialog: Dialog | null;
-  notice: { id: number; text: string; vibrate?: number[] } | null;
+  notice: Notice | null;
 }
 
 export type Action =
@@ -228,4 +263,7 @@ export type Action =
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }
   | { type: 'endTurn' }
+  | { type: 'declare' | 'peace' | 'ally' | 'break'; side: Side }
+  /** Ответ на предложение. Кто отвечает, проверяет сервер. */
+  | { type: 'answer'; offer: number; accept: boolean }
   | { type: 'closeDialog' };

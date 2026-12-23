@@ -1,15 +1,19 @@
-import { memo, useRef } from 'react';
+import { memo, useRef, useState } from 'react';
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
 import { canMarch, frozen, home, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
+import { atWar, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
+import { STANCE, stance } from './Diplomacy';
 import { Icon } from './Icon';
 import { Legend } from './Legend';
 import { Marker } from './Marker';
 
 const ATTACK = '#e0161e';
 const MOVE = '#13a03b';
+/** Сосед, на которого нельзя напасть без войны. */
+const CLOSED = '#5d574c';
 
 const Backdrop = memo(() => (
   <>
@@ -69,7 +73,8 @@ const Snow = memo(() => {
 });
 
 /** z — толщина обводок: 1 на обзорной карте, тоньше при приближении, иначе контуры становятся жирными. */
-const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
+const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplomacy: FactionId | null }) => {
+  const paint = (id: RegionId) => (diplomacy ? STANCE[stance(game, diplomacy, id)] : FACTIONS[game.regions[id].owner].color);
   const { selected, viewed } = game;
   const targets = selected ? neighbors(game, selected) : [];
   const active = lands(game);
@@ -80,13 +85,13 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
   const outline = (id: RegionId) => {
     const own = game.regions[id].owner === me(game);
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 * z };
-    if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4 * z, strokeDasharray: `${10 * z} ${6 * z}` };
+    if (targets.includes(id)) return { stroke: own ? MOVE : atWar(game, me(game), sideOf(game, id)) ? ATTACK : CLOSED, strokeWidth: 4 * z, strokeDasharray: `${10 * z} ${6 * z}` };
     // земля, на которую нажали: обводим, чтобы были видны её границы
     if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 * z };
     // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
-    if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 * z };
+    if (united(id)) return { stroke: paint(id), strokeWidth: 1.2 * z };
     // границы провинций рисует общий пунктир ниже; тут — тонкий контур цвета земли, чтобы между соседями не было щелей
-    return { stroke: FACTIONS[game.regions[id].owner].color, strokeWidth: 0.8 * Math.max(z, 0.6) };
+    return { stroke: paint(id), strokeWidth: 0.8 * Math.max(z, 0.6) };
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
   // земли союза — первыми, чтобы граница с соседями осталась видна
@@ -97,7 +102,7 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
       className="land"
       data-id={active.includes(id) ? id : undefined}
       d={MAP.reg[id].d}
-      fill={FACTIONS[game.regions[id].owner].color}
+      fill={paint(id)}
       // земли вне кампании — бледный фон
       opacity={active.includes(id) ? 1 : 0.3}
       pointerEvents={active.includes(id) ? undefined : 'none'}
@@ -151,11 +156,15 @@ interface Props {
   /** null — нажали на море или на землю вне игры. */
   onTap: (id: RegionId | null) => void;
   onOpenLog: () => void;
+  /** Чья держава у этого экрана: её глазами раскрашен режим «Дипломатия». */
+  viewer?: FactionId | null;
   /** Имена игроков в игре по сети. */
   names?: Partial<Record<FactionId, string>>;
 }
 
-export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: Props) {
+export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, names }: Props) {
+  const [diplo, setDiplo] = useState(false);
+  const diplomacy = diplo && game.scenario === 'europe' ? (viewer ?? 'R') : null;
   const svg = useRef<SVGSVGElement>(null);
   const view = useMapView(
     svg,
@@ -181,14 +190,16 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
     <div className="mapbox">
       <svg ref={svg} className="map" viewBox={view.viewBox} {...view.handlers}>
         <Backdrop />
-        <Lands game={game} z={z} />
+        <Lands game={game} z={z} diplomacy={diplomacy} />
         {!bare && (
           <>
             {seaRoutes(game).map(([a, b]) => (
               <line key={a + b} {...line(a, b)} className="sea-route" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${5 * k}`} />
             ))}
             {game.selected &&
-              neighbors(game, game.selected).map((id) => (
+              neighbors(game, game.selected)
+                .filter((id) => game.regions[id].owner === me(game) || atWar(game, me(game), sideOf(game, id)))
+                .map((id) => (
                 <line
                   key={id}
                   {...line(game.selected!, id)}
@@ -213,7 +224,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
         )}
       </svg>
 
-      {!bare && <Legend game={game} names={names} />}
+      {!bare && <Legend game={game} names={names} diplomacy={diplomacy} />}
       <div className={bare ? 'zoom bare' : 'zoom'}>
         {!bare && (
           <>
@@ -226,6 +237,11 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
             <button aria-label="Вся карта" onClick={view.fit}>
               <Icon name="fit" />
             </button>
+            {game.scenario === 'europe' && (
+              <button className={diplo ? 'on' : undefined} aria-label="Дипломатия" title="Дипломатия: союзники и враги" aria-pressed={diplo} onClick={() => setDiplo(!diplo)}>
+                <Icon name="flag" />
+              </button>
+            )}
           </>
         )}
         <button aria-label={bare ? 'Вернуть интерфейс' : 'Только карта'} onClick={onToggleBare}>

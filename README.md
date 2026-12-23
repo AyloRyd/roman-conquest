@@ -13,6 +13,11 @@ The game itself is in Russian.
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 
+**Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
+the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
+a six-turn truce, land taken back from an enemy returns to an allied lawful owner, and neutral powers may join a coalition against Roman.
+Roman wins when all of Europe belongs to him and his allies. The map has a diplomacy mode that shows friends and enemies.
+
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
 France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing.
@@ -21,7 +26,8 @@ sails home for 18 Brumaire.
 
 **Online multiplayer:** create a room, send the link, everyone picks a power (Roman, Britain, Austria, Prussia,
 Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan), the computer plays the rest. Players move in turn,
-then the computer. The last power standing, or the one that takes every land, wins. The server runs the same engine,
+then the computer. The last power standing, or an alliance of players that holds all of Europe, wins. Peace and alliance offers
+to another player can be answered out of turn. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
 The room has a chat, in the lobby and during the game (💬 in the top bar).
 
@@ -42,6 +48,7 @@ src/
   game/         rules, no React
     data.ts       lands, neighbours, balance numbers
     engine.ts     reduce(state, action) -> new state
+    diplomacy.ts  sides, relations, the computer's answers
     texts.ts      all texts
     storage.ts    autosave and high score
   hooks/        useGame — the game, useMapView — zoom and gestures

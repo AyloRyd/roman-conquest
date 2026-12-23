@@ -1,18 +1,35 @@
 import { expect, it } from 'vitest';
 import { NEIGHBORS, WINTER_LANDS } from './data';
+import { atWar, forbidden, sideOf, troopsOf } from './diplomacy';
 import { canMarch, marchSize, newGame, ownedBy, reduce } from './engine';
 import type { Action, RegionId } from './types';
 
 // отдельным файлом: 200 партий идут около минуты, vitest гоняет файлы параллельно
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 
-/** Простой бот: прикрывает Францию, остальное шлёт на слабейшего соседа, тылы подводит к границе. */
+/**
+ * Простой бот: прикрывает Францию, остальное шлёт на слабейшего соседа, тылы подводит к границе.
+ * Когда рядом не осталось врагов, объявляет войну самому слабому соседу; если вокруг одни союзники — рвёт союз.
+ */
 function botGame(seed: number) {
   let s = newGame(seed);
   const act = (a: Action) => (s = reduce(s, a));
   const foes = (id: RegionId) =>
-    NEIGHBORS[id].filter((n) => s.regions[n].owner !== 'R').sort((a, b) => s.regions[a].troops - s.regions[b].troops);
+    NEIGHBORS[id].filter((n) => atWar(s, 'R', sideOf(s, n))).sort((a, b) => s.regions[a].troops - s.regions[b].troops);
+  const findWar = () => {
+    if (ownedBy(s, 'R').some((id) => foes(id).length)) return;
+    const near = [...new Set(ownedBy(s, 'R').flatMap((id) => NEIGHBORS[id].map((n) => sideOf(s, n))))]
+      .filter((side) => side !== 'R')
+      .sort((a, b) => troopsOf(s, a) - troopsOf(s, b));
+    const target = near.find((side) => !forbidden(s, 'declare', 'R', side));
+    if (target) return void act({ type: 'declare', side: target });
+    const friend = near.find((side) => !forbidden(s, 'break', 'R', side));
+    if (!friend) return; // кругом перемирие
+    act({ type: 'break', side: friend });
+    act({ type: 'declare', side: friend });
+  };
   for (let turn = 0; turn < 140 && !s.over; turn++) {
+    findWar();
     // угроза Парижу: враги рядом с ним и рядом с его соседями (Париж теперь окружён своими провинциями)
     const near = [...new Set((['fra', ...NEIGHBORS.fra] as RegionId[]).flatMap((id) => foes(id)))];
     const threat = Math.max(0, ...near.map((id) => s.regions[id].troops));

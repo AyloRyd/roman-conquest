@@ -1,7 +1,9 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, POPULATION, REGIONS, UNIONS } from '../game/data';
 import { frozen, marchSize, me, unionOf } from '../game/engine';
+import { sideName, sideOf } from '../game/diplomacy';
 import { men, menShort, people } from '../game/men';
+import { Deeds, Relations } from './Diplomacy';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
 const amountLabel = (game: GameState) =>
@@ -23,22 +25,23 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
     const union = unionOf(id);
     return (
       <Card owner={owner}>
-        <b>{REGIONS[id].name}</b> · {owner === viewer ? 'твоя земля' : FACTIONS[owner].name}
+        <b>{REGIONS[id].name}</b> · {owner === viewer ? 'твоя земля' : sideName(sideOf(game, id))}
         <br />
         🪖 {men(troops)} · 👥 {people(POPULATION[id])} · 📈 +{men(REGIONS[id].income)} в ход
         {union && (game.unions.includes(union) ? ` · 🦅 ${UNIONS[union].name}` : ` · часть: ${UNIONS[union].name}`)}
         {extra}
+        <Relations game={game} viewer={viewer} id={id} />
       </Card>
     );
   };
-  if (game.selected) {
+  if (game.selected && !game.viewed) {
     return land(
       game.selected,
       <>
         {' '}
         · отправим {men(marchSize(game, game.selected))}
         <br />
-        <span className="attack">Красная</span> — атака, <span className="move">зелёная</span> — переброска
+        <span className="attack">Красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет
       </>,
     );
   }
@@ -76,13 +79,19 @@ interface Props {
   waiting?: ReactNode;
 }
 
+/** Чужая земля, карточка которой открыта в свой ход: с ней можно вести дипломатию. */
+const foreign = (game: GameState, viewer: FactionId | null) =>
+  game.viewed && viewer === me(game) && !game.over && game.scenario === 'europe' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
+
 export function BottomPanel({ game, dispatch, viewer = me(game), waiting }: Props) {
   const off = !!waiting;
+  const side = off ? null : foreign(game, viewer);
   return (
     <footer className="panel">
       <div className="info">
         <Info game={game} viewer={viewer} waiting={waiting} />
       </div>
+      {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       <div className="actions">
         <div className="seg">
           <button disabled={off} className={game.mode === 'deploy' ? 'on' : ''} onClick={() => dispatch({ type: 'mode', mode: 'deploy' })}>

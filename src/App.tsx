@@ -7,7 +7,7 @@ import { GameMap } from './components/GameMap';
 import { Modal } from './components/Modal';
 import { SnowToggle } from './components/SnowToggle';
 import { TitleScreen } from './components/TitleScreen';
-import { Toast } from './components/Toast';
+import { noticeText, Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from './game/texts';
 import type { RegionId } from './game/types';
@@ -75,7 +75,7 @@ export function App() {
           {game.dialog && (
             <Modal {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} />
           )}
-          {!bare && <Toast notice={game.notice} />}
+          {!bare && <Toast notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, 'R') }} />}
         </>
       ) : (
         <TitleScreen

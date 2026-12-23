@@ -17,6 +17,8 @@ export type ClientMsg =
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
+  /** Ответ на предложение мира или союза: можно и не в свой ход. */
+  | { t: 'answer'; offer: number; accept: boolean }
   | { t: 'skip' }
   | { t: 'chat'; text: string };
 

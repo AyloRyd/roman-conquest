@@ -491,6 +491,13 @@ export const neighborMap = (edges: [RegionId, RegionId][]) => {
 };
 export const NEIGHBORS = neighborMap([...LAND_EDGES, ...SEA_EDGES]);
 
+/**
+ * Отношения на старте, как в Третьей коалиции. Коалиция — союзники друг другу; друзья — союзники Романа.
+ * Лагеря воюют между собой, все остальные в мире.
+ */
+export const START_COALITION = ['GBR', 'AUT', 'RUS', 'SWE', 'NAP'];
+export const START_FRIENDS = ['ESP', 'BAV', 'WUR', 'BAD'];
+
 /** Столица Романа. В Египетском походе это Прованс: армия и флот стоят в Тулоне. */
 export const CAPITAL: Record<ScenarioId, RegionId> = { europe: 'fra', egypt: 'prv' };
 /** Собственно Россия: зимой нападать сюда дорого, и над ней идёт снег. */
@@ -569,8 +576,23 @@ export const BALANCE = {
   /** Нейтральная земля получает +1 войско раз в столько ходов (земель много — растут медленно). */
   neutralEvery: 4,
   coalitionTroops: 3,
-  aiIncome: 1.28,
-  aiAttackChance: 0.4,
+  /** Вероятность, что держава, которая с Романом в мире, вступит в очередную коалицию. */
+  coalitionJoin: 0.5,
+  /** Сколько ходов после мира нельзя объявить войну. */
+  truceTurns: 6,
+  /** Компьютер мирится, если потерял столицу, такую долю своих земель… */
+  peaceLostShare: 0.4,
+  /** …или у врага с союзниками во столько раз больше войск. */
+  peaceStrength: 2,
+  /** Для союза твоя армия должна быть не меньше армии общего врага, умноженной на это число. */
+  allyStrength: 1,
+  /** Больше этой доли Европы компьютерным союзникам одного игрока не набрать переговорами. */
+  allyShare: 1 / 3,
+  aiIncome: 2.6,
+  aiAttackChance: 0.6,
+  /** Партии до дипломатии: против игрока вся Европа разом, поэтому каждая держава слабее. */
+  classicAiIncome: 1.28,
+  classicAiAttackChance: 0.4,
   aiAttackRatio: 1.5,
   aiCapitalRatio: 1.8,
   supplyLimit: 22,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { relation } from '../../src/game/diplomacy';
 import { me } from '../../src/game/engine';
 import { createRoom, handle, publicRoom, type Room } from './room';
 
@@ -72,5 +73,47 @@ describe('чат', () => {
     for (let i = 0; i < 120; i++) r = ok(handle(r, A, { t: 'chat', text: `${i}` }, new Set(), 1, 3000 + i * 1000));
     expect(r.chat).toHaveLength(100);
     expect(r.chat!.at(-1)!.text).toBe('119');
+  });
+});
+
+describe('дипломатия', () => {
+  const none = new Set<string>();
+  const game = () => {
+    let r = lobby();
+    r = ok(handle(r, A, { t: 'pick', faction: 'R' }, none, 1));
+    r = ok(handle(r, B, { t: 'pick', faction: 'GBR' }, none, 1));
+    return ok(handle(r, A, { t: 'start' }, none, 1));
+  };
+  const act = (r: Room, id: string, action: unknown) => handle(r, id, { t: 'act', action: action as never }, none, 1);
+
+  it('войну объявляет только ходящий и только настоящей стороне', () => {
+    const r = game();
+    expect(act(r, B, { type: 'declare', side: 'DEN' })).toBe('Сейчас не твой ход');
+    for (const side of ['XXX', 'R|GBR', 5, null, '__proto__']) expect(typeof act(r, A, { type: 'declare', side })).toBe('string');
+    expect(relation(ok(act(r, A, { type: 'declare', side: 'DEN' })).game!, 'R', 'DEN')).toBe('war');
+    expect(act(r, A, { type: 'declare', side: 'ESP' })).toContain('союзник');
+  });
+
+  it('на предложение отвечает только адресат и не в свой ход', () => {
+    const r = ok(act(game(), A, { type: 'peace', side: 'GBR' }));
+    const offer = r.game!.offers[0].id;
+    expect(me(r.game!)).toBe('R');
+    expect(handle(r, A, { t: 'answer', offer, accept: true }, none, 1)).toBe('Это предложение не тебе');
+    expect(typeof act(r, A, { type: 'answer', offer, accept: true })).toBe('string');
+    expect(handle(r, B, { t: 'answer', offer: 99, accept: true }, none, 1)).toBe('Предложение уже не действует');
+    expect(typeof handle(r, B, { t: 'answer', offer, accept: 'да' as never }, none, 1)).toBe('string');
+    const after = ok(handle(r, B, { t: 'answer', offer, accept: true }, none, 1));
+    expect(relation(after.game!, 'R', 'GBR')).toBe('peace');
+    expect(me(after.game!)).toBe('R');
+    expect(after.game!.log[0].text).toContain('Мир');
+    expect(handle(after, B, { t: 'answer', offer, accept: true }, none, 1)).toBe('Предложение уже не действует');
+  });
+
+  it('через полный круг предложение сгорает', () => {
+    let r = ok(act(game(), A, { type: 'peace', side: 'GBR' }));
+    const offer = r.game!.offers[0].id;
+    r = ok(act(r, A, { type: 'endTurn' }));
+    r = ok(act(r, B, { type: 'endTurn' }));
+    expect(handle(r, B, { t: 'answer', offer, accept: true }, none, 1)).toBe('Предложение уже не действует');
   });
 });

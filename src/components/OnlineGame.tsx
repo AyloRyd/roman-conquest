@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FACTIONS } from '../game/data';
+import { sideName } from '../game/diplomacy';
 import { me } from '../game/engine';
 import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from '../game/texts';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 import type { ClientMsg, PublicRoom, Status } from '../net/online';
 import { BottomPanel } from './BottomPanel';
 import { ChatSheet } from './ChatBox';
+import { Offers } from './Diplomacy';
 import { Chronicle, ChronicleList } from './Chronicle';
 import { GameMap } from './GameMap';
 import { Modal, type ModalProps } from './Modal';
 import { SnowToggle } from './SnowToggle';
-import { Toast } from './Toast';
+import { noticeText, Toast } from './Toast';
 import { TopBar } from './TopBar';
 
 interface Props {
@@ -51,6 +53,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   const [, rerender] = useState(0);
   const story = game.stories[seen.current];
 
+  const lastNotice = useRef<number | null>(null);
   const elbaUsed = useRef(game.elbaUsed);
   useEffect(() => {
     if (game.elbaUsed && !elbaUsed.current) setElba(true);
@@ -58,8 +61,12 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   }, [game.elbaUsed]);
 
   useEffect(() => {
-    if (game.notice) say(game.notice.text, game.notice.vibrate);
-  }, [game.notice, say]);
+    // сервер присылает партию и на чужие сообщения: одно уведомление показываем один раз
+    if (!game.notice || game.notice.id === lastNotice.current) return;
+    lastNotice.current = game.notice.id;
+    const text = noticeText(game.notice, mine);
+    if (text) say(text, game.notice.vibrate);
+  }, [game.notice, mine, say]);
   useEffect(() => {
     if (error) say(`⚠️ ${error.text}`);
   }, [error, say]);
@@ -116,8 +123,12 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   let modal: ModalProps | null = null;
   if (game.over) {
     const w = game.winner;
+    const winners = game.winners ?? (w ? [w] : []);
+    const list = winners.map((f) => `${sideName(f)}${seatOf(f) ? ` (${seatOf(f)!.name})` : ''}`).join(', ');
     const base =
-      w && w === mine
+      winners.length > 1
+        ? { title: mine && winners.includes(mine) ? 'Победа союза! 🏆' : 'Победил союз', text: `Европа принадлежит союзу, ходов: ${game.turn}.\n\nПобедители: ${list}.` }
+        : w && w === mine
         ? w === 'R'
           ? DIALOGS.victory(game, null)
           : { title: 'Победа! 🏆', text: `${FACTIONS[w].name} побеждает, ходов: ${game.turn}. Европа запомнит это имя.` }
@@ -143,6 +154,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
         key={game.scenario}
         game={shown}
         bare={bare}
+        viewer={mine}
         names={names}
         onToggleBare={() => setBare(!bare)}
         onTap={tap}
@@ -150,6 +162,9 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
       />
       {!bare && (
         <aside className="side">
+          {!game.over && (
+            <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
+          )}
           <BottomPanel game={shown} dispatch={dispatch} viewer={mine} waiting={waiting} />
           <section className="side-log">
             <h4>📜 Летопись</h4>

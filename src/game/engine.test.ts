@@ -2,6 +2,7 @@ import { men, menShort, people } from './men';
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
+import { setRelation } from './diplomacy';
 import { canMarch, fleetLost, goalsTaken, income, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
@@ -42,6 +43,7 @@ describe('правила', () => {
     const s = newGame(1);
     s.regions.gui.troops = 90;
     s.regions.ocs.troops = 1;
+    setRelation(s, 'R', 'ESP', 'war');
     const after = play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('ocs'));
     expect(after.regions.ocs.owner).toBe('R');
     expect(canMarch(after, 'ocs')).toBe(false);
@@ -119,6 +121,7 @@ describe('правила', () => {
     for (const id of REGION_IDS) s.regions[id] = { owner: 'R', troops: 5 };
     s.regions.ocs = { owner: 'ESP', troops: 1 };
     s.regions.gui.troops = 90;
+    setRelation(s, 'R', 'ESP', 'war');
     expect(play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('ocs'))).toMatchObject({ over: true, dialog: 'victory' });
   });
 });
