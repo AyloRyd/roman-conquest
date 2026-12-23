@@ -58,7 +58,7 @@ function move(action: unknown): Action | null {
   const a = action as Record<string, unknown>;
   if (a.type === 'tap' && REGION_IDS.includes(a.region as RegionId)) return { type: 'tap', region: a.region as RegionId };
   if (a.type === 'mode' && (a.mode === 'deploy' || a.mode === 'march')) return { type: 'mode', mode: a.mode };
-  if (a.type === 'cycleAmount' || a.type === 'endTurn') return { type: a.type };
+  if (a.type === 'cycleAmount' || a.type === 'endTurn' || a.type === 'deselect') return { type: a.type };
   return null;
 }
 

@@ -129,11 +129,22 @@
   max-width: 300px;
 }
 .link {
-  margin-top: 18px;
-  background: none;
-  color: #e0c787;
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(224, 199, 135, 0.6);
+  color: #f1dca6;
   font-size: 15px;
-  text-decoration: underline;
+  font-weight: bold;
+  transition: background 0.15s;
+}
+.link:hover,
+.link:active {
+  background: rgba(255, 255, 255, 0.2);
 }
 .skip {
   margin-top: 6px;
@@ -284,4 +295,35 @@
   font-size: 11px;
   font-weight: bold;
   line-height: 18px;
+}
+.name-edit {
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 15px;
+  margin-top: 12px;
+}
+.name-form input {
+  font: inherit;
+  font-size: 16px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 2px solid #c9a24a;
+  background: #fffaf0;
+  color: #2b2218;
+  width: 200px;
+  margin-top: 10px;
+}
+.chat-me {
+  padding: 0 16px 6px;
+}
+.chat-me .name-edit {
+  margin: 0;
+  background: #e0d1a7;
+  color: #5a4626;
+  font-size: 14px;
+}
+.chat-me .name-form input {
+  margin: 0;
 }

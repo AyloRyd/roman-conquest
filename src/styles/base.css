@@ -1,6 +1,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+}
+/* текст можно выделять и копировать везде, кроме карты и кнопок: там нажатия и перетаскивания */
+.map,
+.map *,
+button,
+.chip,
+.topbar img,
+.grab {
   -webkit-user-select: none;
   user-select: none;
 }

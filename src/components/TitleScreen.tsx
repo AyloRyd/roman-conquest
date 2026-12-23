@@ -1,5 +1,6 @@
 import face from '../assets/face.jpg?inline';
 import type { ScenarioId } from '../game/types';
+import { BicorneShape } from './Bicorne';
 
 interface Props {
   hasSave: boolean;
@@ -21,14 +22,11 @@ export function TitleScreen({ hasSave, bests, onResume, onNew, onRules, onOnline
       <div className="hero">
         <img className="avatar" src={face} alt="Роман" />
         <svg viewBox="0 0 210 100" aria-hidden="true">
-          <path d="M6 86 Q105 -14 204 86 Q160 68 105 70 Q50 68 6 86Z" fill="#111" stroke="#d4ad55" strokeWidth="3" />
-          <circle cx="105" cy="46" r="13" fill="#2f5fd0" />
-          <circle cx="105" cy="46" r="8.5" fill="#fff" />
-          <circle cx="105" cy="46" r="4" fill="#d0242b" />
+          <BicorneShape />
         </svg>
       </div>
       <h1>РОМАН</h1>
-      <div className="sub">Завоевание Европы · 1805</div>
+      <div className="sub">Завоевание Европы · 1800</div>
       {hasSave && (
         <button className="big" onClick={onResume}>
           ▶ Продолжить

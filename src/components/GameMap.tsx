@@ -18,9 +18,16 @@ const Backdrop = memo(() => (
         <rect width="40" height="40" fill="#a9cbe0" />
         <path d="M4 22q6-5 12 0t12 0" stroke="#93b9d1" strokeWidth="2" fill="none" />
       </pattern>
-      <pattern id="snow" width="26" height="26" patternUnits="userSpaceOnUse">
-        <circle cx="6" cy="6" r="2.6" fill="#fff" opacity=".85" />
-        <circle cx="19" cy="17" r="2" fill="#fff" opacity=".75" />
+      <pattern id="snow" width="60" height="60" patternUnits="userSpaceOnUse">
+        <circle cx="8" cy="10" r="2.6" fill="#fff" />
+        <circle cx="38" cy="22" r="2.1" fill="#fff" />
+        <circle cx="22" cy="44" r="2.4" fill="#fff" />
+        <circle cx="52" cy="52" r="1.8" fill="#fff" />
+      </pattern>
+      <pattern id="snow-far" width="44" height="44" patternUnits="userSpaceOnUse">
+        <circle cx="10" cy="30" r="1.3" fill="#fff" />
+        <circle cx="31" cy="12" r="1.1" fill="#fff" />
+        <circle cx="36" cy="38" r="1.2" fill="#fff" />
       </pattern>
       <clipPath id="round" clipPathUnits="objectBoundingBox">
         <circle cx=".5" cy=".5" r=".5" />
@@ -31,7 +38,34 @@ const Backdrop = memo(() => (
   </>
 ));
 
-const Lands = memo(({ game }: { game: GameState }) => {
+/** Падающий снег над Россией: гуще всего над ней и тает к соседям. Только для красоты — зима бьёт одну Россию. */
+const Snow = memo(() => {
+  const rus = MAP.reg.rus.d;
+  // маска: сама Россия плюс кольца вокруг всё прозрачнее — снег плавно сходит на нет
+  const rings = [
+    [140, 0.12],
+    [100, 0.22],
+    [64, 0.4],
+    [32, 0.65],
+  ] as const;
+  return (
+    <g pointerEvents="none">
+      <mask id="snow-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000">
+        {rings.map(([w, o]) => (
+          <path key={w} d={rus} fill="none" stroke="#fff" strokeOpacity={o} strokeWidth={w} strokeLinejoin="round" />
+        ))}
+        <path d={rus} fill="#fff" />
+      </mask>
+      <g mask="url(#snow-mask)" opacity={0.9}>
+        <rect className="snowfall far" x="-1500" y="-1500" width="4000" height="4000" fill="url(#snow-far)" />
+        <rect className="snowfall" x="-1500" y="-1500" width="4000" height="4000" fill="url(#snow)" />
+      </g>
+    </g>
+  );
+});
+
+/** z — толщина обводок: 1 на обзорной карте, тоньше при приближении, иначе контуры становятся жирными. */
+const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
   const { selected, viewed } = game;
   const targets = selected ? neighbors(game, selected) : [];
   const active = lands(game);
@@ -41,14 +75,14 @@ const Lands = memo(({ game }: { game: GameState }) => {
   };
   const outline = (id: RegionId) => {
     const own = game.regions[id].owner === me(game);
-    if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 };
-    if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4, strokeDasharray: '10 6' };
+    if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 * z };
+    if (targets.includes(id)) return { stroke: own ? MOVE : ATTACK, strokeWidth: 4 * z, strokeDasharray: `${10 * z} ${6 * z}` };
     // земля, на которую нажали: обводим, чтобы были видны её границы
-    if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 };
+    if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 * z };
     // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
-    if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 };
-    if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 };
-    return { stroke: '#4a3a1a', strokeWidth: 1.4 };
+    if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 * z };
+    if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 * z };
+    return { stroke: '#4a3a1a', strokeWidth: 1.4 * Math.max(z, 0.6) };
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
   // земли союза — первыми, чтобы граница с соседями осталась видна
@@ -61,7 +95,7 @@ const Lands = memo(({ game }: { game: GameState }) => {
           d={UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ')}
           fill="none"
           stroke="#4a3a1a"
-          strokeWidth={2.8}
+          strokeWidth={2.8 * z}
           pointerEvents="none"
         />
       ))}
@@ -81,7 +115,7 @@ const Lands = memo(({ game }: { game: GameState }) => {
           />
         ))}
       <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />
-      {isWinter(game) && active.includes('rus') && <path d={MAP.reg.rus.d} fill="url(#snow)" pointerEvents="none" />}
+      {isWinter(game) && active.includes('rus') && <Snow />}
     </>
   );
 });
@@ -91,7 +125,8 @@ interface Props {
   /** Чистая карта: без войск, подписей и кнопок. */
   bare: boolean;
   onToggleBare: () => void;
-  onTap: (id: RegionId) => void;
+  /** null — нажали на море или на землю вне игры. */
+  onTap: (id: RegionId | null) => void;
   onOpenLog: () => void;
   /** Имена игроков в игре по сети. */
   names?: Partial<Record<FactionId, string>>;
@@ -103,11 +138,13 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
     svg,
     (target) => {
       const id = target.closest<SVGElement>('[data-id]')?.dataset.id;
-      if (id && !bare) onTap(id as RegionId);
+      if (!bare) onTap((id as RegionId | undefined) ?? null);
     },
     scenario(game).view,
   );
   const k = view.unit;
+  // ширина видимой части карты: 700 и шире — обзор, уже — приближение; шаг 0.05, чтобы не перерисовывать земли на каждый кадр
+  const z = Math.round(Math.min(1, Math.max(0.3, Number(view.viewBox.split(' ')[2]) / 700)) * 20) / 20;
   const line = (a: RegionId, b: RegionId) => {
     const [[x1, y1], [x2, y2]] = [REGIONS[a].pos, REGIONS[b].pos];
     return { x1, y1, x2, y2 };
@@ -118,7 +155,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
     <div className="mapbox">
       <svg ref={svg} className="map" viewBox={view.viewBox} {...view.handlers}>
         <Backdrop />
-        <Lands game={game} />
+        <Lands game={game} z={z} />
         {!bare && (
           <>
             {seaRoutes(game).map(([a, b]) => (

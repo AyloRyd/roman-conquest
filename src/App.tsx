@@ -34,7 +34,7 @@ export function App() {
   const [panel, setPanel] = useState<'rules' | 'menu' | 'log' | null>(null);
   const [bare, setBare] = useState(false);
   const close = () => setPanel(null);
-  const tap = useCallback((region: RegionId) => dispatch({ type: 'tap', region }), [dispatch]);
+  const tap = useCallback((region: RegionId | null) => dispatch(region ? { type: 'tap', region } : { type: 'deselect' }), [dispatch]);
   const leave = () => {
     clearLink();
     setOnline(null);
@@ -86,11 +86,22 @@ export function App() {
           onOnline={SERVER ? () => setOnline({ start: '' }) : undefined}
         />
       )}
-      {panel === 'rules' && <Modal title="Как играть" text={`${RULES}\n\n${EGYPT_RULES}${SERVER ? `\n\n${MULTI_RULES}` : ''}`} button="Понятно" onOk={close} />}
+      {panel === 'rules' && (
+        <Modal
+          title="Как играть"
+          sections={[
+            { title: '⚔️ Европа, 1800', text: RULES },
+            { title: '🐫 Египетский поход', text: EGYPT_RULES },
+            ...(SERVER ? [{ title: '🌐 Игра по сети', text: MULTI_RULES }] : []),
+          ]}
+          button="Понятно"
+          onOk={close}
+        />
+      )}
       {panel === 'menu' && (
         <Modal
           title="Меню"
-          text={game.scenario === 'egypt' ? EGYPT_RULES : RULES}
+          sections={[{ title: 'Правила', text: game.scenario === 'egypt' ? EGYPT_RULES : RULES }]}
           button="Продолжить"
           onOk={close}
           extra={{

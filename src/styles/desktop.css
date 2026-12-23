@@ -34,6 +34,7 @@
   }
   .chip {
     font-size: 14px;
+    height: 26px;
   }
   .mapbox {
     grid-column: 1;

@@ -136,6 +136,8 @@ export interface GameState {
 export type Action =
   | { type: 'new'; seed: number; scenario?: ScenarioId; players?: FactionId[] }
   | { type: 'tap'; region: RegionId }
+  /** Нажатие на пустое место: снять выбор армии и просмотр земли. */
+  | { type: 'deselect' }
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }
   | { type: 'endTurn' }

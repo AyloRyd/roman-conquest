@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, NEIGHBORS, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
-import { canMarch, fleetLost, goalsTaken, income, marchSize, me, neighbors, newGame, ownedBy, reduce } from './engine';
+import { canMarch, fleetLost, goalsTaken, income, marchSize, me, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -263,5 +263,20 @@ describe('игра на нескольких', () => {
     let s = newGame(2, 'egypt', ['R', 'OTT']);
     for (let i = 0; i < 40 && !s.over; i++) s = play(s, { type: 'endTurn' });
     expect(s).toMatchObject({ over: true, winner: 'OTT' });
+  });
+});
+
+describe('мелочи интерфейса', () => {
+  it('нажатие на пустое место снимает выбор армии и просмотр земли', () => {
+    const s = play(newGame(1), { type: 'mode', mode: 'march' }, tap('fra'));
+    expect(s.selected).toBe('fra');
+    const after = play(s, { type: 'deselect' });
+    expect([after.selected, after.viewed]).toEqual([null, null]);
+  });
+
+  it('год идёт раз в четыре хода', () => {
+    expect(year(newGame(1))).toBe(1800);
+    expect(year({ ...newGame(1), turn: 5 })).toBe(1801);
+    expect(year(newGame(1, 'egypt'))).toBe(1798);
   });
 });

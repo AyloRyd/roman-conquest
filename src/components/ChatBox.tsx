@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { FACTIONS } from '../game/data';
-import type { ClientMsg, PublicRoom } from '../net/online';
+import { type ClientMsg, playerId, type PublicRoom, saveName } from '../net/online';
+
+/** Сменить имя: тот же hello, сервер переименует место. */
+export const rename = (send: (msg: ClientMsg) => void, name: string) => {
+  saveName(name);
+  send({ t: 'hello', id: playerId(), name });
+};
 
 const MAX = 300;
 const time = (at: number) => new Date(at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -80,8 +86,56 @@ export function ChatSheet(props: { room: PublicRoom; you: number; send: (msg: Cl
         <h4>
           💬 Чат комнаты <button onClick={onClose}>Закрыть</button>
         </h4>
+        {props.room.seats[props.you] && (
+          <div className="chat-me">
+            <NameEdit name={props.room.seats[props.you].name} onSave={(name) => rename(props.send, name)} />
+          </div>
+        )}
         <ChatBox room={props.room} you={props.you} send={props.send} focus={open} />
       </section>
     </>
+  );
+}
+
+/** Своё имя в комнате: нажал — поменял. Сервер узнаёт игрока по id и просто переименовывает место. */
+export function NameEdit({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  if (!editing)
+    return (
+      <button
+        className="name-edit"
+        onClick={() => {
+          setValue(name === 'Игрок' ? '' : name);
+          setEditing(true);
+        }}
+      >
+        Ты: <b>{name}</b> ✏️
+      </button>
+    );
+  const save = () => {
+    const clean = value.replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (clean && clean !== name) onSave(clean);
+    setEditing(false);
+  };
+  return (
+    <form
+      className="name-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <input
+        autoFocus
+        value={value}
+        maxLength={20}
+        placeholder="Твоё имя"
+        aria-label="Твоё имя"
+        enterKeyHint="done"
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+      />
+    </form>
   );
 }

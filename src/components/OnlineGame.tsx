@@ -85,11 +85,12 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   const dispatch = useCallback(
     (action: Action) => {
       if (action.type === 'tap' && !myTurn) return setViewed((v) => (v === action.region ? null : action.region));
+      if (action.type === 'deselect' && !myTurn) return setViewed(null);
       if (myTurn && action.type !== 'closeDialog' && action.type !== 'new') send({ t: 'act', action });
     },
     [myTurn, send],
   );
-  const tap = useCallback((region: RegionId) => dispatch({ type: 'tap', region }), [dispatch]);
+  const tap = useCallback((region: RegionId | null) => dispatch(region ? { type: 'tap', region } : { type: 'deselect' }), [dispatch]);
   // чужой ход: показываем карту без чужого выделения, но со своим просмотром
   const shown: GameState = myTurn ? game : { ...game, selected: null, viewed, mode: 'deploy', reserve: 0 };
 
@@ -162,7 +163,10 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
       {panel === 'menu' && (
         <Modal
           title={`Комната ${room.code}`}
-          text={`${MULTI_RULES}\n\n${game.scenario === 'egypt' ? EGYPT_RULES : RULES}`}
+          sections={[
+            { title: '🌐 Игра по сети', text: MULTI_RULES },
+            { title: 'Правила', text: game.scenario === 'egypt' ? EGYPT_RULES : RULES },
+          ]}
           button="Продолжить"
           onOk={() => setPanel(null)}
           extra={{ label: '🚪 Выйти из комнаты', onClick: onLeave }}

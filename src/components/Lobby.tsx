@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
-import { ChatBox } from './ChatBox';
+import { ChatBox, NameEdit, rename } from './ChatBox';
 import { type ClientMsg, createRoom, normalizeCode, type PublicRoom, roomLink, saveName, savedName, type Status } from '../net/online';
 
 /** Вход в игру по сети: имя, новая комната или код друга. */
@@ -127,6 +127,8 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
         {copied ? '✅ Ссылка скопирована' : '🔗 Позвать друзей'}
       </button>
       {STATUS[status] && <div className="lobby-error">{STATUS[status]}</div>}
+
+      {mine && <NameEdit name={mine.name} onSave={(name) => rename(send, name)} />}
 
       <h3>Выбери державу</h3>
       <div className="powers">

@@ -1,6 +1,6 @@
 import face from '../assets/face.jpg?inline';
 import { FACTIONS } from '../game/data';
-import { goalsTaken, income, lands, me, ownedBy, scenario, season, turnsLeft } from '../game/engine';
+import { goalsTaken, income, lands, me, ownedBy, scenario, season, turnsLeft, year } from '../game/engine';
 import type { FactionId, GameState } from '../game/types';
 import { Icon } from './Icon';
 
@@ -25,27 +25,32 @@ export function TopBar({ game, onMenu, viewer = me(game), chat }: Props) {
           {online ? FACTIONS[f].name : game.scenario === 'egypt' ? 'Роман в Египте' : 'Император Роман'} <span>· ход {game.turn}</span>
         </div>
         <div className="chips">
-          <span className="chip">{season(game)}</span>
+          <span className="chip">
+            <span className="i">{season(game).split(' ')[0]}</span>
+            {season(game).split(' ')[1]} <b>{year(game)}</b>
+          </span>
           {mine && (
             <span className="chip">
-              🪖 <b>{game.reserve}</b>
+              <span className="i">🪖</span><b>{game.reserve}</b>
             </span>
           )}
           {game.scenario === 'egypt' && f === 'R' ? (
             <>
               <span className="chip">
-                🎯 <b>{goalsTaken(game)}</b>/{scenario(game).goals.length}
+                <span className="i">🎯</span><b>{goalsTaken(game)}</b>/{scenario(game).goals.length}
               </span>
               <span className="chip">
-                ⏳ <b>{turnsLeft(game)}</b>
+                <span className="i">⏳</span><b>{turnsLeft(game)}</b>
               </span>
             </>
           ) : (
             <span className="chip">
-              🗺 <b>{ownedBy(game, f).length}</b>/{lands(game).length}
+              <span className="i">🗺</span><b>{ownedBy(game, f).length}</b>/{lands(game).length}
             </span>
           )}
-          <span className="chip">📈 +{income(game, f)}</span>
+          <span className="chip">
+            <span className="i">📈</span>+{income(game, f)}
+          </span>
         </div>
       </div>
       {chat && (

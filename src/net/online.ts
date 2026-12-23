@@ -87,7 +87,8 @@ export function useRoom(code: string, name: string) {
       ws.onopen = () => {
         retry = 0;
         setStatus('open');
-        ws.send(JSON.stringify({ t: 'hello', id: playerId(), name } satisfies ClientMsg));
+        // имя могли сменить в комнате: при переподключении берём последнее
+        ws.send(JSON.stringify({ t: 'hello', id: playerId(), name: savedName() || name } satisfies ClientMsg));
       };
       ws.onmessage = (event) => {
         const msg = JSON.parse(event.data as string) as ServerMsg;

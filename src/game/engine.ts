@@ -7,6 +7,8 @@ import type { Action, FactionId, GameState, LogKind, RegionId, ScenarioId, Union
 export const scenario = (s: GameState) => SCENARIOS[s.scenario];
 export const lands = (s: GameState) => scenario(s).lands;
 export const season = (s: GameState) => SEASONS[(s.turn - 1) % 4];
+/** Год на календаре: ход — это сезон, Европа начинается в 1800-м, Египетский поход — в 1798-м. */
+export const year = (s: GameState) => (s.scenario === 'egypt' ? 1798 : 1800) + Math.floor((s.turn - 1) / 4);
 export const isWinter = (s: GameState) => (s.turn - 1) % 4 === 3;
 export const ownedBy = (s: GameState, owner: string) => lands(s).filter((id) => s.regions[id].owner === owner);
 /** Держава, которая сейчас ходит. */
@@ -337,6 +339,7 @@ function enemiesTurn(s: GameState) {
       const n = army.troops - 1;
       army.troops = 1;
       const defender = target.owner;
+      const held = target.troops;
       const result = battle(s, n, target.troops, false, fortress(s, targetId, faction));
       target.troops = result.left;
       const whom = defender === 'R' ? 'Романа' : `державы «${FACTIONS[defender].name}»`;
@@ -345,7 +348,7 @@ function enemiesTurn(s: GameState) {
         log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, 'bad');
       } else {
         army.troops += result.retreat;
-        log(s, `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : FACTIONS[defender].name} выстоял.`, 'good');
+        log(s, `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : FACTIONS[defender].name} выстоял, но потерял солдат: ${held - result.left}.`, 'good');
       }
       break; // не больше одной атаки за ход
     }
@@ -468,6 +471,9 @@ export function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'tap':
       tap(s, action.region);
+      break;
+    case 'deselect':
+      Object.assign(s, { selected: null, viewed: null });
       break;
     case 'mode':
       Object.assign(s, { mode: action.mode, selected: null, viewed: null });

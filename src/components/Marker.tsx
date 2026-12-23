@@ -1,6 +1,7 @@
 import face from '../assets/face.jpg?inline';
 import { CAPITAL, FACTIONS, REGIONS } from '../game/data';
 import type { RegionId, RegionState } from '../game/types';
+import { BicorneShape } from './Bicorne';
 
 interface Props {
   id: RegionId;
@@ -42,7 +43,13 @@ export function Marker({ id, region, unit: k, dim, snow }: Props) {
       ) : (
         count(r)
       )}
-      {id === CAPITAL && (
+      {portrait && (
+        // треуголка Романа поверх портрета
+        <g transform={`translate(${-outer * 1.35},${-outer * 1.95}) scale(${(outer * 2.7) / 210})`} pointerEvents="none">
+          <BicorneShape />
+        </g>
+      )}
+      {id === CAPITAL && !portrait && (
         <text x={-outer * 0.95} y={-outer * 0.6} fontSize={font * 1.3} textAnchor="middle">
           👑
         </text>

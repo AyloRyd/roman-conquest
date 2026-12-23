@@ -28,11 +28,22 @@
   flex-wrap: wrap;
 }
 .chip {
+  /* значок и число по одной средней линии: эмодзи иначе садятся выше текста */
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  line-height: 1;
   font-size: 12.5px;
   background: rgba(255, 255, 255, 0.12);
-  padding: 2px 8px;
+  padding: 0 9px;
   border-radius: 20px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chip .i {
+  font-size: 13px;
+  line-height: 1;
 }
 .chip b {
   color: #ffd879;
