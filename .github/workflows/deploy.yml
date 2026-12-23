@@ -29,6 +29,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # сервер игры по сети (server/, Cloudflare Workers)
+          VITE_SERVER_URL: https://roman-conquest.roman-conquest-server.workers.dev
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
