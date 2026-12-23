@@ -7,33 +7,49 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: b5e737c38a1d29aaa2b04900b566147a
+  # сервер игры по сети (server/, Cloudflare Workers)
+  VITE_SERVER_URL: https://roman-conquest.roman-conquest-server.workers.dev
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      name: cloudflare
+      url: https://roman-conquest.pages.dev
+    env:
+      # пока секрета нет, сборка только проверяет тесты и ничего не выкладывает
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
       - run: npm ci
+      - run: npm ci
+        working-directory: server
       - run: npm test
+      - run: npx tsc --noEmit
+        working-directory: server
       - run: npm run build
-        env:
-          # сервер игры по сети (server/, Cloudflare Workers)
-          VITE_SERVER_URL: https://roman-conquest.roman-conquest-server.workers.dev
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Сервер (Cloudflare Workers)
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler deploy
+        working-directory: server
+      - name: Сайт (Cloudflare Pages, roman-conquest.pages.dev)
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        # --force: классический Pages с коротким адресом *.pages.dev
+        run: server/node_modules/.bin/wrangler pages deploy dist --project-name roman-conquest --branch main --commit-dirty=true --force
+      - name: Нет токена Cloudflare
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::warning::Секрет CLOUDFLARE_API_TOKEN не задан — тесты прошли, но сайт и сервер не выложены."

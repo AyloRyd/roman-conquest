@@ -57,7 +57,9 @@ the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode w
 
 ## Publishing
 
-The site lives on Cloudflare Pages at https://roman-conquest.pages.dev (project `roman-conquest`):
+Every push to `main` runs the tests and deploys the server and the site to Cloudflare (`.github/workflows/deploy.yml`);
+it needs the repository secret `CLOUDFLARE_API_TOKEN` (permissions: Cloudflare Pages Edit, Workers Scripts Edit).
+The site lives on Cloudflare Pages at https://roman-conquest.pages.dev (project `roman-conquest`). By hand:
 
 ```sh
 VITE_SERVER_URL=https://roman-conquest.roman-conquest-server.workers.dev npm run build
