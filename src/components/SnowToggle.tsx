@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './Icon';
 import { loadSnow, saveSnow } from '../game/storage';
 
 const apply = (moving: boolean) => document.documentElement.classList.toggle('still-snow', !moving);
@@ -14,8 +15,9 @@ export function SnowToggle() {
   };
   return (
     <button className="switch" role="switch" aria-checked={moving} onClick={toggle}>
+      <Icon name="snow" />
       <span>
-        ❄️ <b>Анимация снега</b>
+        <b>Анимация снега</b>
         <small>Выключи, если зимой игра тормозит</small>
       </span>
       <i aria-hidden="true" />

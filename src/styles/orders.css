@@ -1,0 +1,394 @@
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+}
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  /* место под тень листа */
+  margin: -4px;
+  padding: 4px;
+}
+/* лист приказа на зелёной коже */
+.paper {
+  background: var(--canvas);
+  color: var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 3px 8px rgba(8, 20, 16, 0.45);
+}
+.paper h2 {
+  font-size: 22px;
+}
+.note {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+}
+.note > .icon {
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.4;
+  color: var(--tick);
+}
+.note p {
+  margin-top: 4px;
+  color: var(--ink-soft);
+}
+.note .quiet {
+  margin-top: 10px;
+}
+.note .arms {
+  border-color: var(--ink);
+}
+.land-card {
+  border-left: 8px solid var(--flag);
+  padding: 12px 14px;
+}
+.land-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.land-card header p {
+  color: var(--ink-soft);
+}
+.land-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #c1ccc5;
+}
+.land-card dt {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.land-card dd {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.tags:not(:empty) {
+  margin-top: 10px;
+}
+.tag {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.tag .icon {
+  width: 18px;
+  height: 18px;
+}
+.tag.war,
+.attack {
+  color: #a32420;
+}
+.tag.ally,
+.move {
+  color: #1c6b3c;
+}
+.tag.gold {
+  color: #7a5510;
+}
+.route {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.attack,
+.move {
+  font-weight: 700;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  margin-top: auto;
+}
+.finish {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+}
+.finish .brass {
+  flex: 1;
+}
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--leather-deep);
+}
+.seg button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--on-soft);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--canvas);
+  color: var(--ink);
+}
+.seg button:focus-visible {
+  outline-offset: -3px;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sources button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--seam);
+  font-size: 14px;
+  color: var(--on-soft);
+  text-decoration: line-through;
+}
+.sources button.on {
+  background: #d9e4f6;
+  color: #1c376c;
+  text-decoration: none;
+}
+.strike {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 6px;
+  background: var(--madder);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+}
+.deed-note {
+  color: var(--on-soft);
+  font-size: 14px;
+}
+.deeds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+/* без пары — на всю ширину, чтобы не оставалось дыры */
+.deeds button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.deeds button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 1.2;
+}
+.deeds .declare {
+  background: #7e2320;
+  box-shadow: inset 0 0 0 1px #b8302c;
+}
+@media (hover: hover) {
+  .deeds button:hover,
+  .strike:not(:disabled):hover {
+    filter: brightness(1.12);
+  }
+}
+.offer {
+  padding: 14px 16px;
+  background: var(--canvas);
+  color: var(--ink);
+  border-bottom: 4px solid var(--madder);
+}
+.offer p {
+  margin-bottom: 10px;
+}
+.offer .icon {
+  vertical-align: -5px;
+}
+.offer .deeds button {
+  color: var(--on);
+}
+.offer .deeds .peace {
+  background: linear-gradient(#efcb74, #d3a23c);
+  box-shadow: 0 2px 0 var(--brass-dark);
+  color: #2a1d04;
+}
+
+/* телефон */
+.phone .orders {
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  gap: 8px;
+}
+.phone .brief {
+  max-height: 38dvh;
+  gap: 8px;
+}
+.phone .paper h2 {
+  font-size: 19px;
+}
+.phone .note {
+  padding: 10px 12px;
+  gap: 12px;
+  font-size: 14px;
+}
+.phone .note > .icon {
+  width: 28px;
+  height: 28px;
+}
+.phone .land-card {
+  padding: 9px 12px;
+}
+.phone .land-card dl {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.phone .land-card dd {
+  font-size: 15px;
+}
+.phone .tags:not(:empty) {
+  margin-top: 6px;
+}
+.phone .controls {
+  gap: 8px;
+}
+/* на телефоне армии в одну строку, чтобы карта оставалась видна */
+.phone .sources,
+.strip .sources {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.phone .sources button,
+.strip .sources button {
+  flex: none;
+}
+.strip .orders {
+  flex: 1 0 auto;
+  padding: 10px 12px 0;
+  gap: 8px;
+}
+.strip .brief {
+  flex: none;
+  overflow: visible;
+}
+.strip .note {
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.strip .note > .icon {
+  display: none;
+}
+.strip .paper h2 {
+  font-size: 18px;
+}
+/* «Конец хода» всегда на виду, длинная карточка прокручивается над ним */
+.strip .controls {
+  position: sticky;
+  bottom: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-inline: -12px;
+  padding: 6px 12px 10px;
+  background: var(--leather);
+}
+.strip .seg .icon {
+  display: none;
+}
+.strip .finish {
+  flex-direction: column;
+  gap: 6px;
+}
+.strip .seg button {
+  min-height: 36px;
+}
+.tablet .brief {
+  flex: 1;
+}
+.desktop .orders,
+.wide .orders {
+  flex: none;
+  max-height: 62%;
+}
+.orders .border {
+  padding: 6px 2px 0;
+}
+.orders .border h5 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.orders .border h5 b {
+  margin-left: auto;
+}
+.orders .border p {
+  color: var(--on-soft);
+}
+/* с четырьмя закладками на телефоне кнопке тесно: стрелка уступает место словам */
+.finish .brass {
+  white-space: nowrap;
+}
+.phone .finish .brass {
+  padding-inline: 10px;
+}
+.phone .finish .brass .icon {
+  display: none;
+}
+/* телефон боком: карточка и кнопка атаки помещаются без прокрутки */
+.strip .land-card {
+  padding: 6px 12px;
+}
+.strip .land-card dl {
+  margin-top: 5px;
+  padding-top: 4px;
+}
+.strip .land-card dd {
+  font-size: 15px;
+}
+.strip .tags:not(:empty) {
+  margin-top: 5px;
+}
+.strip .brief {
+  gap: 6px;
+}
+.strip .sources {
+  margin-bottom: 6px;
+}
+.strip .sources button {
+  min-height: 34px;
+  padding-block: 4px;
+}

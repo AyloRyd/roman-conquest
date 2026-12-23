@@ -1,0 +1,197 @@
+/* комната до начала игры: выбор державы, гости и чат сбоку */
+.room {
+  height: 100%;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(330px, 30%, 420px);
+  grid-template-areas: 'head head' 'main side' 'foot side';
+  background: var(--leather);
+}
+.room-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+  background: var(--leather-deep);
+}
+.room-head h1 {
+  flex: 1;
+  font-size: 24px;
+}
+.room-code span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--on-soft);
+}
+.room-code b {
+  font-size: 24px;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  color: #f0cc7c;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.room-main {
+  grid-area: main;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 20px 18px;
+}
+.room-map {
+  flex: 1 0 220px;
+  min-height: 220px;
+  margin: 0 -20px;
+  background: #a9cbe0;
+  position: relative;
+}
+.room-map .atlas {
+  position: absolute;
+  inset: 0;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+.pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+.pick .arms {
+  grid-row: 1 / 3;
+}
+.pick b {
+  align-self: end;
+  line-height: 1.2;
+}
+.pick small {
+  align-self: start;
+  color: var(--on-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick[aria-pressed='true'] {
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--brass);
+}
+.pick[aria-pressed='true'] small {
+  color: var(--ink-soft);
+}
+.pick[aria-pressed='true'] .arms {
+  border-color: var(--ink);
+}
+.room-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--seam);
+}
+.guests {
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--seam);
+}
+.guests li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+.guests li.off {
+  opacity: 0.6;
+}
+.guests .arms {
+  width: 20px;
+  height: 23px;
+  border-width: 1.5px;
+}
+.guests .icon {
+  color: var(--brass);
+}
+.guests small {
+  margin-left: auto;
+  color: var(--on-soft);
+}
+.room-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--seam);
+}
+.room-foot p {
+  flex: 1;
+  color: var(--on-soft);
+}
+@media (max-width: 859px) {
+  .room {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .room-head {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding-inline: 14px;
+  }
+  .room-head h1 {
+    flex: 1 1 calc(100% - 80px);
+    font-size: 21px;
+  }
+  .room-code {
+    flex: 1;
+  }
+  .room-main {
+    flex: none;
+    overflow: visible;
+    padding-inline: 14px;
+  }
+  .room-map {
+    flex: none;
+    height: 34vh;
+    margin-inline: -14px;
+  }
+  .picks {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  }
+  .room-side {
+    flex: none;
+    border-left: 0;
+    border-top: 1px solid var(--seam);
+  }
+  .guests {
+    max-height: none;
+  }
+  .room-side .chat {
+    flex: none;
+    height: 320px;
+  }
+  .room-foot {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    background: var(--leather-deep);
+    padding-inline: 14px;
+  }
+}
+.guests h2 {
+  margin-bottom: 8px;
+}

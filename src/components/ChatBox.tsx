@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FACTIONS } from '../game/data';
+import { Icon } from './Icon';
 import { type ClientMsg, playerId, type PublicRoom, saveName } from '../net/online';
 
 /** Сменить имя: тот же hello, сервер переименует место. */
@@ -11,7 +12,7 @@ export const rename = (send: (msg: ClientMsg) => void, name: string) => {
 const MAX = 300;
 const time = (at: number) => new Date(at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 
-/** Сообщения комнаты и поле ввода. Подходит и для лобби, и для шторки в игре. */
+/** Сообщения комнаты и поле ввода. Подходит и для комнаты, и для боковой панели, и для шторки. */
 export function ChatBox({ room, you, send, focus }: { room: PublicRoom; you: number; send: (msg: ClientMsg) => void; focus?: boolean }) {
   const [text, setText] = useState('');
   const list = useRef<HTMLDivElement>(null);
@@ -32,21 +33,28 @@ export function ChatBox({ room, you, send, focus }: { room: PublicRoom; you: num
     setText('');
   };
 
+  const me = room.seats[you];
   return (
     <div className="chat">
+      {me && <NameEdit name={me.name} onSave={(name) => rename(send, name)} />}
       <div className="chat-list" ref={list}>
-        {room.chat.length === 0 && <p className="chat-empty">Тут пока тихо. Напиши первым!</p>}
+        {room.chat.length === 0 && (
+          <div className="chat-empty">
+            <Icon name="letter" />
+            <p>Сообщений ещё нет. Предложи союз или пригрози войной.</p>
+          </div>
+        )}
         {room.chat.map((line) => {
           const seat = room.seats[line.seat];
           const color = seat?.faction ? FACTIONS[seat.faction].color : '#9a8a64';
           return (
             <div key={line.id} className={line.seat === you ? 'chat-line mine' : 'chat-line'}>
-              <b style={{ color }}>
-                <i style={{ background: color }} />
-                {seat?.name ?? 'Игрок'}
-              </b>
-              <span>{line.text}</span>
-              <small>{time(line.at)}</small>
+              <header>
+                <i className="swatch" style={{ background: color }} />
+                <b>{seat?.name ?? 'Игрок'}</b>
+                <small>{time(line.at)}</small>
+              </header>
+              <p>{line.text}</p>
             </div>
           );
         })}
@@ -67,33 +75,11 @@ export function ChatBox({ room, you, send, focus }: { room: PublicRoom; you: num
           enterKeyHint="send"
           onChange={(e) => setText(e.target.value)}
         />
-        <button type="submit" disabled={!text.trim()} aria-label="Отправить">
-          ➤
+        <button type="submit" className="brass" disabled={!text.trim()} aria-label="Отправить">
+          <Icon name="send" />
         </button>
       </form>
     </div>
-  );
-}
-
-/** Шторка с чатом во время игры. */
-export function ChatSheet(props: { room: PublicRoom; you: number; send: (msg: ClientMsg) => void; open: boolean; onClose: () => void }) {
-  const { open, onClose } = props;
-  return (
-    <>
-      <div className={open ? 'shade open' : 'shade'} onClick={onClose} />
-      <section className={open ? 'sheet chat-sheet open' : 'sheet chat-sheet'} aria-hidden={!open}>
-        <div className="grab" />
-        <h4>
-          💬 Чат комнаты <button onClick={onClose}>Закрыть</button>
-        </h4>
-        {props.room.seats[props.you] && (
-          <div className="chat-me">
-            <NameEdit name={props.room.seats[props.you].name} onSave={(name) => rename(props.send, name)} />
-          </div>
-        )}
-        <ChatBox room={props.room} you={props.you} send={props.send} focus={open} />
-      </section>
-    </>
   );
 }
 
@@ -110,7 +96,7 @@ export function NameEdit({ name, onSave }: { name: string; onSave: (name: string
           setEditing(true);
         }}
       >
-        Ты: <b>{name}</b> ✏️
+        Ты в комнате <b>{name}</b> <Icon name="edit" />
       </button>
     );
   const save = () => {

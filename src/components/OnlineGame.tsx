@@ -5,15 +5,13 @@ import { me } from '../game/engine';
 import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from '../game/texts';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 import type { ClientMsg, PublicRoom, Status } from '../net/online';
-import { BottomPanel } from './BottomPanel';
-import { ChatSheet } from './ChatBox';
+import { ChatBox } from './ChatBox';
 import { Offers } from './Diplomacy';
-import { Chronicle, ChronicleList } from './Chronicle';
-import { GameMap } from './GameMap';
+import { Field, useDesk } from './Field';
+import { Icon } from './Icon';
 import { Modal, type ModalProps } from './Modal';
 import { SnowToggle } from './SnowToggle';
-import { noticeText, Toast } from './Toast';
-import { TopBar } from './TopBar';
+import { noticeText } from './Toast';
 
 interface Props {
   room: PublicRoom & { game: GameState };
@@ -35,8 +33,8 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   const names = Object.fromEntries(room.seats.filter((s) => s.faction).map((s) => [s.faction, s.name]));
 
   const [viewed, setViewed] = useState<RegionId | null>(null);
-  const [panel, setPanel] = useState<'menu' | 'log' | 'chat' | null>(null);
-  const [bare, setBare] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const desk = useDesk('chat');
   const [intro, setIntro] = useState(game.turn === 1 && game.current === 0);
   const [elba, setElba] = useState(false);
   const [toast, setToast] = useState<GameState['notice']>(null);
@@ -73,7 +71,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   // чат: сколько не прочитано и всплывашка с новым сообщением, пока шторка закрыта
   const lastChat = room.chat.at(-1)?.id ?? 0;
   const [read, setRead] = useState(lastChat);
-  const chatOpen = panel === 'chat';
+  const { chatOpen } = desk;
   useEffect(() => {
     if (chatOpen) setRead(lastChat);
   }, [chatOpen, lastChat]);
@@ -98,25 +96,27 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
     },
     [myTurn, send],
   );
-  const tap = useCallback((region: RegionId | null) => dispatch(region ? { type: 'tap', region } : { type: 'deselect' }), [dispatch]);
   // чужой ход: показываем карту без чужого выделения, но со своим просмотром
   const shown: GameState = myTurn ? game : { ...game, selected: null, viewed, mode: 'deploy', reserve: 0 };
 
   const turnSeat = seatOf(turnOf);
   const waiting = myTurn ? undefined : (
     <>
-      <b>Ходит: {FACTIONS[turnOf].name}</b> · {turnSeat?.name}
-      {turnSeat && !turnSeat.online && ' (не в сети)'}
-      <br />
-      {mine ? (game.out.includes(mine) ? 'Твоя держава выбыла, но смотреть можно.' : 'Жди своего хода. Землю можно нажать, чтобы посмотреть.') : 'Ты смотришь партию.'}
+      <i className="arms" style={{ background: FACTIONS[turnOf].color }} />
+      <div>
+      <h2>
+        Ходит {turnSeat?.name}
+        {turnSeat && !turnSeat.online && ' (не в сети)'}
+      </h2>
+      <p>
+      {FACTIONS[turnOf].name}. {mine ? (game.out.includes(mine) ? 'Твоя держава выбыла, но смотреть можно.' : 'Жди своего хода. Землю можно нажать, чтобы посмотреть.') : 'Ты смотришь партию.'}
+      </p>
       {host && turnSeat && !turnSeat.online && (
-        <>
-          <br />
-          <button className="skip" onClick={() => send({ t: 'skip' })}>
-            ⏭ Пропустить его ход
-          </button>
-        </>
+        <button className="quiet" onClick={() => send({ t: 'skip' })}>
+          <Icon name="skip" /> Пропустить его ход
+        </button>
       )}
+      </div>
     </>
   );
 
@@ -148,49 +148,41 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   else if (elba) modal = { ...DIALOGS.elba(), onOk: () => setElba(false) };
 
   return (
-    <div className={bare ? 'app bare' : 'app'}>
-      {!bare && <TopBar game={game} viewer={mine} onMenu={() => setPanel('menu')} chat={{ unread, onOpen: () => setPanel('chat') }} />}
-      <GameMap
-        key={game.scenario}
-        game={shown}
-        bare={bare}
-        viewer={mine}
-        names={names}
-        onToggleBare={() => setBare(!bare)}
-        onTap={tap}
-        onOpenLog={() => setPanel('log')}
-      />
-      {!bare && (
-        <aside className="side">
-          {!game.over && (
-            <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
-          )}
-          <BottomPanel game={shown} dispatch={dispatch} viewer={mine} waiting={waiting} />
-          <section className="side-log">
-            <h4>📜 Летопись</h4>
-            <ChronicleList log={game.log} />
-          </section>
-        </aside>
+    <Field
+      desk={desk}
+      game={game}
+      shown={shown}
+      dispatch={dispatch}
+      viewer={mine}
+      names={names}
+      waiting={waiting}
+      notice={toast}
+      onMenu={() => setMenu(true)}
+      chat={{ unread, body: <ChatBox room={room} you={you} send={send} focus={desk.sheet} /> }}
+      offers={
+        !game.over && <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
+      }
+    >
+      {status !== 'open' && (
+        <div className="net-status">
+          <Icon name="wifi" /> Связь пропала, переподключаемся…
+        </div>
       )}
-      <Chronicle log={game.log} open={panel === 'log'} onClose={() => setPanel(null)} />
-      <ChatSheet room={room} you={you} send={send} open={chatOpen} onClose={() => setPanel(null)} />
-      {status !== 'open' && <div className="net-status">📡 Связь пропала, переподключаемся…</div>}
       {modal && <Modal {...modal} />}
-      {panel === 'menu' && (
+      {menu && (
         <Modal
           title={`Комната ${room.code}`}
           sections={[
-            { title: '🌐 Игра по сети', text: MULTI_RULES },
+            { title: 'Игра по сети', text: MULTI_RULES },
             { title: 'Правила', text: game.scenario === 'egypt' ? EGYPT_RULES : RULES },
           ]}
           button="Продолжить"
-          onOk={() => setPanel(null)}
-          extra={{ label: '🚪 Выйти из комнаты', onClick: onLeave }}
+          onOk={() => setMenu(false)}
+          extra={{ label: 'Выйти из комнаты', onClick: onLeave }}
         >
           <SnowToggle />
         </Modal>
       )}
-      {!bare && <Toast notice={toast} />}
-    </div>
+    </Field>
   );
 }

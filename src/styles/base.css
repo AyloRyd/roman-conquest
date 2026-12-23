@@ -1,72 +1,271 @@
+/* Походный шатёр: полосатый тик, зелёный сафьян стола, латунь и красная тесьма. */
+@font-face {
+  font-family: 'Афиша';
+  src: url('../assets/fonts/display-900.woff') format('woff');
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Воззвание';
+  src: url('../assets/fonts/heading-900.woff') format('woff');
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Приказ';
+  src: url('../assets/fonts/text-400.woff') format('woff');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Приказ';
+  src: url('../assets/fonts/text-600.woff') format('woff');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Приказ';
+  src: url('../assets/fonts/text-700.woff') format('woff');
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  --leather: #17392f;
+  --leather-deep: #0f2922;
+  --leather-lift: #23503f;
+  --seam: #3d6b57;
+  --canvas: #eef1ee;
+  --canvas-dim: #d6dfd9;
+  --tick: #2c4f8f;
+  --madder: #b8302c;
+  --madder-soft: #ff9d8f;
+  --brass: #dcae4a;
+  --brass-dark: #7d5a17;
+  --laurel: #8fd3a3;
+  --ink: #16231e;
+  --ink-soft: #4b5d55;
+  --on: #edf3ee;
+  --on-soft: #a9c2b5;
+  /* «Афиша» — только имя на заставке: в мелком размере её тонкие штрихи пропадают */
+  --poster: 'Афиша', Georgia, serif;
+  --display: 'Воззвание', 'Noto Serif', Georgia, serif;
+  --text: 'Приказ', 'Noto Sans', system-ui, sans-serif;
+}
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
-}
-/* текст можно выделять и копировать везде, кроме карты и кнопок: там нажатия и перетаскивания */
-.map,
-.map *,
-button,
-.chip,
-.topbar img,
-.grab {
-  -webkit-user-select: none;
-  user-select: none;
 }
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0d1430;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: #2b2218;
+  background: var(--leather-deep);
+  color: var(--on);
+  font: 400 15px/1.4 var(--text);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-text-size-adjust: 100%;
 }
-.app {
-  position: relative;
-  max-width: 760px;
-  height: 100vh;
-  height: 100dvh;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  background: #a9cbe0;
-  overflow: hidden;
-  overflow: clip;
+#root {
+  height: 100%;
 }
-.avatar {
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #d4ad55;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  background: #333;
-  display: block;
+h1,
+h2,
+h3,
+h4,
+h5,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
 }
-button {
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
+ul {
+  list-style: none;
+}
+h1,
+h2,
+h3,
+h4 {
+  font: 900 20px/1.1 var(--display);
+  text-wrap: balance;
+}
+h5 {
+  font: 700 15px/1.3 var(--text);
+}
+b {
+  font-weight: 700;
+}
+small {
+  font-size: 13px;
+}
+button,
+input {
+  font: inherit;
   color: inherit;
 }
-button:focus-visible {
-  outline: 3px solid #ffd400;
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+/* текст можно выделять и копировать везде, кроме карты и кнопок: там нажатия и перетаскивания */
+button,
+.map,
+.map *,
+.portrait,
+.tabs {
+  -webkit-user-select: none;
+  user-select: none;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+:focus-visible {
+  outline: 3px solid #ffd76a;
   outline-offset: 2px;
 }
 .icon {
-  width: 22px;
-  height: 22px;
-  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--seam) transparent;
+}
+
+/* кнопки: латунь — главное действие экрана, тихая — всё остальное */
+.brass,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.brass {
+  background: linear-gradient(#efcb74, #d3a23c);
+  color: #2a1d04;
+  box-shadow:
+    inset 0 1px 0 #fbe6b0,
+    0 2px 0 var(--brass-dark);
+}
+.brass:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 #fbe6b0;
+}
+.quiet {
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  color: var(--on);
+}
+.round {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  color: var(--on);
+}
+@media (hover: hover) {
+  .brass:not(:disabled):hover {
+    filter: brightness(1.06);
+  }
+  .quiet:not(:disabled):hover,
+  .round:hover {
+    background: #2c604c;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+.swatch.hatch {
+  background: repeating-linear-gradient(45deg, #2b4438 0 2px, #cdbf99 2px 6px);
+}
+/* герб державы: щит её цвета */
+.arms {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 30px;
+  border: 2px solid #f4f7f4;
+  border-radius: 4px 4px 13px 13px;
+}
+.portrait {
+  --size: 48px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: max(2px, calc(var(--size) * 0.035)) solid var(--brass);
+}
+.portrait svg {
+  position: absolute;
+  left: -16%;
+  top: -34%;
+  width: 132%;
+}
+.portrait.hat {
+  margin-top: calc(var(--size) * 0.26);
+}
+.badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--madder);
+  color: #fff;
+  font: 700 12px/18px var(--text);
+  text-align: center;
+}
+.bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--leather-deep);
+}
+.bar i {
+  background: var(--brass);
+}
+.bar i.ally {
+  background: #5fae7a;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
     transition: none !important;
-  }
-  .toast {
-    animation-duration: 1.7s !important;
   }
 }

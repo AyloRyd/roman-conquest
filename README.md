@@ -2,11 +2,14 @@
 
 **Play:** https://roman-conquest.pages.dev
 
+![The game on a computer](docs/game.jpg)
+
 ![The map at the start of a new game](docs/map.png)
 
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
-On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
+The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
+on its side, tablet, computer and wide screen, where powers, chronicle, orders and headquarters are all open at once.
 The game itself is in Russian.
 
 113 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
@@ -29,7 +32,7 @@ Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan), the computer play
 then the computer. The last power standing, or an alliance of players that holds all of Europe, wins. Peace and alliance offers
 to another player can be answered out of turn. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
-The room has a chat, in the lobby and during the game (💬 in the top bar).
+The room has a chat, in the lobby and during the game (a permanent sidebar on a computer, a tab on a phone).
 
 ## Commands
 
@@ -51,9 +54,9 @@ src/
     diplomacy.ts  sides, relations, the computer's answers
     texts.ts      all texts
     storage.ts    autosave and high score
-  hooks/        useGame — the game, useMapView — zoom and gestures
+  hooks/        useGame — the game, useMapView — zoom and gestures, useLayout — screen layout
   components/   interface
-  assets/       portrait and land outlines
+  assets/       portrait, land outlines, fonts (Noto, OFL)
   styles/
   net/          online.ts — rooms and the WebSocket connection
 tools/map/      scripts that built the map

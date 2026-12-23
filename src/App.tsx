@@ -1,16 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { OnlineStart, RoomLobby } from './components/Lobby';
 import { OnlineGame } from './components/OnlineGame';
-import { BottomPanel } from './components/BottomPanel';
-import { Chronicle, ChronicleList } from './components/Chronicle';
-import { GameMap } from './components/GameMap';
+import { Field, useDesk } from './components/Field';
 import { Modal } from './components/Modal';
 import { SnowToggle } from './components/SnowToggle';
 import { TitleScreen } from './components/TitleScreen';
-import { noticeText, Toast } from './components/Toast';
-import { TopBar } from './components/TopBar';
+import { noticeText } from './components/Toast';
 import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from './game/texts';
-import type { RegionId } from './game/types';
 import { useGame } from './hooks/useGame';
 import { normalizeCode, SERVER, savedName, useRoom } from './net/online';
 
@@ -32,10 +28,9 @@ export function App() {
     return savedName() ? { code, name: savedName() } : { start: code };
   });
   const { state: game, dispatch, started, hasSave, best, bests, restart, resume } = useGame();
-  const [panel, setPanel] = useState<'rules' | 'menu' | 'log' | null>(null);
-  const [bare, setBare] = useState(false);
+  const [panel, setPanel] = useState<'rules' | 'menu' | null>(null);
+  const desk = useDesk('powers');
   const close = () => setPanel(null);
-  const tap = useCallback((region: RegionId | null) => dispatch(region ? { type: 'tap', region } : { type: 'deselect' }), [dispatch]);
   const leave = () => {
     clearLink();
     setOnline(null);
@@ -43,43 +38,28 @@ export function App() {
 
   if (online && 'start' in online)
     return (
-      <div className="app">
-        <OnlineStart
-          code={online.start}
-          onBack={leave}
-          onEnter={(code, name) => {
-            history.replaceState(null, '', `?room=${code}`);
-            setOnline({ code, name });
-          }}
-        />
-      </div>
+      <OnlineStart
+        code={online.start}
+        onBack={leave}
+        onEnter={(code, name) => {
+          history.replaceState(null, '', `?room=${code}`);
+          setOnline({ code, name });
+        }}
+      />
     );
   if (online) return <Online code={online.code} name={online.name} onLeave={leave} />;
 
   return (
-    <div className={bare ? 'app bare' : 'app'}>
+    <>
       {started ? (
-        <>
-          {!bare && <TopBar game={game} onMenu={() => setPanel('menu')} />}
-          <GameMap key={game.scenario} game={game} bare={bare} onToggleBare={() => setBare(!bare)} onTap={tap} onOpenLog={() => setPanel('log')} />
-          {!bare && (
-            <aside className="side">
-              <BottomPanel game={game} dispatch={dispatch} />
-              <section className="side-log">
-                <h4>📜 Летопись</h4>
-                <ChronicleList log={game.log} />
-              </section>
-            </aside>
-          )}
-          <Chronicle log={game.log} open={panel === 'log'} onClose={close} />
+        <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, 'R') }} onMenu={() => setPanel('menu')}>
           {game.dialog && (
             <Modal {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} />
           )}
-          {!bare && <Toast notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, 'R') }} />}
-        </>
+        </Field>
       ) : (
         <TitleScreen
-          hasSave={hasSave}
+          saved={hasSave ? game : null}
           bests={bests}
           onResume={resume}
           onNew={restart}
@@ -106,7 +86,7 @@ export function App() {
           button="Продолжить"
           onOk={close}
           extra={{
-            label: '🔄 Новая игра',
+            label: 'Новая игра',
             onClick: () => {
               restart();
               close();
@@ -116,6 +96,6 @@ export function App() {
           <SnowToggle />
         </Modal>
       )}
-    </div>
+    </>
   );
 }

@@ -1,28 +1,29 @@
 import type { LogEntry } from '../game/types';
+import { Icon, iconLine, plain } from './Icon';
 
-export function Chronicle({ log, open, onClose }: { log: LogEntry[]; open: boolean; onClose: () => void }) {
-  return (
-    <>
-      <div className={open ? 'shade open' : 'shade'} onClick={onClose} />
-      <section className={open ? 'sheet open' : 'sheet'} aria-hidden={!open}>
-        <div className="grab" />
-        <h4>
-          📜 Летопись Романа <button onClick={onClose}>Закрыть</button>
-        </h4>
-        <ChronicleList log={log} />
-      </section>
-    </>
-  );
-}
-
-export function ChronicleList({ log }: { log: LogEntry[] }) {
+/** Летопись: ходы — заголовками, события под ними со значками. */
+export function Chronicle({ log }: { log: LogEntry[] }) {
   return (
     <div className="log">
-      {log.map((entry) => (
-        <div key={entry.id} className={entry.kind}>
-          {entry.text}
-        </div>
-      ))}
+      {log.map((entry) => {
+        if (entry.kind === 'turn')
+          return (
+            <h5 key={entry.id}>
+              {plain(entry.text)
+                .split(' · ')
+                .map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
+            </h5>
+          );
+        const { icon, text } = iconLine(entry.text);
+        return (
+          <p key={entry.id} className={entry.kind}>
+            <Icon name={icon ?? (entry.kind === 'event' ? 'book' : 'drum')} />
+            <span>{plain(text)}</span>
+          </p>
+        );
+      })}
     </div>
   );
 }

@@ -1,0 +1,237 @@
+/* экран партии: раскладку выбирает useLayout */
+.app {
+  height: 100%;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  grid-template-areas: 'top' 'stage' 'side';
+  overflow: hidden;
+  position: relative;
+}
+.topbar {
+  grid-area: top;
+}
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.side {
+  grid-area: side;
+  min-width: 0;
+  min-height: 0;
+  background: var(--leather);
+  display: flex;
+  flex-direction: column;
+}
+.left {
+  grid-area: left;
+  min-height: 0;
+  background: var(--leather);
+}
+.app.tablet {
+  grid-template-rows: auto minmax(0, 1fr) clamp(320px, 36%, 420px);
+}
+.app.tablet .side {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.app.tablet .side .offer {
+  grid-column: 1 / -1;
+}
+.app.tablet .side .orders {
+  grid-column: 1;
+  border-right: 1px solid var(--seam);
+}
+.app.desktop {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 34%, 400px);
+  grid-template-areas: 'top top' 'stage side';
+}
+.app.wide {
+  grid-template: auto minmax(0, 1fr) / clamp(290px, 20%, 350px) minmax(0, 1fr) clamp(360px, 25%, 430px);
+  grid-template-areas: 'top top top' 'left stage side';
+}
+.app.wide .left {
+  display: grid;
+  /* держав мало (Египет) — летопись поднимается выше */
+  grid-template-rows: fit-content(56%) minmax(0, 1fr);
+}
+.app.strip {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
+  grid-template-areas: 'top side' 'stage side';
+}
+.app.bare,
+.app.bare.tablet,
+.app.bare.desktop,
+.app.bare.wide,
+.app.bare.strip {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template-areas: 'stage';
+}
+
+/* шапка */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px 28px;
+  padding: calc(8px + env(safe-area-inset-top)) 20px 8px;
+  background: var(--leather-deep);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.who h1 {
+  font-size: 24px;
+  white-space: nowrap;
+}
+.who p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--on-soft);
+}
+.who .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--brass);
+}
+.stats {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: clamp(14px, 2.6vw, 44px);
+}
+.stat {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.stat .icon {
+  grid-row: 1 / 3;
+  width: 26px;
+  height: 26px;
+  color: var(--brass);
+}
+.stat b {
+  white-space: nowrap;
+  font-size: 19px;
+  line-height: 1.1;
+}
+.stat b small {
+  font-weight: 400;
+  color: var(--on-soft);
+}
+.stat span {
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--on-soft);
+}
+.app.phone .topbar,
+.app.tablet .topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+}
+.app.phone .topbar {
+  padding-inline: 12px;
+}
+.app.phone .topbar .round,
+.app.tablet .topbar .round {
+  grid-area: 1 / 2;
+}
+.app.phone .portrait {
+  --size: 38px;
+}
+.app.phone .who h1 {
+  font-size: 20px;
+}
+.app.phone .who p {
+  font-size: 14px;
+}
+.app.phone .stats,
+.app.tablet .stats {
+  grid-area: 2 / 1 / 3 / 3;
+  gap: 0;
+  justify-content: space-between;
+}
+.app.phone .stat {
+  column-gap: 5px;
+}
+.app.phone .stat .icon {
+  width: 19px;
+  height: 19px;
+}
+.app.phone .stat b {
+  font-size: 15px;
+}
+.app.phone .stat b small {
+  font-size: 12px;
+}
+.app.phone .stat span {
+  font-size: 12px;
+}
+/* в Египте пять цифр: на узком экране значки уступают им место */
+.app.phone .stats:has(.stat:nth-child(5)) .icon {
+  display: none;
+}
+.app.phone .stats:has(.stat:nth-child(5)) .stat {
+  grid-template-columns: auto;
+}
+.app.strip .stats:has(.stat:nth-child(5)) {
+  gap: 7px;
+}
+.app.strip .stats:has(.stat:nth-child(5)) .stat {
+  column-gap: 3px;
+}
+.app.strip .topbar {
+  padding-block: 4px;
+  padding-left: calc(12px + env(safe-area-inset-left));
+  gap: 12px;
+}
+.app.strip .portrait,
+.app.strip .stat span,
+.app.strip .who h1 {
+  display: none;
+}
+.app.strip .stat .icon {
+  grid-row: 1;
+  width: 18px;
+  height: 18px;
+}
+.app.strip .stat b {
+  font-size: 15px;
+}
+.app.strip .stats {
+  gap: 10px;
+}
+.app.strip .round {
+  width: 40px;
+  height: 40px;
+}
+.app.strip .side {
+  overflow-y: auto;
+  padding-right: env(safe-area-inset-right);
+}
+
+.net-status {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  top: calc(72px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  max-width: 92%;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--madder);
+  color: #fff;
+}

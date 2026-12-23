@@ -6,8 +6,7 @@ import { allied, atWar, guestsIn, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { STANCE, stance } from './Diplomacy';
-import { Icon } from './Icon';
-import { Legend } from './Legend';
+import { Icon, iconLine, plain } from './Icon';
 import { Marker } from './Marker';
 
 const ATTACK = '#e0161e';
@@ -162,14 +161,13 @@ interface Props {
   onToggleBare: () => void;
   /** null — нажали на море или на землю вне игры. */
   onTap: (id: RegionId | null) => void;
-  onOpenLog: () => void;
+  /** Строка последней новости над панелью; нет — летопись и так на виду. */
+  onOpenLog?: () => void;
   /** Чья держава у этого экрана: её глазами раскрашен режим «Дипломатия». */
   viewer?: FactionId | null;
-  /** Имена игроков в игре по сети. */
-  names?: Partial<Record<FactionId, string>>;
 }
 
-export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, names }: Props) {
+export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: Props) {
   const [diplo, setDiplo] = useState(false);
   const diplomacy = diplo && game.scenario === 'europe' ? (viewer ?? 'R') : null;
   const svg = useRef<SVGSVGElement>(null);
@@ -239,7 +237,14 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, na
         )}
       </svg>
 
-      {!bare && <Legend game={game} names={names} diplomacy={diplomacy} />}
+      {!bare && diplomacy && (
+        <ul className="stance-key">
+          <li><i style={{ background: STANCE.me }} />ты</li>
+          <li><i style={{ background: STANCE.ally }} />союзники</li>
+          <li><i style={{ background: STANCE.war }} />враги</li>
+          <li><i style={{ background: STANCE.peace }} />мир</li>
+        </ul>
+      )}
       <div className={bare ? 'zoom bare' : 'zoom'}>
         {!bare && (
           <>
@@ -263,9 +268,10 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, na
           <Icon name={bare ? 'eyeOff' : 'eye'} />
         </button>
       </div>
-      {!bare && news && (
+      {!bare && news && onOpenLog && (
         <button className="ticker" onClick={onOpenLog}>
-          {news.text} <small>· летопись ›</small>
+          <Icon name={iconLine(news.text).icon ?? 'drum'} />
+          <span>{plain(news.text)}</span>
         </button>
       )}
     </div>

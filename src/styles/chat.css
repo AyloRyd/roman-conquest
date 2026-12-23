@@ -1,0 +1,124 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.name-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: var(--on-soft);
+  border-bottom: 1px solid #2a5545;
+}
+.name-edit b {
+  color: var(--on);
+}
+.name-edit .icon {
+  width: 16px;
+  height: 16px;
+}
+.name-form {
+  flex: none;
+  padding: 6px 16px;
+  border-bottom: 1px solid #2a5545;
+}
+.name-form input {
+  width: 100%;
+}
+.chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chat-line {
+  max-width: 88%;
+  align-self: flex-start;
+  padding: 8px 12px;
+  border-radius: 2px 10px 10px 10px;
+  background: var(--leather-lift);
+}
+.chat-line.mine {
+  align-self: flex-end;
+  border-radius: 10px 2px 10px 10px;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.chat-line header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.chat-line .swatch {
+  width: 11px;
+  height: 11px;
+}
+.chat-line small {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--on-soft);
+}
+.chat-line.mine small {
+  color: var(--ink-soft);
+}
+.chat-line.mine .swatch {
+  box-shadow: 0 0 0 1.5px var(--ink-soft);
+}
+.chat-line p {
+  overflow-wrap: anywhere;
+}
+.chat-empty {
+  margin: auto;
+  max-width: 230px;
+  text-align: center;
+  color: var(--on-soft);
+}
+.chat-empty .icon {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.2;
+  color: var(--brass);
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  padding: 10px 16px 14px;
+}
+.chat-form .brass {
+  width: 48px;
+  padding: 0;
+}
+input {
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+  /* меньше 16 — айфон приближает страницу при вводе */
+  font-size: 16px;
+}
+input::placeholder {
+  color: #6b7c74;
+}
+.chat-form input {
+  flex: 1;
+}
+.name-form input {
+  min-height: 38px;
+}

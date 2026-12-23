@@ -50,12 +50,22 @@ export function useMapView(svg: RefObject<SVGSVGElement | null>, onTap: (target:
 
   useLayoutEffect(() => {
     const el = svg.current!;
+    let last: Size | null = null;
+    /** Экран повернули или окно растянули: тот же масштаб и та же середина. Когда меняется только высота, карта стоит на месте. */
+    const keep = (v: View, prev: Size | null, next: Size): View => {
+      if (!prev || prev.w === next.w) return v;
+      const k = v.w / prev.w;
+      return { x: v.x + (k * (prev.w - next.w)) / 2, y: v.y + (k * (prev.h - next.h)) / 2, w: k * next.w };
+    };
     const measure = () => {
       const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) return;
+      // уже 120 карта бывает только на миг, пока экран поворачивается: такой размер сбил бы масштаб
+      if (r.width < 120 || !r.height) return;
       const next = { w: r.width, h: r.height };
+      const prev = last;
+      last = next;
       setSize(next);
-      setView((v) => clampView(v ?? startingView(next), next));
+      setView((v) => clampView(v ? keep(v, prev, next) : startingView(next), next));
     };
     measure();
     const observer = new ResizeObserver(measure);

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
-import { ChatBox, NameEdit, rename } from './ChatBox';
+import { Atlas, AtlasView } from './Atlas';
+import { ChatBox } from './ChatBox';
+import { Icon } from './Icon';
+import { Portrait } from './Portrait';
+import { Tent } from './Tent';
 import { type ClientMsg, createRoom, normalizeCode, type PublicRoom, roomLink, saveName, savedName, type Status } from '../net/online';
 
 /** Вход в игру по сети: имя, новая комната или код друга. */
@@ -32,42 +36,61 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
   };
 
   return (
-    <div className="title-screen lobby">
-      <h2>🌐 Игра по сети</h2>
-      <label className="field">
-        Твоё имя
-        <input value={name} maxLength={20} placeholder="Игрок" onChange={(e) => setName(e.target.value)} />
-      </label>
-      <button className="big" disabled={busy} onClick={() => create('europe')}>
-        ⚔️ Новая комната: Европа
-      </button>
-      <button className="big sec" disabled={busy} onClick={() => create('egypt')}>
-        🐫 Новая комната: Египет
-      </button>
-      <div className="join">
-        <input
-          value={code}
-          placeholder="КОД"
-          aria-label="Код комнаты"
-          autoCapitalize="characters"
-          onChange={(e) => setCode(normalizeCode(e.target.value))}
-        />
-        <button
-          className="big sec"
-          disabled={code.length !== 5}
-          onClick={() => {
+    <Tent className="title">
+      <div className="hero">
+        <Portrait />
+        <h1>Роман</h1>
+        <p>Игра по сети</p>
+      </div>
+      <div className="folder">
+        <label className="field">
+          Твоё имя
+          <input value={name} maxLength={20} placeholder="Игрок" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <form
+          className="field"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.length !== 5) return;
             saveName(who);
             onEnter(code, who);
           }}
         >
-          Войти
-        </button>
+          <label htmlFor="room-code">Код комнаты друга</label>
+          <span className="join">
+            <input id="room-code" className="code" value={code} placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(normalizeCode(e.target.value))} />
+            <button className="brass" disabled={code.length !== 5}>
+              Войти
+            </button>
+          </span>
+        </form>
+        <h2>Или создай свою комнату</h2>
+        <div className="campaigns">
+          {(['europe', 'egypt'] as const).map((id) => (
+            <button key={id} className="campaign" disabled={busy} onClick={() => create(id)}>
+              <span className="thumb">
+                <AtlasView view={id === 'europe' ? '170 400 420 300' : '560 760 420 300'} />
+              </span>
+              <span className="about">
+                <b>{SCENARIOS[id].name}</b>
+                <small>Держав для игроков: {PLAYABLE[id].length}</small>
+              </span>
+              <Icon name="next" />
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p className="lobby-error" role="alert">
+            <Icon name="warn" /> {error}
+          </p>
+        )}
+        <div className="more">
+          <button className="quiet" onClick={onBack}>
+            <Icon name="back" /> Назад
+          </button>
+        </div>
       </div>
-      {error && <div className="lobby-error">{error}</div>}
-      <button className="link" onClick={onBack}>
-        ← Назад
-      </button>
-    </div>
+    </Tent>
   );
 }
 
@@ -91,12 +114,20 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
   const [copied, setCopied] = useState(false);
   if (!room) {
     return (
-      <div className="title-screen lobby">
-        <p>{STATUS[status] || 'Подключаемся…'}</p>
-        <button className="link" onClick={onLeave}>
-          ← Назад
-        </button>
-      </div>
+      <Tent className="title">
+        <div className="hero">
+          <Portrait />
+        </div>
+        <div className="folder">
+          <h2>{status === 'gone' ? 'Комната не найдена' : 'Входим в комнату'}</h2>
+          <p>{STATUS[status] || 'Подключаемся…'}</p>
+          <div className="more">
+            <button className="quiet" onClick={onLeave}>
+              <Icon name="back" /> Назад
+            </button>
+          </div>
+        </div>
+      </Tent>
     );
   }
   const mine = room.seats[you];
@@ -117,64 +148,80 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
     }
   };
 
+  const lit = room.seats.flatMap((s) => (s.faction ? [s.faction] : []));
   return (
-    <div className="title-screen lobby">
-      <h2>{SCENARIOS[room.scenario].name}</h2>
-      <div className="code">
-        Код комнаты: <b>{room.code}</b>
-      </div>
-      <button className="big sec" onClick={share}>
-        {copied ? '✅ Ссылка скопирована' : '🔗 Позвать друзей'}
-      </button>
-      {STATUS[status] && <div className="lobby-error">{STATUS[status]}</div>}
-
-      {mine && <NameEdit name={mine.name} onSave={(name) => rename(send, name)} />}
-
-      <h3>Выбери державу</h3>
-      <div className="powers">
-        {PLAYABLE[room.scenario].map((f) => {
-          const seat = owner(f);
-          const me = seat === mine;
-          return (
-            <button
-              key={f}
-              className={me ? 'power on' : 'power'}
-              disabled={!!seat && !me}
-              onClick={() => send({ t: 'pick', faction: me ? null : f })}
-            >
-              <i style={{ background: FACTIONS[f].color }} />
-              <span>{f === 'R' ? 'Роман (Франция)' : FACTIONS[f].name}</span>
-              <small>{seat ? seat.name : 'свободно'}</small>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="seats">
-        {room.seats.map((s, i) => (
-          <span key={i} className={s.online ? 'seat' : 'seat off'}>
-            {s.host && '👑 '}
-            {s.name}
-            {i === you && ' (ты)'}
-            {!s.faction && ' · смотрит'}
-          </span>
-        ))}
-      </div>
-
-      {host ? (
-        <button className="big" disabled={!ready} onClick={() => send({ t: 'start' })}>
-          ▶ Начать игру
+    <div className="room">
+      <header className="room-head">
+        <button className="round" aria-label="Выйти из комнаты" onClick={onLeave}>
+          <Icon name="back" />
         </button>
-      ) : (
-        <p className="hint">Игру начнёт хозяин комнаты 👑</p>
-      )}
-      {host && !ready && <p className="hint">Нужен Роман и ещё хотя бы одна держава. Остальными правит компьютер.</p>}
-      <div className="lobby-chat">
+        <h1>{SCENARIOS[room.scenario].name}</h1>
+        <div className="room-code">
+          <span>Код комнаты</span>
+          <b>{room.code}</b>
+        </div>
+        <button className="quiet" onClick={share}>
+          <Icon name={copied ? 'check' : 'link'} /> {copied ? 'Ссылка скопирована' : 'Позвать друзей'}
+        </button>
+      </header>
+      <main className="room-main">
+        <div className="valance" />
+        <div className="room-map">
+          <Atlas view={room.scenario === 'egypt' ? '330 560 700 480' : '60 260 760 560'} lit={lit} />
+        </div>
+        {STATUS[status] && (
+          <p className="lobby-error" role="alert">
+            <Icon name="warn" /> {STATUS[status]}
+          </p>
+        )}
+        <h2>Выбери державу</h2>
+        <div className="picks">
+          {PLAYABLE[room.scenario].map((f) => {
+            const seat = owner(f);
+            const me = !!seat && seat === mine;
+            return (
+              <button key={f} className="pick" aria-pressed={me} disabled={!!seat && !me} onClick={() => send({ t: 'pick', faction: me ? null : f })}>
+                <i className="arms" style={{ background: FACTIONS[f].color }} />
+                <b>{f === 'R' ? 'Франция Романа' : FACTIONS[f].name}</b>
+                <small>{me ? 'твоя' : seat ? seat.name : 'свободна'}</small>
+              </button>
+            );
+          })}
+        </div>
+      </main>
+      <aside className="room-side">
+        <section className="guests">
+          <h2>В комнате</h2>
+          <ul>
+            {room.seats.map((s, i) => (
+              <li key={i} className={s.online ? '' : 'off'}>
+                <i className="arms" style={{ background: s.faction ? FACTIONS[s.faction].color : 'transparent' }} />
+                <b>
+                  {s.name}
+                  {i === you && ' (ты)'}
+                </b>
+                {s.host && <Icon name="crown" />}
+                <small>{!s.online ? 'не в сети' : s.faction ? FACTIONS[s.faction].name : 'смотрит'}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
         <ChatBox room={room} you={you} send={send} />
-      </div>
-      <button className="link" onClick={onLeave}>
-        ← Выйти из комнаты
-      </button>
+      </aside>
+      <footer className="room-foot">
+        <p>
+          {!host
+            ? 'Игру начнёт хозяин комнаты, у него корона.'
+            : ready
+              ? 'Всё готово. Свободными державами правит компьютер.'
+              : 'Нужны Роман и ещё хотя бы одна держава. Свободными правит компьютер.'}
+        </p>
+        {host && (
+          <button className="brass" disabled={!ready} onClick={() => send({ t: 'start' })}>
+            Начать игру <Icon name="next" />
+          </button>
+        )}
+      </footer>
     </div>
   );
 }

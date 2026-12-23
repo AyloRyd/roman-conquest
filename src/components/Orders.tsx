@@ -1,0 +1,193 @@
+import type { Dispatch, ReactNode } from 'react';
+import { FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
+import { canMarch, frozen, marchSize, me, ownedBy, unionOf } from '../game/engine';
+import { canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
+import { men, menShort, people } from '../game/men';
+import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId } from '../game/types';
+import { Assault, Deeds } from './Diplomacy';
+import { Icon, type IconName } from './Icon';
+import { Border } from './Staff';
+
+const Tag = ({ icon, kind = '', children }: { icon: IconName; kind?: string; children: ReactNode }) => (
+  <span className={`tag ${kind}`}>
+    <Icon name={icon} />
+    {children}
+  </span>
+);
+
+/** Карточка земли: чья она, что в ней стоит и кто мы друг другу. */
+function LandCard({ game, viewer, id, children }: { game: GameState; viewer: FactionId | null; id: RegionId; children?: ReactNode }) {
+  const { owner, troops } = game.regions[id];
+  const side = sideOf(game, id);
+  const guests = guestsIn(game, id);
+  const union = unionOf(id);
+  const heir = lawful(id);
+  const mine = side === viewer;
+  const rel = viewer && !mine && game.scenario !== 'egypt' ? relation(game, viewer, side) : null;
+  const truce = viewer ? truceLeft(game, viewer, side) : 0;
+  return (
+    <article className="paper land-card" style={{ '--flag': FACTIONS[owner].color } as React.CSSProperties}>
+      <header>
+        <h2>{REGIONS[id].name}</h2>
+        <p>{mine ? 'твоя земля' : sideName(side)}</p>
+      </header>
+      <dl>
+        <div>
+          <dt>Войска</dt>
+          <dd>{men(guests.reduce((sum, [, n]) => sum + n, troops))}</dd>
+        </div>
+        <div>
+          <dt>Рекруты в ход</dt>
+          <dd>+{men(REGIONS[id].income)}</dd>
+        </div>
+        <div>
+          <dt>Население</dt>
+          <dd>{people(POPULATION[id])}</dd>
+        </div>
+      </dl>
+      <div className="tags">
+        {rel === 'war' && <Tag icon="sword" kind="war">война</Tag>}
+        {rel === 'ally' && <Tag icon="rings" kind="ally">союзник</Tag>}
+        {rel === 'peace' && <Tag icon="olive">{truce > 0 ? `перемирие, осталось ходов: ${truce}` : 'мир'}</Tag>}
+        {rel === 'peace' && canPass(game, viewer!, side) && <Tag icon="gate" kind="ally">пропускает твои войска</Tag>}
+        {rel === 'peace' && canPass(game, side, viewer!) && <Tag icon="gate">ты пропускаешь их войска</Tag>}
+        {heir !== side && (
+          <Tag icon="flag">по закону {heir === viewer ? 'твоя' : STATES[STATE_OF[id]].home === 'NEU' ? STATES[heir].name : FACTIONS[heir as FactionId].name}</Tag>
+        )}
+        {union && <Tag icon="eagle" kind={game.unions.includes(union) ? 'gold' : ''}>{UNIONS[union].name}</Tag>}
+        {frozen(game, id) && <Tag icon="snow">зима: при атаке −35% армии</Tag>}
+        {guests.length > 0 && (
+          <Tag icon="shield" kind="ally">
+            обороняют вместе: {sideName(side)} {men(troops)}, {guests.map(([f, n]) => `${sideName(f)} ${men(n)}`).join(', ')}
+          </Tag>
+        )}
+      </div>
+      {children}
+    </article>
+  );
+}
+
+/** Записка вместо карточки: что делать сейчас. */
+const Note = ({ title, icon, children }: { title: ReactNode; icon: IconName; children: ReactNode }) => (
+  <article className="paper note">
+    <Icon name={icon} />
+    <div>
+      <h2>{title}</h2>
+      <p>{children}</p>
+    </div>
+  </article>
+);
+
+function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | null; waiting?: ReactNode }) {
+  if (game.over) return <Note title="Игра окончена" icon="trophy">Открой меню, чтобы начать заново.</Note>;
+  if (game.selected && !game.viewed)
+    return (
+      <LandCard game={game} viewer={viewer} id={game.selected}>
+        <p className="route">
+          Выступят <b>{men(marchSize(game, game.selected))}</b> Нажми, куда идти: <span className="attack">красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет.
+        </p>
+      </LandCard>
+    );
+  if (game.viewed) return <LandCard game={game} viewer={viewer} id={game.viewed} />;
+  if (waiting) return <article className="paper note">{waiting}</article>;
+  const f = me(game);
+  if (game.mode === 'march') {
+    const ready = ownedBy(game, f).filter((id) => canMarch(game, id)).length;
+    return (
+      <Note title={ready ? 'Куда поведём армию?' : 'Все армии уже сходили'} icon="sword">
+        {ready ? (
+          <>
+            Готовы выступить армии в <b>{ready}</b> землях. Нажми свою землю и соседнюю или сразу вражескую, чтобы ударить с нескольких сторон.
+          </>
+        ) : (
+          'Заверши ход: отдохнувшие войска снова смогут идти.'
+        )}
+      </Note>
+    );
+  }
+  return game.reserve > 0 ? (
+    <Note title={`В резерве ${men(game.reserve)}`} icon="shako">
+      Нажимай на свои {f === 'R' ? 'синие ' : ''}земли, чтобы поставить туда рекрутов.
+    </Note>
+  ) : (
+    <Note title="Резерв пуст" icon="shako">
+      Новые рекруты придут в начале хода. Пора переключиться на поход.
+    </Note>
+  );
+}
+
+const STEPS: DeployStep[] = [1, 5, 'all'];
+const SHARES: MarchShare[] = ['half', 'all'];
+/** Порядок, в котором их перебирает движок. */
+const SHARE_ORDER: MarchShare[] = ['all', 'half'];
+
+interface Props {
+  game: GameState;
+  dispatch: Dispatch<Action>;
+  /** Игра по сети: чья держава у этого экрана. */
+  viewer?: FactionId | null;
+  /** Ходит другой игрок: что показать вместо подсказок; кнопки неактивны. */
+  waiting?: ReactNode;
+  /** На планшете под запиской много места: показываем слабые места границы. */
+  roomy?: boolean;
+  /** Закладки рядом с «Концом хода»: на телефоне. */
+  tabs?: ReactNode;
+}
+
+/** Чужая земля, карточка которой открыта в свой ход: с ней можно вести дипломатию. */
+const foreign = (game: GameState, viewer: FactionId | null) =>
+  game.viewed && viewer === me(game) && !game.over && game.scenario === 'europe' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
+
+export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy }: Props) {
+  const off = !!waiting || game.over;
+  const side = off ? null : foreign(game, viewer);
+  const march = game.mode === 'march';
+  // движок умеет только «следующее количество»: доходим до нужного шагами
+  const choose = (order: readonly unknown[], now: unknown, to: unknown) => {
+    const n = (order.indexOf(to) - order.indexOf(now) + order.length) % order.length;
+    for (let i = 0; i < n; i++) dispatch({ type: 'cycleAmount' });
+  };
+  return (
+    <section className="orders">
+      <div className="brief">
+        <Info game={game} viewer={viewer} waiting={waiting} />
+        {roomy && viewer && !game.over && !game.selected && !game.viewed && (
+          <section className="border threats">
+            <Border game={game} f={viewer} />
+          </section>
+        )}
+        {!off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
+        {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
+      </div>
+      <div className="controls">
+        <div className="seg mode" role="group" aria-label="Что делаем">
+          <button disabled={off} aria-pressed={!march} onClick={() => dispatch({ type: 'mode', mode: 'deploy' })}>
+            <Icon name="shako" /> Набор
+          </button>
+          <button disabled={off} aria-pressed={march} onClick={() => dispatch({ type: 'mode', mode: 'march' })}>
+            <Icon name="sword" /> Поход
+          </button>
+        </div>
+        <div className="seg amount" role="group" aria-label="Сколько войск">
+          {march
+            ? SHARES.map((share) => (
+                <button key={share} disabled={off} aria-pressed={game.share === share} onClick={() => choose(SHARE_ORDER, game.share, share)}>
+                  {share === 'all' ? 'Все' : 'Половина'}
+                </button>
+              ))
+            : STEPS.map((step) => (
+                <button key={step} disabled={off} aria-pressed={game.step === step} onClick={() => choose(STEPS, game.step, step)}>
+                  {step === 'all' ? 'Все' : menShort(step)}
+                </button>
+              ))}
+        </div>
+        <div className="finish">
+          {tabs}
+          <button className="brass" disabled={off} onClick={() => dispatch({ type: 'endTurn' })}>
+            Конец хода <Icon name="next" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
