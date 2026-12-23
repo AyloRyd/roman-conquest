@@ -1,8 +1,8 @@
 {
-  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "pic", "loi", "lan", "prv", "lyo", "nmd", "bre", "gui", "blg", "rhl", "als", "bur"] },
-  "SAR": { "name": "Сардинское королевство", "home": "NEU", "parts": ["pie"] },
-  "CIS": { "name": "Цизальпинская республика", "home": "NEU", "parts": ["ita"] },
-  "TUS": { "name": "Тоскана", "home": "NEU", "parts": ["flo"] },
+  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "pic", "loi", "lan", "prv", "lyo", "nmd", "bre", "gui", "blg", "rhl", "als", "bur", "pie"] },
+  "SAR": { "name": "Сардинское королевство", "home": "NEU", "parts": ["sar"] },
+  "CIS": { "name": "Итальянская республика", "home": "NEU", "parts": ["ita"] },
+  "TUS": { "name": "Королевство Этрурия", "home": "NEU", "parts": ["flo"] },
   "PAP": { "name": "Папская область", "home": "NEU", "parts": ["rom"] },
   "NAP": { "name": "Неаполитанское королевство", "home": "NEU", "parts": ["nap"] },
   "AUT": { "name": "Австрия", "home": "AUT", "parts": ["aut", "boh", "mor", "hun", "svk", "tra", "ill", "ven", "apo", "apl", "ega", "buk"] },

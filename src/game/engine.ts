@@ -8,8 +8,8 @@ import type { Action, FactionId, GameState, LogKind, RegionId, RegionState, Scen
 export const scenario = (s: GameState) => SCENARIOS[s.scenario];
 export const lands = (s: GameState) => scenario(s).lands;
 export const season = (s: GameState) => SEASONS[(s.turn - 1) % 4];
-/** Год на календаре: ход — это сезон, Европа начинается в 1800-м, Египетский поход — в 1798-м. */
-export const year = (s: GameState) => (s.scenario === 'egypt' ? 1798 : 1800) + Math.floor((s.turn - 1) / 4);
+/** Год на календаре: ход — это сезон, Европа начинается в 1803-м, Египетский поход — в 1798-м. */
+export const year = (s: GameState) => (s.scenario === 'egypt' ? 1798 : 1803) + Math.floor((s.turn - 1) / 4);
 export const isWinter = (s: GameState) => (s.turn - 1) % 4 === 3;
 export const ownedBy = (s: GameState, owner: string) => lands(s).filter((id) => s.regions[id].owner === owner);
 /** Держава, которая сейчас ходит. */
@@ -473,7 +473,7 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
     notice: null,
   };
   startTurn(s, true);
-  log(s, id === 'egypt' ? 'Тулон, 1798. Роман смотрит на карту и шепчет: «Египет…»' : 'Роман коронован императором! Европа трепещет.', 'event');
+  log(s, id === 'egypt' ? 'Тулон, 1798. Роман смотрит на карту и шепчет: «Египет…»' : 'Весна 1803 года. Роман коронован императором, Европа на пороге войны.', 'event');
   return s;
 }
 
@@ -515,7 +515,7 @@ export function reduce(state: GameState, action: Action): GameState {
 const PARENT: Record<string, string> = {
   orl: 'fra', pic: 'fra', loi: 'fra', lan: 'fra', prv: 'fra', lyo: 'fra', nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
   wsx: 'gbr', mid: 'gbr', nen: 'gbr', wls: 'gbr', sco: 'gbr', irl: 'gbr', uls: 'irl', mun: 'irl',
-  ven: 'ita', flo: 'ita', rom: 'ita',
+  sar: 'pie', ven: 'ita', flo: 'ita', rom: 'ita',
   opo: 'por', ale: 'por', mor: 'boh', svk: 'hun', tra: 'hun', ega: 'apl', boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
   bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
   mes: 'ott', ana: 'ott', arm: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa', ocs: 'spa', ext: 'spa', val: 'ara',

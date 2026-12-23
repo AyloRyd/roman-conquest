@@ -26,7 +26,7 @@ export function TitleScreen({ hasSave, bests, onResume, onNew, onRules, onOnline
         </svg>
       </div>
       <h1>РОМАН</h1>
-      <div className="sub">Завоевание Европы · 1800</div>
+      <div className="sub">Завоевание Европы · 1803</div>
       {hasSave && (
         <button className="big" onClick={onResume}>
           ▶ Продолжить

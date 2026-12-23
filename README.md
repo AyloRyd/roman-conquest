@@ -2,12 +2,12 @@
 
 **Play:** https://roman-conquest.pages.dev
 
-A turn-based strategy game on a map of Europe in 1800. Instead of Napoleon, Emperor Roman.
+A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-89 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
+90 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 
@@ -87,7 +87,7 @@ The borders themselves are built by `tools/map/build_regions.py <data folder> to
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
 and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_europe`, `ne_10m_admin_1_states_provinces`.
 
-- Borders of 1800: [historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0 (licence text in `tools/map/COPYING`), with manual corrections
+- Base borders of 1800 (brought to 1803 by hand): [historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0 (licence text in `tools/map/COPYING`), with manual corrections
 - Coastlines, rivers, provinces: [Natural Earth](https://www.naturalearthdata.com/), public domain
 
 The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pacific, not cut at the edge of Europe.

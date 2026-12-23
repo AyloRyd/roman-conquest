@@ -90,7 +90,7 @@ export function App() {
         <Modal
           title="Как играть"
           sections={[
-            { title: '⚔️ Европа, 1800', text: RULES },
+            { title: '⚔️ Европа, 1803', text: RULES },
             { title: '🐫 Египетский поход', text: EGYPT_RULES },
             ...(SERVER ? [{ title: '🌐 Игра по сети', text: MULTI_RULES }] : []),
           ]}

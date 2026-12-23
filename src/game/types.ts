@@ -16,6 +16,7 @@ export type RegionId =
   | 'als'
   | 'bur'
   | 'pie'
+  | 'sar'
   | 'spa'
   | 'ocs'
   | 'ext'

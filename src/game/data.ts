@@ -67,9 +67,10 @@ const ROWS: Row[] = [
   ['frk', 'Франкония', 1, 'NEU', 2, [420, 508]],
   ['sax', 'Саксония', 2, 'NEU', 4, [463, 479]],
   ['swi', 'Швейцария', 1, 'NEU', 4, [376, 582]],
-  ['ita', 'Милан', 1, 'AUT', 2, [411, 619]],
+  ['ita', 'Милан', 1, 'R', 2, [411, 619]],
   ['ven', 'Венеция', 1, 'AUT', 2, [440, 605]],
-  ['flo', 'Флоренция', 1, 'AUT', 1, [420, 658]],
+  ['flo', 'Флоренция', 1, 'NEU', 1, [420, 658]],
+  ['sar', 'Сардиния', 1, 'NEU', 1, [376, 733]],
   ['rom', 'Рим', 1, 'NEU', 2, [448, 681]],
   ['nap', 'Неаполь', 2, 'NEU', 5, [496, 728]],
   ['den', 'Дания', 1, 'NEU', 3, [146, -213]],
@@ -113,11 +114,11 @@ const ROWS: Row[] = [
 ];
 
 /**
- * Население провинций около 1800 года, в тысячах человек (оценки историков, округлённо).
+ * Население провинций в начале XIX века, в тысячах человек (оценки историков, округлённо).
  * Показывается игроку, чтобы было видно, откуда берутся рекруты.
  */
 export const POPULATION: Record<RegionId, number> = {
-  fra: 1_900, orl: 3_700, pic: 2_300, loi: 2_900, lan: 2_900, prv: 1_100, lyo: 3_800, nmd: 2_200, bre: 2_200, gui: 2_000, blg: 3_000, rhl: 1_600, als: 1_600, bur: 1_900, pie: 3_000,
+  fra: 1_900, orl: 3_700, pic: 2_300, loi: 2_900, lan: 2_900, prv: 1_100, lyo: 3_800, nmd: 2_200, bre: 2_200, gui: 2_000, blg: 3_000, rhl: 1_600, als: 1_600, bur: 1_900, pie: 2_500, sar: 500,
   spa: 1_500, ocs: 2_100, ext: 500, and: 2_100, cat: 900, ara: 650, val: 1_250, gal: 1_700, por: 1_000, opo: 1_600, ale: 400, gbr: 1_500, wsx: 2_300, mid: 3_300, nen: 1_600, wls: 600, sco: 1_600, irl: 1_600, uls: 1_400, mun: 2_000, ned: 2_000,
   wes: 1_500, thu: 1_000, bad: 1_000, wur: 1_200, han: 900, mec: 400, bav: 2_200, frk: 1_100, sax: 2_000, swi: 1_700,
   ita: 3_600, ven: 2_000, flo: 1_100, rom: 2_000, nap: 6_500,
@@ -130,7 +131,7 @@ export const POPULATION: Record<RegionId, number> = {
 
 export const REGION_IDS: RegionId[] = ROWS.map((r) => r[0]);
 
-/** Государства 1800 года: провинции, хозяин по праву (home) и название. Хозяин на карте может быть другим — это оккупация. */
+/** Государства весны 1803 года: провинции, хозяин по праву (home) и название. Хозяин на карте может быть другим — это оккупация. */
 export const STATES = statesJson as Record<string, { name: string; home: FactionId; parts: RegionId[] }>;
 export const STATE_OF = Object.fromEntries(
   Object.entries(STATES).flatMap(([state, info]) => info.parts.map((id) => [id, state])),
@@ -372,11 +373,13 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['fin', 'ost'],
   // Бискайский залив и Западное Средиземноморье, с Балеарами, Корсикой и Сардинией
   ['gui', 'gal'],
-  ['val', 'pie'],
-  ['cat', 'pie'],
+  ['val', 'sar'],
+  ['cat', 'sar'],
+  ['prv', 'sar'],
+  ['pie', 'sar'],
   ['prv', 'flo'],
-  ['pie', 'rom'],
-  ['pie', 'nap'],
+  ['sar', 'rom'],
+  ['sar', 'nap'],
   ['rom', 'ill'],
   // Восточное Средиземноморье, Чёрное и Красное моря
   ['nap', 'alb'],
@@ -483,7 +486,7 @@ export const BALANCE = {
   /** Нейтральная земля получает +1 войско раз в столько ходов (земель много — растут медленно). */
   neutralEvery: 4,
   coalitionTroops: 3,
-  aiIncome: 1.2,
+  aiIncome: 1.35,
   aiAttackChance: 0.4,
   aiAttackRatio: 1.5,
   aiCapitalRatio: 1.8,

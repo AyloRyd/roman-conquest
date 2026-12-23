@@ -11,7 +11,7 @@ const tap = (region: RegionId): Action => ({ type: 'tap', region });
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'nmd', 'pic', 'loi', 'lan', 'prv', 'lyo', 'bre', 'gui', 'blg', 'rhl', 'als', 'bur', 'pie']);
+    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'nmd', 'pic', 'loi', 'lan', 'prv', 'lyo', 'bre', 'gui', 'blg', 'rhl', 'als', 'bur', 'pie', 'ita']);
     expect(s.reserve).toBe(income(s));
   });
 
@@ -252,8 +252,8 @@ describe('мелочи интерфейса', () => {
   });
 
   it('год идёт раз в четыре хода', () => {
-    expect(year(newGame(1))).toBe(1800);
-    expect(year({ ...newGame(1), turn: 5 })).toBe(1801);
+    expect(year(newGame(1))).toBe(1803);
+    expect(year({ ...newGame(1), turn: 5 })).toBe(1804);
     expect(year(newGame(1, 'egypt'))).toBe(1798);
   });
 });
@@ -317,9 +317,11 @@ describe('провинции и государства', () => {
 
   it('занятая земля — у неё другой законный хозяин', () => {
     const s = newGame(1);
-    expect(occupied('ita', s.regions.ita.owner)).toBe(true); // Милан под австрийцами
+    expect(occupied('ita', s.regions.ita.owner)).toBe(true); // Милан — Итальянская республика под французами
     expect(occupied('ven', s.regions.ven.owner)).toBe(false); // Венеция — Австрия
-    expect(occupied('pie', s.regions.pie.owner)).toBe(true); // Пьемонт под французами
+    expect(occupied('pie', s.regions.pie.owner)).toBe(false); // Пьемонт присоединён к Франции в 1802 году
+    expect(s.regions.sar.owner).toBe('NEU'); // Сардиния осталась у короля
+    expect(s.regions.flo.owner).toBe('NEU');
   });
 });
 

@@ -421,7 +421,9 @@ take('lan', RG('France', 'Occitanie'), 'fra')
 take('prv', RG('France', "Provence-Alpes-Côte-d'Azur", 'Corse'), 'fra')
 take('lyo', box(2, 44, 8, 46.9).difference(RG('France', 'Centre-Val de Loire', 'Nouvelle-Aquitaine')).difference(C('Italy')), 'fra')
 # Italy: Piedmont with Liguria and Sardinia (occupied by France), Venice, Tuscany, the Papal States; Milan keeps the id 'ita'
-take('pie', RG('Italy', 'Piemonte', "Valle d'Aosta", 'Liguria', 'Sardegna'), 'ita', 'fra')
+take('pie', RG('Italy', 'Piemonte', "Valle d'Aosta", 'Liguria'), 'ita', 'fra')
+# the island stayed with its king when France took the mainland
+take('sar', box(7.8, 38.5, 10.2, 41.34), 'ita', 'fra', 'pie')
 take('ven', RG('Italy', 'Veneto', 'Friuli-Venezia Giulia'), 'ita', 'aut')
 take('flo', RG('Italy', 'Toscana'), 'ita')
 take('rom', RG('Italy', 'Lazio', 'Umbria', 'Marche'), 'ita', 'nap')
@@ -661,7 +663,7 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'rhl':{'Köln':(6.9,50.94),'Mainz':(8.2,49.95),'Aachen':(6.08,50.78),'Kleve':(6.13,51.77),'Trier':(6.64,49.75)},
  'nmd':{'Rouen':(1.1,49.44),'Caen':(-0.36,49.18)},'bre':{'Rennes':(-1.68,48.11),'Brest':(-4.4,48.4)},'gui':{'Bordeaux':(-0.58,44.84),'Pau':(-0.37,43.3)},
  'als':{'Strasbourg':(7.70,48.58),'Nancy':(6.18,48.69),'Reims':(4.03,49.26)},'bur':{'Delemont':(7.34,47.36),'Dijon':(5.04,47.32),'Besancon':(6.02,47.24)},
- 'pie':{'Turin':(7.69,45.07),'Genoa':(8.93,44.41),'Cagliari':(9.11,39.22)},'ita':{'Milan':(9.19,45.46),'Bologna':(11.34,44.49)},
+ 'pie':{'Turin':(7.69,45.07),'Genoa':(8.93,44.41)},'sar':{'Cagliari':(9.11,39.28),'Sassari':(8.56,40.7)},'ita':{'Milan':(9.19,45.46),'Bologna':(11.34,44.49)},
  'ven':{'Padua':(11.88,45.41),'Verona':(10.99,45.44)},'flo':{'Florence':(11.25,43.77)},'rom':{'Rome':(12.5,41.9),'Ancona':(13.5,43.6)},
  'ned':{'Breda':(4.78,51.59),'Eindhoven':(5.47,51.44),'Nijmegen':(5.86,51.84),'Middelburg':(3.61,51.5),'Groningen':(6.56,53.2),'Amsterdam':(4.88,52.35)},
  'ppl':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Czestochowa':(19.12,50.8),'Poznan':(16.93,52.41),'Kalisz':(18.09,51.76),'Bydgoszcz':(18.0,53.12),'Torun':(18.6,53.01),'Plock':(19.7,52.55)},
