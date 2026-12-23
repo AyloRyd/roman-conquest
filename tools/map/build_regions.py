@@ -530,6 +530,8 @@ take('fin', land.intersection(fin_area), 'swe', 'den', 'rus', 'nor')
 take('fin', box(21.4, 59.5, 26.4, 64.6), 'swe', 'den')
 take('swe', C('Sweden').buffer(0.05).intersection(NORTH), 'den')
 take('nor', NORTH.intersection(box(4, 57.95, 26, 72)), 'den')
+# Bornholm is missing from the source borders and belongs to Denmark
+out['den'] = out['den'].union(land.intersection(box(14.6, 54.9, 15.3, 55.4)))
 take('rus', box(24.6, 59.9, 33, 72), 'swe', 'den')
 # the lines inside Ukraine and White Russia follow the rivers; where there is none, a line is bent at random (the same every time)
 def ragged(pts, seed, n=3, amp=0.16):
