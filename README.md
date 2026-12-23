@@ -21,6 +21,7 @@ sails home for 18 Brumaire.
 Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan), the computer plays the rest. Players move in turn,
 then the computer. The last power standing, or the one that takes every land, wins. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
+The room has a chat, in the lobby and during the game (💬 in the top bar).
 
 ## Commands
 

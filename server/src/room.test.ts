@@ -54,3 +54,23 @@ describe('комната', () => {
     expect(me(r.game!)).toBe('R');
   });
 });
+
+describe('чат', () => {
+  it('пишут все в комнате, текст чистится, история ограничена', () => {
+    let r = lobby();
+    expect(handle(r, 'x'.repeat(20), { t: 'chat', text: 'привет' }, new Set(), 1)).toBe('Сначала представься');
+    expect(handle(r, A, { t: 'chat', text: '   ' }, new Set(), 1)).toBe('Пустое сообщение');
+    r = ok(handle(r, A, { t: 'chat', text: '  Vive   Roman! ' }, new Set(), 1, 1000));
+    r = ok(handle(r, B, { t: 'chat', text: 'x'.repeat(500) }, new Set(), 1, 1000));
+    const chat = publicRoom(r, new Set()).chat;
+    expect(chat.map((l) => [l.seat, l.text.length])).toEqual([
+      [0, 11],
+      [1, 300],
+    ]);
+    expect(chat[0].text).toBe('Vive Roman!');
+    expect(handle(r, A, { t: 'chat', text: 'ещё' }, new Set(), 1, 1500)).toBe('Не так быстро');
+    for (let i = 0; i < 120; i++) r = ok(handle(r, A, { t: 'chat', text: `${i}` }, new Set(), 1, 3000 + i * 1000));
+    expect(r.chat).toHaveLength(100);
+    expect(r.chat!.at(-1)!.text).toBe('119');
+  });
+});

@@ -17,6 +17,16 @@ export interface Room {
   host: string;
   seats: Seat[];
   game: GameState | null;
+  /** Последние сообщения чата; в старых комнатах поля нет. */
+  chat?: ChatLine[];
+}
+
+export interface ChatLine {
+  id: number;
+  /** Номер места: имя и держава берутся из seats. */
+  seat: number;
+  text: string;
+  at: number;
 }
 
 export type ClientMsg =
@@ -24,18 +34,24 @@ export type ClientMsg =
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
-  | { t: 'skip' };
+  | { t: 'skip' }
+  | { t: 'chat'; text: string };
 
 export interface PublicRoom {
   code: string;
   scenario: ScenarioId;
   seats: { name: string; faction: FactionId | null; online: boolean; host: boolean }[];
   game: GameState | null;
+  chat: ChatLine[];
 }
 
 export type ServerMsg = { t: 'state'; room: PublicRoom; you: number } | { t: 'error'; text: string };
 
 export const MAX_SEATS = 12;
+export const CHAT_KEEP = 100;
+export const CHAT_MAX = 300;
+/** Не чаще одного сообщения в секунду с одного места. */
+const CHAT_GAP = 1000;
 /** Ход игрока из сообщения: только то, что можно делать в свой ход, и только с настоящими значениями. Окна закрывает каждый у себя. */
 function move(action: unknown): Action | null {
   if (!action || typeof action !== 'object') return null;
@@ -53,12 +69,13 @@ export const publicRoom = (room: Room, online: Set<string>): PublicRoom => ({
   scenario: room.scenario,
   seats: room.seats.map((seat) => ({ name: seat.name, faction: seat.faction, online: online.has(seat.id), host: seat.id === room.host })),
   game: room.game,
+  chat: room.chat ?? [],
 });
 
 const cleanName = (name: unknown) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 20) : '') || 'Игрок';
 
 /** Применяет сообщение игрока. Возвращает новую комнату или текст ошибки. */
-export function handle(room: Room, id: string, msg: ClientMsg, online: Set<string>, seed: number): Room | string {
+export function handle(room: Room, id: string, msg: ClientMsg, online: Set<string>, seed: number, now = Date.now()): Room | string {
   const seat = room.seats.find((s) => s.id === id);
 
   if (msg.t === 'hello') {
@@ -68,6 +85,18 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     return { ...room, host: room.host || id, seats: [...room.seats, { id, name, faction: null }] };
   }
   if (!seat) return 'Сначала представься';
+
+  if (msg.t === 'chat') {
+    // пишут все, кто в комнате, и до игры, и во время, и зрители
+    const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX) : '';
+    if (!text) return 'Пустое сообщение';
+    const chat = room.chat ?? [];
+    const index = room.seats.indexOf(seat);
+    const last = chat.findLast((line) => line.seat === index);
+    if (last && now - last.at < CHAT_GAP) return 'Не так быстро';
+    const line = { id: (chat.at(-1)?.id ?? 0) + 1, seat: index, text, at: now };
+    return { ...room, chat: [...chat, line].slice(-CHAT_KEEP) };
+  }
 
   if (msg.t === 'pick') {
     if (room.game) return 'Игра уже идёт';

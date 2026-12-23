@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
+import { ChatBox } from './ChatBox';
 import { type ClientMsg, createRoom, normalizeCode, type PublicRoom, roomLink, saveName, savedName, type Status } from '../net/online';
 
 /** Вход в игру по сети: имя, новая комната или код друга. */
@@ -166,6 +167,9 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
         <p className="hint">Игру начнёт хозяин комнаты 👑</p>
       )}
       {host && !ready && <p className="hint">Нужен Роман и ещё хотя бы одна держава. Остальными правит компьютер.</p>}
+      <div className="lobby-chat">
+        <ChatBox room={room} you={you} send={send} />
+      </div>
       <button className="link" onClick={onLeave}>
         ← Выйти из комнаты
       </button>

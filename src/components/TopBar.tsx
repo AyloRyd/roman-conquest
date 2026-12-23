@@ -9,9 +9,11 @@ interface Props {
   onMenu: () => void;
   /** Чью державу показываем: в игре по сети — свою, даже когда ходит другой. */
   viewer?: FactionId | null;
+  /** Игра по сети: кнопка чата и сколько непрочитанных. */
+  chat?: { unread: number; onOpen: () => void };
 }
 
-export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
+export function TopBar({ game, onMenu, viewer = me(game), chat }: Props) {
   const online = game.players.length > 1;
   const f = viewer ?? me(game);
   const mine = f === me(game);
@@ -46,7 +48,13 @@ export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
           <span className="chip">📈 +{income(game, f)}</span>
         </div>
       </div>
-      <button className="menu-btn" aria-label="Меню" onClick={onMenu}>
+      {chat && (
+        <button className="menu-btn chat-btn" aria-label={`Чат, непрочитанных: ${chat.unread}`} onClick={chat.onOpen}>
+          💬
+          {chat.unread > 0 && <span className="badge">{chat.unread > 9 ? '9+' : chat.unread}</span>}
+        </button>
+      )}
+      <button className={chat ? 'menu-btn next' : 'menu-btn'} aria-label="Меню" onClick={onMenu}>
         <Icon name="menu" />
       </button>
     </header>

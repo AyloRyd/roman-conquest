@@ -9,6 +9,7 @@ export interface PublicRoom {
   scenario: ScenarioId;
   seats: { name: string; faction: FactionId | null; online: boolean; host: boolean }[];
   game: GameState | null;
+  chat: { id: number; seat: number; text: string; at: number }[];
 }
 
 export type ClientMsg =
@@ -16,7 +17,8 @@ export type ClientMsg =
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
-  | { t: 'skip' };
+  | { t: 'skip' }
+  | { t: 'chat'; text: string };
 
 type ServerMsg = { t: 'state'; room: PublicRoom; you: number } | { t: 'error'; text: string };
 

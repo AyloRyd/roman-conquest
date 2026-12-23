@@ -5,6 +5,7 @@ import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from '../game/texts';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 import type { ClientMsg, PublicRoom, Status } from '../net/online';
 import { BottomPanel } from './BottomPanel';
+import { ChatSheet } from './ChatBox';
 import { Chronicle, ChronicleList } from './Chronicle';
 import { GameMap } from './GameMap';
 import { Modal, type ModalProps } from './Modal';
@@ -31,7 +32,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   const names = Object.fromEntries(room.seats.filter((s) => s.faction).map((s) => [s.faction, s.name]));
 
   const [viewed, setViewed] = useState<RegionId | null>(null);
-  const [panel, setPanel] = useState<'menu' | 'log' | null>(null);
+  const [panel, setPanel] = useState<'menu' | 'log' | 'chat' | null>(null);
   const [bare, setBare] = useState(false);
   const [intro, setIntro] = useState(game.turn === 1 && game.current === 0);
   const [elba, setElba] = useState(false);
@@ -61,6 +62,21 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   useEffect(() => {
     if (error) say(`⚠️ ${error.text}`);
   }, [error, say]);
+  // чат: сколько не прочитано и всплывашка с новым сообщением, пока шторка закрыта
+  const lastChat = room.chat.at(-1)?.id ?? 0;
+  const [read, setRead] = useState(lastChat);
+  const chatOpen = panel === 'chat';
+  useEffect(() => {
+    if (chatOpen) setRead(lastChat);
+  }, [chatOpen, lastChat]);
+  const seenChat = useRef(lastChat);
+  useEffect(() => {
+    const line = room.chat.at(-1);
+    if (line && line.id > seenChat.current && line.seat !== you && !chatOpen) say(`💬 ${room.seats[line.seat]?.name ?? 'Игрок'}: ${line.text}`, [15]);
+    seenChat.current = lastChat;
+  }, [lastChat, room.chat, room.seats, you, chatOpen, say]);
+  const unread = room.chat.filter((line) => line.id > read && line.seat !== you).length;
+
   useEffect(() => {
     if (myTurn) say('🎺 Твой ход!', [40, 60, 40]);
     else setViewed(null);
@@ -120,7 +136,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
 
   return (
     <div className={bare ? 'app bare' : 'app'}>
-      {!bare && <TopBar game={game} viewer={mine} onMenu={() => setPanel('menu')} />}
+      {!bare && <TopBar game={game} viewer={mine} onMenu={() => setPanel('menu')} chat={{ unread, onOpen: () => setPanel('chat') }} />}
       <GameMap
         key={game.scenario}
         game={shown}
@@ -140,6 +156,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
         </aside>
       )}
       <Chronicle log={game.log} open={panel === 'log'} onClose={() => setPanel(null)} />
+      <ChatSheet room={room} you={you} send={send} open={chatOpen} onClose={() => setPanel(null)} />
       {status !== 'open' && <div className="net-status">📡 Связь пропала, переподключаемся…</div>}
       {modal && <Modal {...modal} />}
       {panel === 'menu' && (
