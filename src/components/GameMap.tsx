@@ -1,6 +1,6 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
-import { FACTIONS, REGION_IDS, REGIONS, UNIONS } from '../game/data';
+import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS } from '../game/data';
 import { canMarch, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
@@ -28,6 +28,10 @@ const Backdrop = memo(() => (
         <circle cx="10" cy="30" r="1.3" fill="#fff" />
         <circle cx="31" cy="12" r="1.1" fill="#fff" />
         <circle cx="36" cy="38" r="1.2" fill="#fff" />
+      </pattern>
+      {/* занятая чужими войсками земля: редкая тёмная штриховка поверх цвета хозяина */}
+      <pattern id="occupied" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="3" height="9" fill="#000" opacity=".16" />
       </pattern>
       <clipPath id="round" clipPathUnits="objectBoundingBox">
         <circle cx=".5" cy=".5" r=".5" />
@@ -82,11 +86,25 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
     // внутри союза границ нет: контур цвета заливки прячет их, внешний край даёт подложка ниже
     if (united(id)) return { stroke: FACTIONS.R.color, strokeWidth: 1.2 * z };
     if (own && game.mode === 'deploy' && game.reserve > 0) return { stroke: '#0d2c86', strokeWidth: 2.5 * z };
-    return { stroke: '#4a3a1a', strokeWidth: 1.4 * Math.max(z, 0.6) };
+    // граница провинций внутри государства — тонкая пунктирная; границы государств рисуются отдельно, толще
+    return { stroke: '#4a3a1a', strokeOpacity: 0.55, strokeWidth: 0.9 * Math.max(z, 0.6), strokeDasharray: `${4 * z} ${3 * z}` };
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур;
   // земли союза — первыми, чтобы граница с соседями осталась видна
   const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : united(id) ? -1 : 0);
+  const land = (id: RegionId) => (
+    <path
+      key={id}
+      className="land"
+      data-id={active.includes(id) ? id : undefined}
+      d={MAP.reg[id].d}
+      fill={FACTIONS[game.regions[id].owner].color}
+      // земли вне кампании — бледный фон
+      opacity={active.includes(id) ? 1 : 0.3}
+      pointerEvents={active.includes(id) ? undefined : 'none'}
+      {...outline(id)}
+    />
+  );
   return (
     <>
       {game.unions.map((union) => (
@@ -101,19 +119,19 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
       ))}
       {[...REGION_IDS]
         .sort((a, b) => rank(a) - rank(b))
-        .map((id) => (
-          <path
-            key={id}
-            className="land"
-            data-id={active.includes(id) ? id : undefined}
-            d={MAP.reg[id].d}
-            fill={FACTIONS[game.regions[id].owner].color}
-            // земли вне кампании — бледный фон
-            opacity={active.includes(id) ? 1 : 0.3}
-            pointerEvents={active.includes(id) ? undefined : 'none'}
-            {...outline(id)}
-          />
-        ))}
+        .filter((id) => rank(id) <= 0)
+        .map(land)}
+      {REGION_IDS.filter((id) => active.includes(id) && occupied(id, game.regions[id].owner)).map((id) => (
+        <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />
+      ))}
+      {Object.keys(STATES).map((state) => (
+        <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />
+      ))}
+      {/* выбранная земля и цели похода — поверх границ государств */}
+      {[...REGION_IDS]
+        .sort((a, b) => rank(a) - rank(b))
+        .filter((id) => rank(id) > 0)
+        .map(land)}
       <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />
       {isWinter(game) && active.includes('rus') && <Snow />}
     </>
@@ -143,6 +161,9 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
     scenario(game).view,
   );
   const k = view.unit;
+  // кружки войск: на обзорной карте мельче (земель много), при приближении — обычного размера
+  const viewW = Number(view.viewBox.split(' ')[2]);
+  const dot = Math.min(1, Math.max(0.55, 1 - ((viewW - 420) / 500) * 0.45));
   // ширина видимой части карты: 700 и шире — обзор, уже — приближение; шаг 0.05, чтобы не перерисовывать земли на каждый кадр
   const z = Math.round(Math.min(1, Math.max(0.3, Number(view.viewBox.split(' ')[2]) / 700)) * 20) / 20;
   const line = (a: RegionId, b: RegionId) => {
@@ -176,7 +197,8 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
                 key={id}
                 id={id}
                 region={game.regions[id]}
-                unit={k}
+                unit={k * dot}
+                label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
                 snow={id === 'rus' && isWinter(game)}
               />

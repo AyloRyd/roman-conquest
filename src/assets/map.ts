@@ -1,4 +1,5 @@
 import type { RegionId } from '../game/types';
 import raw from './map1800.json';
 
-export const MAP = raw as unknown as { land: string; lakes: string; reg: Record<RegionId, { d: string }> };
+/** states — контуры государств (Франция из пяти провинций — одна линия вокруг всех пяти). */
+export const MAP = raw as unknown as { land: string; lakes: string; reg: Record<RegionId, { d: string }>; states: Record<string, string> };

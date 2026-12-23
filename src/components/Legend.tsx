@@ -19,6 +19,9 @@ export function Legend({ game, names = {} }: { game: GameState; names?: Partial<
             {names[id] && <small> · {names[id]}</small>}
           </div>
         ))}
+        <div className="legend-occ">
+          <i /> занята чужими войсками
+        </div>
         {game.unions.map((id) => (
           <div key={id}>
             🦅 {UNIONS[id].name} · +{UNIONS[id].bonus}

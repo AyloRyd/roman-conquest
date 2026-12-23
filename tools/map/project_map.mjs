@@ -11,8 +11,12 @@ const out={W,H,land:path(topo.feature(l,l.objects.land)),reg:{}};
 const fc=JSON.parse(fs.readFileSync('tools/map/regions1800.geojson'));
 for(const f of fc.features){
   if(f.id==='lakes'){out.lakes=path(f);continue;}
+  if(f.id.startsWith('state:')){(out.states??={})[f.id.slice(6)]=path(f);continue;}
   const a=d3.geoArea(f); if(a>2*Math.PI) console.error('WINDING?',f.id,a);
-  out.reg[f.id]={d:path(f),c:path.centroid(f).map(Math.round)};
+  // кружок с войсками — в центре самой большой части земли, а не всех островов разом
+  const parts=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
+  const big=parts.reduce((a,b)=>path.area(b)>path.area(a)?b:a);
+  out.reg[f.id]={d:path(f),c:path.centroid(big).map(Math.round)};
 }
 fs.writeFileSync('src/assets/map1800.json',JSON.stringify(out));
 console.log(JSON.stringify(Object.fromEntries(Object.entries(out.reg).map(([k,v])=>[k,v.c]))),'size',JSON.stringify(out).length);

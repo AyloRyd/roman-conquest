@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
-import { BALANCE, NEIGHBORS, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
-import { canMarch, fleetLost, goalsTaken, income, marchSize, me, neighbors, newGame, ownedBy, reduce, year } from './engine';
+import { BALANCE, NEIGHBORS, occupied, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
+import { canMarch, fleetLost, goalsTaken, income, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 
 describe('правила', () => {
-  it('начинается с одной Франции', () => {
+  it('начинается с Франции и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R')).toEqual(['fra']);
+    expect(ownedBy(s, 'R')).toEqual(['fra', 'nmd', 'bre', 'gui', 'blg', 'rhl', 'als', 'bur', 'pie']);
     expect(s.reserve).toBe(income(s));
   });
 
@@ -90,8 +90,8 @@ describe('правила', () => {
     const s = newGame(1);
     for (const id of REGION_IDS) s.regions[id] = { owner: 'R', troops: 5 };
     s.regions.spa = { owner: 'ESP', troops: 1 };
-    s.regions.fra.troops = 90;
-    expect(play(s, { type: 'mode', mode: 'march' }, tap('fra'), tap('spa'))).toMatchObject({ over: true, dialog: 'victory' });
+    s.regions.gui.troops = 90;
+    expect(play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('spa'))).toMatchObject({ over: true, dialog: 'victory' });
   });
 });
 
@@ -101,8 +101,10 @@ function botGame(seed: number) {
   const act = (a: Action) => (s = reduce(s, a));
   const foes = (id: RegionId) =>
     NEIGHBORS[id].filter((n) => s.regions[n].owner !== 'R').sort((a, b) => s.regions[a].troops - s.regions[b].troops);
-  for (let turn = 0; turn < 80 && !s.over; turn++) {
-    const threat = Math.max(0, ...foes('fra').map((id) => s.regions[id].troops));
+  for (let turn = 0; turn < 140 && !s.over; turn++) {
+    // угроза Парижу: враги рядом с ним и рядом с его соседями (Париж теперь окружён своими провинциями)
+    const near = [...new Set((['fra', ...NEIGHBORS.fra] as RegionId[]).flatMap((id) => foes(id)))];
+    const threat = Math.max(0, ...near.map((id) => s.regions[id].troops));
     while (s.step !== 1) act({ type: 'cycleAmount' });
     while (s.reserve > 0 && s.regions.fra.troops < threat + 3) act(tap('fra'));
     if (s.reserve > 0) {
@@ -133,7 +135,7 @@ it('баланс: бот выигрывает не всегда, но регул
   console.log(`доля побед бота: ${Math.round(rate * 100)}%`);
   expect(rate).toBeGreaterThan(0.2);
   expect(rate).toBeLessThan(0.7);
-}, 60_000);
+}, 240_000);
 
 describe('Египетский поход', () => {
   const march = (s: GameState, from: RegionId, to: RegionId) => play(s, { type: 'mode', mode: 'march' }, tap(from), tap(to));
@@ -278,5 +280,37 @@ describe('мелочи интерфейса', () => {
     expect(year(newGame(1))).toBe(1800);
     expect(year({ ...newGame(1), turn: 5 })).toBe(1801);
     expect(year(newGame(1, 'egypt'))).toBe(1798);
+  });
+});
+
+describe('провинции и государства', () => {
+  it('старая партия на 30 землях продолжается на новой карте', () => {
+    const s = newGame(1);
+    const old = structuredClone(s) as unknown as { regions: Record<string, { owner: string; troops: number }> };
+    for (const id of ['blg', 'rhl', 'als', 'bur', 'nmd', 'bre', 'gui', 'pie', 'ven', 'flo', 'rom', 'boh', 'hun', 'ill', 'buk', 'gre', 'bul', 'ser', 'bos', 'alb', 'wal', 'mol', 'mes', 'and', 'cat', 'ara', 'gal', 'nor', 'ice', 'fin', 'wes', 'thu', 'bad', 'wur', 'mec', 'frk'])
+      delete old.regions[id];
+    old.regions.bal = { owner: 'R', troops: 9 };
+    old.regions.rhe = { owner: 'NEU', troops: 6 };
+    const after = migrate(old as unknown as GameState);
+    expect(REGION_IDS.every((id) => after.regions[id])).toBe(true);
+    expect(after.regions.gre.owner).toBe('R');
+    expect(after.regions.bul).toEqual({ owner: 'R', troops: 9 });
+    expect(after.regions.wes).toEqual({ owner: 'NEU', troops: 6 });
+    expect('bal' in after.regions).toBe(false);
+  });
+
+  it('целое чужое государство даёт рекрутов за каждую провинцию', () => {
+    const s = newGame(1);
+    const before = income(s);
+    for (const id of ['spa', 'and', 'cat', 'ara', 'gal'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 1 };
+    const lands = 1 + 1 + 1 + 1 + 1;
+    expect(income(s)).toBe(before + lands + 5 * BALANCE.stateBonus);
+  });
+
+  it('занятая земля — у неё другой законный хозяин', () => {
+    const s = newGame(1);
+    expect(occupied('ita', s.regions.ita.owner)).toBe(true); // Милан под австрийцами
+    expect(occupied('ven', s.regions.ven.owner)).toBe(false); // Венеция — Австрия
+    expect(occupied('pie', s.regions.pie.owner)).toBe(true); // Пьемонт под французами
   });
 });

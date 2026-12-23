@@ -135,3 +135,6 @@
     animation: none;
   }
 }
+.legend .legend-occ i {
+  background: repeating-linear-gradient(45deg, #9b8e6b 0 2px, #e7dcc0 2px 5px);
+}

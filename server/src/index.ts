@@ -1,6 +1,7 @@
 // Сервер игры по сети: Cloudflare Worker и по одному Durable Object на комнату.
 // Комната хранит партию и гоняет тот же движок, что и браузер: ходы проверяются здесь, а не у игроков.
 import { DurableObject } from 'cloudflare:workers';
+import { migrate } from '../../src/game/engine';
 import type { ScenarioId } from '../../src/game/types';
 import { type ClientMsg, createRoom, handle, publicRoom, type Room as RoomState, type ServerMsg } from './room';
 
@@ -115,7 +116,11 @@ export class Room extends DurableObject<Env> {
     else await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
   }
 
-  private load = () => this.ctx.storage.get<RoomState>('room');
+  private load = async () => {
+    const room = await this.ctx.storage.get<RoomState>('room');
+    // партии, начатые до раздела на провинции, продолжаются на новой карте
+    return room?.game ? { ...room, game: migrate(room.game) } : room;
+  };
 
   private async save(room: RoomState) {
     await this.ctx.storage.put({ room, touched: Date.now() });

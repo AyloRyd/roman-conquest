@@ -8,6 +8,8 @@ const pwa = () =>
     registerType: 'autoUpdate',
     injectRegister: 'script',
     includeAssets: ['icon-180.png'],
+    // карта провинций большая: пусть она тоже работает без сети
+    workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 },
     manifest: {
       name: 'Роман: Завоевание Европы',
       short_name: 'Роман',

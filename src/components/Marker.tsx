@@ -10,9 +10,11 @@ interface Props {
   unit: number;
   dim: boolean;
   snow: boolean;
+  /** Подпись земли: только при приближении, на обзоре их слишком много. */
+  label: boolean;
 }
 
-export function Marker({ id, region, unit: k, dim, snow }: Props) {
+export function Marker({ id, region, unit: k, dim, snow, label: showName }: Props) {
   const { name, pos } = REGIONS[id];
   const { dark } = FACTIONS[region.owner];
   const portrait = id === CAPITAL && region.owner === 'R';
@@ -59,7 +61,7 @@ export function Marker({ id, region, unit: k, dim, snow }: Props) {
           ❄️
         </text>
       )}
-      {k < 1.9 && (
+      {showName && (
         <text className="marker-name" y={outer + label * 1.25} textAnchor="middle" fontSize={label} strokeWidth={3 * k}>
           {name}
         </text>

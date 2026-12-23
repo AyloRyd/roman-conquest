@@ -1,4 +1,4 @@
-import { REGION_IDS } from './data';
+import { migrate } from './engine';
 import type { GameState, ScenarioId } from './types';
 
 // v2: 29 земель, союзы и Египетский поход — старые сохранения не подходят
@@ -20,10 +20,11 @@ export const saveGame = (s: GameState) =>
 export const loadGame = (): GameState | null =>
   attempt(() => {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as GameState | null;
-    const valid = s && REGION_IDS.every((id) => s.regions[id]) && Array.isArray(s.unions) && Array.isArray(s.stories) && s.scenario;
+    const valid = s && s.regions && Array.isArray(s.unions) && Array.isArray(s.stories) && s.scenario;
     // сохранения до игры на нескольких: один игрок, Роман
     const solo: Partial<GameState> = { players: ['R'], current: 0, out: [], winner: null };
-    return valid && !s.over ? { ...solo, ...s, notice: null } : null;
+    // сохранения до раздела на провинции: новые земли достаются хозяевам старых
+    return valid && !s.over ? migrate({ ...solo, ...s, notice: null } as GameState) : null;
   }, null);
 
 export const loadBest = (scenario: ScenarioId) => attempt(() => Number(localStorage.getItem(BEST_KEY[scenario])) || null, null);

@@ -1,6 +1,6 @@
-import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS } from './data';
+import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS } from './data';
 import { EGYPT_EVENTS, EVENTS, STORY, VICTORY_QUOTES } from './texts';
-import type { Action, FactionId, GameState, LogKind, RegionId, ScenarioId, UnionId } from './types';
+import type { Action, FactionId, GameState, LogKind, RegionId, RegionState, ScenarioId, UnionId } from './types';
 
 /* ---------- чтение состояния ---------- */
 
@@ -40,10 +40,15 @@ export function income(s: GameState, f: FactionId = me(s)) {
     return B.egyptBase + east + (fleetLost(s) ? 0 : B.egyptConvoy);
   }
   return (
-    mine.reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome) + s.unions.reduce((sum, id) => sum + UNIONS[id].bonus, 0)
+    mine.reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome) +
+    s.unions.reduce((sum, id) => sum + UNIONS[id].bonus, 0) +
+    conquered(s, f).reduce((sum, state) => sum + STATES[state].parts.length * B.stateBonus, 0)
   );
 }
 /** Союз, в который входит земля. */
+/** Чужие государства, которые держава взяла целиком: за каждое — бонус к рекрутам. */
+export const conquered = (s: GameState, f: FactionId) =>
+  Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
 export const canMarch = (s: GameState, id: RegionId) =>
   s.regions[id].owner === me(s) && s.regions[id].troops > 1 && !s.acted.includes(id);
@@ -316,7 +321,8 @@ function enemiesTurn(s: GameState) {
     if (!mine.length) continue;
     const border = mine.filter((id) => neighbors(s, id).some(human));
     const pool = border.length ? border : [...mine];
-    if (coalition) for (const id of pool) at(id).troops += B.coalitionTroops;
+    // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
+    if (coalition) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
     let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * B.aiIncome) + (faction === 'GBR' ? 1 : 0);
     while (recruits-- > 0) {
@@ -356,7 +362,7 @@ function enemiesTurn(s: GameState) {
 
   for (const id of lands(s)) {
     const land = at(id);
-    if (land.owner === 'NEU' && s.turn % 2 === 0) land.troops++;
+    if (land.owner === 'NEU' && s.turn % B.neutralEvery === 0) land.troops++;
     // слишком большие вражеские армии голодают
     if (!isHuman(s, land.owner) && land.troops > B.supplyLimit) land.troops -= Math.ceil((land.troops - B.supplyLimit) * B.starvation);
   }
@@ -495,4 +501,30 @@ export function reduce(state: GameState, action: Action): GameState {
       break;
   }
   return s;
+}
+
+/** Из какой старой земли выросла новая провинция (до раздела на 60 земель). */
+const PARENT: Record<string, string> = {
+  nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
+  ven: 'ita', flo: 'ita', rom: 'ita',
+  boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
+  bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
+  mes: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa',
+  nor: 'den', ice: 'den', fin: 'swe',
+  wes: 'rhe', thu: 'rhe', bad: 'rhe', wur: 'rhe', mec: 'han', frk: 'bav',
+};
+
+/** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */
+export function migrate(s: GameState): GameState {
+  if (REGION_IDS.every((id) => s.regions[id])) return s;
+  const old = s.regions as Record<string, RegionState>;
+  const start = startingRegions();
+  const regions = {} as Record<RegionId, RegionState>;
+  for (const id of REGION_IDS) {
+    const parent = old[id] ?? old[PARENT[id]];
+    // войска старой земли остаются на ней; у исчезнувших земель (Балканы, Германия) их забирает первая наследница
+    const heir = !old[id] && (id === 'bul' || id === 'wes');
+    regions[id] = parent ? { owner: parent.owner, troops: old[id] || heir ? parent.troops : start[id].troops } : start[id];
+  }
+  return { ...s, regions, selected: null, viewed: null, acted: s.acted.filter((id) => regions[id]) };
 }
