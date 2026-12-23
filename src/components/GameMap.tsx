@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
-import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS } from '../game/data';
-import { canMarch, home, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
+import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
+import { canMarch, frozen, home, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { Icon } from './Icon';
@@ -44,7 +44,7 @@ const Backdrop = memo(() => (
 
 /** Падающий снег над Россией: гуще всего над ней и тает к соседям. Только для красоты — зима бьёт одну Россию. */
 const Snow = memo(() => {
-  const rus = MAP.reg.rus.d;
+  const rus = WINTER_LANDS.map((id) => MAP.reg[id].d).join('');
   // маска: сама Россия плюс кольца вокруг всё прозрачнее — снег плавно сходит на нет
   const rings = [
     [140, 0.12],
@@ -104,6 +104,10 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
       {...outline(id)}
     />
   );
+  // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
+  const hatch = (id: RegionId) =>
+    active.includes(id) &&
+    occupied(id, game.regions[id].owner) && <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />;
   return (
     <>
       {game.unions.map((union) => (
@@ -120,9 +124,7 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
         .sort((a, b) => rank(a) - rank(b))
         .filter((id) => rank(id) <= 0)
         .map(land)}
-      {REGION_IDS.filter((id) => active.includes(id) && occupied(id, game.regions[id].owner)).map((id) => (
-        <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />
-      ))}
+      {REGION_IDS.filter((id) => rank(id) <= 0).map(hatch)}
       {/* пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются */}
       {Object.entries(MAP.inner).map(([state, d]) => (
         <path key={'in' + state} d={d} fill="none" stroke="#4a3a1a" strokeOpacity={0.7} strokeWidth={1.1 * Math.max(z, 0.6)} strokeDasharray={`${4 * z} ${3 * z}`} pointerEvents="none" />
@@ -134,9 +136,9 @@ const Lands = memo(({ game, z }: { game: GameState; z: number }) => {
       {[...REGION_IDS]
         .sort((a, b) => rank(a) - rank(b))
         .filter((id) => rank(id) > 0)
-        .map(land)}
+        .flatMap((id) => [land(id), hatch(id)])}
       <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />
-      {isWinter(game) && active.includes('rus') && <Snow />}
+      {isWinter(game) && active.some((id) => WINTER_LANDS.includes(id)) && <Snow />}
     </>
   );
 });
@@ -204,7 +206,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
                 label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
                 capital={id === home(game)}
-                snow={id === 'rus' && isWinter(game)}
+                snow={frozen(game, id)}
               />
             ))}
           </>

@@ -114,10 +114,10 @@ for k, g in order:
 
 
 # ---------- hand-corrected 1800 borders, following real rivers ----------
-import heapq
+import heapq, random
 from collections import defaultdict
-def _rivers():
-    adj=defaultdict(list); B=box(3,43,33,57); ends=[]
+def _rivers(B=box(3,43,33,57)):
+    adj=defaultdict(list); ends=[]
     for fn in ('ne_10m_rivers_lake_centerlines','ne_10m_rivers_europe'):
         for f in json.load(open(H+'/'+fn+'.geojson'))['features']:
             if not f['geometry']: continue
@@ -505,11 +505,12 @@ take('val', RG('Spain', 'Valenciana', 'Islas Baleares'), 'spa')
 # Castile: the Old one with the Basque lands and Navarre, Extremadura, and the New one around Madrid
 take('ocs', RG('Spain', 'Castilla y León', 'Cantabria', 'La Rioja', 'País Vasco', 'Foral de Navarra'), 'spa')
 take('ext', RG('Spain', 'Extremadura'), 'spa')
-# Anatolia by hand: the west with Constantinople, the middle with Angora and Cilicia, the east with Trebizond and Erzurum
+# Anatolia by hand: the west with Constantinople, the middle with Angora and Trebizond, the east with Erzurum
 ANA_W = smooth([(31.6, 43), (31.75, 41.2), (31.95, 40.7), (31.45, 40.3), (31.6, 39.8), (31.15, 39.3), (31.35, 38.8), (31.05, 38.4), (31.5, 37.9), (31.85, 37.4), (31.7, 37.0), (32.15, 36.5), (32.2, 35.6), (32.0, 34)], 2)
-ANA_E = smooth([(38.8, 43), (38.65, 40.9), (38.3, 40.5), (38.55, 40.0), (38.1, 39.5), (38.35, 39.0), (37.95, 38.6), (38.2, 38.1), (37.85, 37.7), (38.05, 37.2), (37.9, 36.6), (38.0, 34)], 2)
-take('arm', Polygon(ANA_E + [(48, 34), (48, 44), (38.8, 44)]).buffer(0), 'ott')
-take('ana', Polygon(ANA_W + ANA_E[::-1]).buffer(0), 'ott')
+# from the coast by Georgia down to the gulf of Alexandretta, where Syria begins
+ANA_E = smooth([(42.24, 41.76), (41.89, 41.31), (41.02, 40.68), (40.12, 40.27), (39.23, 40.05), (38.64, 39.69), (38.2, 39.22), (37.82, 38.21), (37.32, 37.66), (36.64, 37.15), (36.09, 36.88), (35.69, 36.67)], 2)
+take('arm', Polygon(ANA_E + [(36.2, 34), (48, 34), (48, 44), (ANA_E[0][0], 44)]).buffer(0), 'ott')
+take('ana', Polygon(ANA_W + [(36, 34), (45, 44), (31.6, 44)]).buffer(0), 'ott')
 take('gal', RG('Spain', 'Galicia', 'Asturias'), 'spa')
 take('and', RG('Spain', 'Andalucía', 'Murcia'), 'spa')
 # Denmark-Norway and Sweden-Finland
@@ -530,6 +531,50 @@ take('fin', box(21.4, 59.5, 26.4, 64.6), 'swe', 'den')
 take('swe', C('Sweden').buffer(0.05).intersection(NORTH), 'den')
 take('nor', NORTH.intersection(box(4, 57.95, 26, 72)), 'den')
 take('rus', box(24.6, 59.9, 33, 72), 'swe', 'den')
+# Russia in five by hand: the Don with the Caucasus, the Urals and beyond, Petersburg with the north, the Volga; Moscow keeps the middle
+DON_N = smooth([(37.0, 49.9), (39.0, 49.9), (39.9, 50.0), (40.6, 50.4), (41.5, 50.2), (42.3, 50.6), (43.1, 50.1), (43.8, 49.5), (43.8, 48.8), (44.3, 48.0),
+                (45.2, 47.7), (46.0, 47.2), (46.6, 46.6), (47.2, 45.9), (47.7, 45.2), (49.5, 44.4)], 2)
+URAL_W = smooth([(60, 50.9), (54.5, 51.0), (53.2, 51.05), (52.3, 51.3), (51.9, 51.7), (52.4, 52.2), (52.8, 52.9), (53.1, 53.8), (52.6, 54.6),
+                 (53.0, 55.3), (53.3, 56.2), (53.6, 57.1), (52.4, 57.8), (51.9, 58.6), (52.2, 59.5), (53.4, 60.3), (55.6, 61.5), (57.8, 62.5), (59.2, 64.5), (62, 66.5), (65.5, 68.8), (67, 70), (67, 81)], 2)
+NORTH_S = smooth([(26.0, 56.1), (27.5, 56.1), (29.0, 56.55), (30.2, 56.9), (31.5, 57.2), (32.6, 57.65), (33.9, 57.85), (35.0, 58.3), (36.3, 58.55), (37.6, 58.95),
+                  (38.9, 58.8), (40.2, 59.0), (41.5, 58.85), (43.0, 59.1), (44.4, 58.8), (46.0, 59.0), (47.6, 58.95), (49.2, 59.35), (50.8, 59.2), (54, 59.5)], 2)
+VOLGA_W = smooth([(42.3, 49.8), (42.3, 50.7), (42.9, 51.3), (42.7, 52.0), (43.2, 52.7), (42.8, 53.4), (43.3, 54.1), (42.9, 54.9), (43.3, 55.6), (42.6, 56.2),
+                  (42.9, 56.9), (43.7, 57.5), (44.4, 58.2), (44.6, 59.8)], 2)
+take('don', Polygon(DON_N + [(49.5, 40), (36, 40), (36, 49.9)]).buffer(0), 'rus')
+take('ura', Polygon(URAL_W + [(190, 81), (190, 40), (60, 40)]).buffer(0), 'rus')
+take('spb', Polygon(NORTH_S + [(70, 59.5), (70, 82), (20, 82), (20, 59.75), (26, 59.75)]).buffer(0), 'rus')
+take('ost', box(21, 57.5, 24.3, 59.4), 'rus', 'spb')  # the Moon Sound islands
+# Petersburg with Novgorod, Pskov and Olonets apart from Archangel, Kola and Vologda
+ARH_W = smooth([(28, 63.35), (30.8, 63.15), (32.2, 62.85), (33.3, 63.05), (34.6, 62.75), (35.7, 62.6), (36.4, 62.0), (37.3, 61.5), (37.2, 60.9), (37.9, 60.4), (37.8, 59.8), (38.6, 59.4), (38.5, 58.2)], 2)
+take('arh', Polygon(ARH_W + [(70, 58.2), (70, 82), (20, 82), (20, 63.35)]).buffer(0), 'spb')
+take('vol', Polygon(VOLGA_W + [(54, 59.8), (54, 51.6), (60, 51.6), (60, 43), (42.3, 43)]).buffer(0), 'rus')
+# the lines inside Ukraine and White Russia follow the rivers; where there is none, a line is bent at random (the same every time)
+def ragged(pts, seed, n=3, amp=0.16):
+    rnd = random.Random(seed)
+    for _ in range(n):
+        out = [pts[0]]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            d = rnd.uniform(-amp, amp)
+            out += [((x0 + x1) / 2 - (y1 - y0) * d, (y0 + y1) / 2 + (x1 - x0) * d), (x1, y1)]
+        pts = out
+    return pts
+ADJ_, NODES, ARR = _rivers(box(24, 43, 44, 58))
+def stream(a, b):
+    return list(LineString(river(a, b)).simplify(0.035).coords)
+# Ukraine in four: New Russia with the Crimea (the Synyukha, Tyasmyn, Orel and Donets), the Sloboda around Kharkov (the Vorskla),
+# the left bank of the Dnieper and the right one
+STEPPE = ragged([(27.8, 47.85), (28.9, 47.95), (29.5, 48.12), (30.1, 47.98), (30.83, 48.08)], 1) + stream((30.85, 48.10), (30.95, 48.95)) \
+    + ragged([(31.0, 49.0), (31.5, 48.78), (31.9, 48.86)], 2) + stream((31.95, 48.87), (32.75, 49.28)) + stream((32.95, 49.17), (34.30, 48.90)) \
+    + stream((34.45, 48.85), (36.2, 49.38)) + ragged([(36.25, 49.36), (36.6, 49.1), (37.0, 49.22), (37.35, 49.12)], 3) + stream((37.4, 49.1), (39.9, 48.57)) + [(41, 48.5)]
+SLOBODA = ragged([(34.3, 53), (34.1, 51.9), (34.45, 51.3), (34.25, 50.9), (34.75, 50.6), (34.9, 50.35)], 4) + stream((34.95, 50.25), (34.32, 48.92)) + [(34.2, 48.5)]
+DNIEPER = ragged([(30.9, 53), (30.6, 52.2), (30.75, 51.7), (30.58, 51.25)], 5) + stream((30.52, 51.15), (33.4, 49.05)) + [(33.6, 48.6)]
+take('nov', Polygon(STEPPE + [(41, 43), (27.8, 43)]).buffer(0), 'ukr')
+take('slo', Polygon(SLOBODA + [(41, 48.5), (41, 53)]).buffer(0), 'ukr')
+take('lev', Polygon(DNIEPER + [(36, 48.6), (36, 53)]).buffer(0), 'ukr')
+# White Russia in two along the Berezina: Minsk and Grodno in the west, Vitebsk and Mogilev in the east
+BEL_E = ragged([(28.0, 56.9), (28.3, 56.1), (28.6, 55.65), (28.35, 55.25), (28.3, 54.95)], 6) + stream((28.3, 54.85), (30.2, 52.62)) \
+    + ragged([(30.22, 52.55), (30.0, 52.2), (30.35, 51.8), (30.2, 51.4), (30.4, 50.8)], 7)
+take('vit', Polygon(BEL_E + [(34, 50.8), (34, 56.9)]).buffer(0), 'bel')
 # Germany: Mecklenburg, Thuringia, Baden, Wurttemberg, Franconia; the rest of the small states is Westphalia
 # Baden and Wurttemberg: the border of 1810-1945 from Lake Constance to the Main, drawn between the towns of either side
 # (checked against them below); Hohenzollern in the middle counts as Wurttemberg
@@ -557,6 +602,39 @@ take('wur', RG('Germany', 'Baden-Württemberg').intersection(WURT), 'rhe')
 take('bad', RG('Germany', 'Baden-Württemberg'), 'rhe')
 take('bav', RG('Germany', 'Bayern'), 'rhe')
 take('frk', FRANK, 'bav')
+# Prussia in five by hand: Silesia, Pomerania, West Prussia with Danzig, East Prussia; Brandenburg keeps the rest
+SIL_N = ragged([(14.55, 50.7), (14.6, 51.35), (14.8, 51.62), (15.0, 51.78), (15.12, 51.98), (15.5, 52.08), (15.9, 52.10), (17.0, 52.3)], 11, amp=0.12)
+POM_S = ragged([(12.6, 53.70), (13.2, 53.70), (13.7, 53.52), (14.1, 53.42), (14.35, 53.18), (14.65, 53.03), (15.15, 53.05), (15.6, 53.15), (16.1, 53.32), (16.45, 53.5), (16.85, 53.6)], 12, amp=0.12)
+POM_E = ragged([(16.85, 53.6), (16.95, 53.95), (17.35, 54.12), (17.55, 54.35), (17.95, 54.5), (18.0, 55.1)], 13, amp=0.12)
+VISTULA = ragged([(19.7, 55.0), (19.62, 54.4), (19.72, 54.15), (19.5, 53.92), (19.35, 53.68), (19.62, 53.45), (19.8, 53.2), (19.75, 52.6)], 15, amp=0.12)
+take('sil', Polygon(SIL_N + [(19.6, 52.3), (19.6, 49.3), (14.55, 49.3)]).buffer(0), 'pru')
+take('epr', Polygon(VISTULA + [(24, 52.6), (24, 56.5), (19.7, 56.5)]).buffer(0), 'pru')
+take('pom', Polygon(POM_S + POM_E[1:] + [(12.6, 55.1)]).buffer(0), 'pru')
+take('wpr', box(16.85, 52.3, 20.5, 55.2), 'pru')
+# Norway in three: Trondheim with the north, Bergen with the west coast; Christiania keeps the south-east
+TRO_S = ragged([(3, 62.3), (6.0, 62.35), (7.2, 62.15), (8.2, 62.3), (9.2, 62.2), (10.3, 62.45), (11.2, 62.25), (12.5, 62.2), (33, 62.2)], 21, amp=0.1)
+BER_E = ragged([(8.2, 62.6), (8.1, 61.9), (8.0, 61.4), (7.6, 60.9), (7.5, 60.4), (7.2, 59.8), (7.1, 59.2), (6.7, 58.8), (6.5, 58.3), (6.3, 57.5)], 22, amp=0.12)
+take('tro', Polygon(TRO_S + [(33, 74), (3, 74)]).buffer(0), 'nor')
+take('ber', Polygon(BER_E + [(3, 57.5), (3, 62.6)]).buffer(0), 'nor')
+# Sweden in four: Norrland, Gotaland with Swedish Pomerania, Svealand; Stockholm keeps Uppland and Sodermanland
+NRL_S = ragged([(10.5, 61.65), (12.6, 61.6), (13.6, 61.75), (14.6, 61.6), (15.4, 61.35), (15.8, 60.95), (16.2, 60.6), (16.8, 60.42), (17.4, 60.55), (18.6, 60.9)], 23, amp=0.12)
+GOT_N = ragged([(10.5, 59.15), (11.9, 59.25), (12.6, 59.05), (13.2, 58.85), (14.0, 58.75), (14.6, 58.7), (15.2, 58.85), (16.0, 58.95), (16.5, 58.72), (17.0, 58.58), (17.8, 58.4), (20, 58.3)], 24, amp=0.12)
+STO_W = ragged([(16.8, 60.6), (16.6, 60.1), (16.25, 59.75), (16.2, 59.35), (16.0, 58.9)], 25, amp=0.12)
+take('nrl', Polygon(NRL_S + [(18.6, 62), (26, 65), (26, 70), (10.5, 70)]).buffer(0), 'swe')
+take('got', Polygon(GOT_N + [(20, 53), (10.5, 53)]).buffer(0), 'swe')
+take('sve', Polygon(STO_W + [(16.0, 58.0), (10.5, 58.0), (10.5, 62.5), (16.8, 62.5)]).buffer(0), 'swe')
+# Finland in three: Ostrobothnia with Lapland, Savolax with Karelia; Abo keeps the south-west
+OUL_S = ragged([(19.5, 61.95), (21.8, 62.1), (22.8, 62.35), (23.9, 62.7), (24.9, 63.2), (25.8, 63.6), (27.0, 63.75), (28.2, 63.6), (29.4, 63.55), (33, 63.6)], 26, amp=0.12)
+SAV_W = ragged([(24.9, 63.5), (25.3, 62.8), (25.6, 62.3), (25.8, 61.7), (26.2, 61.2), (26.4, 60.8), (26.5, 60.3), (26.5, 59.3)], 27, amp=0.12)
+take('oul', Polygon(OUL_S + [(33, 71), (19.5, 71)]).buffer(0), 'fin')
+take('sav', Polygon(SAV_W + [(33, 59.3), (33, 64.5), (24.9, 64.5)]).buffer(0), 'fin')
+# the Kingdom of Naples in four: Sicily, Apulia, Calabria; Naples keeps Campania and the Abruzzi
+SICILY = unary_union([q for q in getattr(out['nap'], 'geoms', [out['nap']]) if q.centroid.y < 38.8 and q.centroid.x < 15.6])
+APU_W = ragged([(15.0, 42.6), (15.05, 41.8), (15.1, 41.45), (15.4, 41.1), (15.8, 40.95), (16.2, 40.75), (16.55, 40.55), (16.8, 40.35), (17.0, 39.9)], 28, amp=0.12)
+CAL_N = ragged([(15.0, 39.95), (15.75, 40.02), (16.0, 40.2), (16.3, 40.32), (16.6, 40.55), (17.2, 40.6)], 29, amp=0.12)
+take('sic', SICILY.buffer(0.001), 'nap')
+take('apu', Polygon(APU_W + [(19.5, 39.5), (19.5, 42.6)]).buffer(0), 'nap')
+take('cal', Polygon(CAL_N + [(19, 40.6), (19, 37), (15.0, 37)]).buffer(0), 'nap')
 out['wes'] = out.pop('rhe')
 for k in list(out):
     if out[k].area < 0.01:
@@ -667,7 +745,8 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'ven':{'Padua':(11.88,45.41),'Verona':(10.99,45.44)},'flo':{'Florence':(11.25,43.77)},'rom':{'Rome':(12.5,41.9),'Ancona':(13.5,43.6)},
  'ned':{'Breda':(4.78,51.59),'Eindhoven':(5.47,51.44),'Nijmegen':(5.86,51.84),'Middelburg':(3.61,51.5),'Groningen':(6.56,53.2),'Amsterdam':(4.88,52.35)},
  'ppl':{'Warsaw':(20.98,52.23),'Bialystok':(23.16,53.13),'Suwalki':(22.93,54.1),'Marijampole':(23.35,54.56),'Czestochowa':(19.12,50.8),'Poznan':(16.93,52.41),'Kalisz':(18.09,51.76),'Bydgoszcz':(18.0,53.12),'Torun':(18.6,53.01),'Plock':(19.7,52.55)},
- 'pru':{'Memel':(21.17,55.7),'Breslau':(17.03,51.11),'Danzig':(18.65,54.35),'Konigsberg':(20.5,54.7),'Allenstein':(20.48,53.78),'Glogau':(16.08,51.66),'Berlin':(13.4,52.52),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
+ 'epr':{'Memel':(21.17,55.7),'Konigsberg':(20.5,54.7),'Allenstein':(20.48,53.78)},'sil':{'Breslau':(17.03,51.11),'Glogau':(16.08,51.66)},'wpr':{'Danzig':(18.62,54.3),'Marienwerder':(18.93,53.74)},'pom':{'Stettin':(14.62,53.45),'Koslin':(16.18,54.15)},
+ 'pru':{'Frankfurt':(14.5,52.35),'Magdeburg':(11.7,52.1),'Berlin':(13.4,52.52),'Dortmund':(7.46,51.51),'Emden':(7.25,53.38),'Bielefeld':(8.53,52.02),'Ansbach':(10.57,49.3),'Wesel':(6.65,51.67)},
  'apo':{'Krakow':(19.94,50.065),'Lublin':(22.57,51.25),'Siedlce':(22.27,52.17),'Radom':(21.15,51.4),'Kielce':(20.63,50.87),'Zamosc':(23.25,50.72),'Sandomierz':(21.75,50.68)},
  'ega':{'Ternopil':(25.6,49.55),'Lviv':(24.03,49.84),'Stanislau':(24.71,48.92)},'mor':{'Brno':(16.61,49.2),'Olomouc':(17.25,49.6),'Opava':(17.9,49.9)},'svk':{'Bratislava':(17.11,48.2),'Kosice':(21.26,48.72)},
  'por':{'Lisbon':(-9.13,38.78),'Santarem':(-8.68,39.24),'Setubal':(-8.85,38.55)},'opo':{'Porto':(-8.55,41.17),'Braga':(-8.42,41.55),'Coimbra':(-8.42,40.2)},'ale':{'Evora':(-7.9,38.57),'Beja':(-7.86,38.0),'Faro':(-7.95,37.1)},
@@ -676,7 +755,7 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'aut':{'Vienna':(16.37,48.21),'Innsbruck':(11.4,47.26),'Linz':(14.29,48.31)},'boh':{'Prague':(14.42,50.08)},
  'hun':{'Budapest':(19.04,47.5),'Komarno':(18.12,47.8),'Oradea':(21.93,47.06),'Arad':(21.32,46.18),'Timisoara':(21.23,45.75),'Baia Mare':(23.57,47.66),'Novi Sad':(19.8,45.35),'Uzhhorod':(22.35,48.6),'Debrecen':(21.63,47.53)},'ill':{'Osijek':(18.69,45.54),'Varazdin':(16.34,46.29),'Ljubljana':(14.5,46.05),'Zagreb':(15.98,45.81)},
  'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
- 'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.52,50.45),'Odessa':(30.70,46.48),'Tiraspol':(29.64,46.86),'Mohyliv':(27.85,48.52),'Rybnitsa':(29.1,47.8),'Simferopol':(34.1,44.95),'Lutsk':(25.33,50.75)},
+ 'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.45,50.45),'Mohyliv':(27.85,48.52),'Lutsk':(25.33,50.75)},'nov':{'Odessa':(30.70,46.55),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Ekaterinoslav':(35.0,48.4)},'lev':{'Poltava':(34.5,49.6),'Chernigov':(31.3,51.5)},'slo':{'Kharkov':(36.23,50.0)},'vit':{'Vitebsk':(30.2,55.19),'Mogilev':(30.33,53.9)},
  'mol':{'Soroca':(28.2,48.1),'Rezina':(28.88,47.72),'Balti':(27.92,47.76),'Khotyn':(26.48,48.48),'Chisinau':(28.86,47.0),'Akkerman':(30.33,46.18),'Izmail':(28.84,45.37),'Iasi':(27.6,47.16)},'wal':{'Bucharest':(26.1,44.43),'Craiova':(23.8,44.32)},
  'gre':{'Athens':(23.73,37.98),'Heraklion':(25.13,35.34),'Thessaloniki':(22.94,40.64)},'bul':{'Xanthi':(24.88,41.14),'Sofia':(23.32,42.7),'Varna':(27.91,43.21)},
  'ser':{'Skopje':(21.43,42.0),'Belgrade':(20.46,44.82),'Nis':(21.9,43.32)},'bos':{'Sarajevo':(18.41,43.86)},'alb':{'Tirana':(19.82,41.33)},
@@ -690,7 +769,7 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'gbr':{'London':(-0.12,51.6)},'wsx':{'Exeter':(-3.53,50.75),'Winchester':(-1.31,51.06),'Dover':(1.25,51.15)},'mid':{'Birmingham':(-1.9,52.48),'Oxford':(-1.26,51.78),'Norwich':(1.29,52.63)},'nen':{'York':(-1.08,53.96),'Manchester':(-2.24,53.55),'Durham':(-1.6,54.78)},
  'uls':{'Omagh':(-7.3,54.6),'Belfast':(-6.05,54.55)},'mun':{'Cork':(-8.6,52.0),'Galway':(-8.8,53.35)},
  'ocs':{'Burgos':(-3.7,42.34),'Valladolid':(-4.72,41.65),'Bilbao':(-2.93,43.26),'Pamplona':(-1.64,42.82)},'ext':{'Badajoz':(-6.8,38.88),'Caceres':(-6.37,39.47)},'val':{'Valencia':(-0.5,39.5),'Palma':(2.65,39.57)},
- 'ana':{'Ankara':(32.85,39.93),'Antep':(37.38,37.07),'Adana':(35.32,37.05),'Sivas':(37.02,39.75)},'arm':{'Erzurum':(41.27,39.9),'Diyarbakir':(40.2,37.92),'Trabzon':(39.7,40.9)},'wls':{'Builth':(-3.4,52.15)},'sco':{'Stirling':(-3.94,56.12),'Inverness':(-4.3,57.4)},'irl':{'Dublin':(-6.35,53.33),'Kilkenny':(-7.25,52.65)},
+ 'ana':{'Ankara':(32.85,39.93),'Adana':(35.2,37.05),'Sivas':(37.02,39.75),'Trabzon':(39.7,40.9)},'arm':{'Erzurum':(41.27,39.9),'Diyarbakir':(40.2,37.92),'Antep':(37.38,37.07)},'wls':{'Builth':(-3.4,52.15)},'sco':{'Stirling':(-3.94,56.12),'Inverness':(-4.3,57.4)},'irl':{'Dublin':(-6.35,53.33),'Kilkenny':(-7.25,52.65)},
  'egy':{'Cairo':(31.24,30.04),'Alexandria':(29.92,31.2),'Aswan':(32.9,24.09),'ElArish':(33.8,31.1),'StCatherine':(33.97,28.56)},
  'ott':{'Istanbul':(28.9,41.1),'Edirne':(26.7,41.6),'Istanbul-Asia':(29.15,40.98),'Smyrna':(27.25,38.4)},'mes':{'Baghdad':(44.4,33.3),'Mosul':(43.13,36.34),'Deir ez-Zor':(40.14,35.33),'Basra':(47.78,30.51),'Kuwait':(47.8,29.3),'Hofuf':(49.6,25.4)},
  'hej':{'Mecca':(39.83,21.42),'Medina':(39.61,24.47),'Jeddah':(39.25,21.55),'Tabuk':(36.57,28.38)},
@@ -698,9 +777,12 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'syr':{'Daraa':(36.2,32.7),'Damascus':(36.3,33.5),'Aleppo':(37.16,36.2),'Beirut':(35.53,33.87),'Homs':(36.72,34.73),'Antakya':(36.16,36.2),'Iskenderun':(36.2,36.58)},
  'spa':{'Madrid':(-3.7,40.42),'Toledo':(-4.02,39.87)},'cat':{'Barcelona':(2.17,41.39)},'ara':{'Zaragoza':(-0.88,41.65)},
  'gal':{'Santiago':(-8.54,42.88),'Oviedo':(-5.85,43.36)},'and':{'Seville':(-5.98,37.39),'Cordoba':(-4.78,37.88),'Murcia':(-1.13,37.99)},
- 'den':{'Roskilde':(12.08,55.64),'Kiel':(10.13,54.32)},'nor':{'Oslo':(10.75,59.91),'Bergen':(5.32,60.39)},'ice':{'Iceland':(-19.0,64.8)},
- 'swe':{'Uppsala':(17.64,59.86),'Stralsund':(13.05,54.28)},'fin':{'Mikkeli':(27.27,61.69),'Joensuu':(29.76,62.6),'Inari':(27.03,68.9),'Kuusamo':(29.18,65.96),'Helsinki':(24.94,60.25),'Turku':(22.27,60.45)},
- 'rus':{'Vyborg':(28.75,60.75),'Lappeenranta':(28.3,61.0),'Hamina':(27.2,60.6),'Moscow':(37.6,55.75),'Irkutsk':(104.3,52.3),'Yakutsk':(129.7,62.0),'Okhotsk':(143.0,59.5)}}
+ 'nap':{'Naples':(14.3,40.95),'Chieti':(14.1,42.3),'Potenza':(15.8,40.64)},'apu':{'Bari':(16.8,41.05),'Lecce':(18.17,40.35),'Foggia':(15.55,41.46)},'cal':{'Cosenza':(16.25,39.3),'Reggio':(15.75,38.1)},'sic':{'Palermo':(13.35,38.03),'Catania':(15.0,37.5)},
+ 'den':{'Roskilde':(12.08,55.64),'Kiel':(10.13,54.32)},'nor':{'Oslo':(10.75,59.91),'Kristiansand':(8.0,58.2)},'ber':{'Bergen':(5.32,60.39),'Stavanger':(5.75,58.9)},'tro':{'Trondheim':(10.4,63.35),'Bardu':(18.6,68.8)},'ice':{'Iceland':(-19.0,64.8)},
+ 'swe':{'Uppsala':(17.64,59.86),'Sodertalje':(17.6,59.2),'Nykoping':(17.0,58.78)},'got':{'Stralsund':(13.05,54.28),'Gothenburg':(12.05,57.72),'Norrkoping':(16.1,58.58),'Lund':(13.2,55.7),'Visby':(18.4,57.6)},
+ 'sve':{'Karlstad':(13.5,59.45),'Falun':(15.63,60.6),'Orebro':(15.2,59.27)},'nrl':{'Umea':(20.2,63.85),'Gavle':(17.05,60.68),'Ostersund':(14.6,63.2)},'sav':{'Mikkeli':(27.27,61.69),'Joensuu':(29.76,62.6)},'oul':{'Oulu':(25.6,65.0),'Vaasa':(21.8,63.05),'Inari':(27.03,68.9),'Kuusamo':(29.18,65.96)},'fin':{'Helsinki':(24.94,60.25),'Turku':(22.27,60.45)},
+ 'rus':{'Moscow':(37.6,55.75),'Tver':(35.9,56.86),'Smolensk':(32.3,54.78),'Tambov':(41.4,52.7),'Kursk':(36.2,51.73)},'ost':{'Riga':(24.4,56.9),'Arensburg':(22.6,58.4)},'spb':{'Vyborg':(28.75,60.75),'Lappeenranta':(28.3,61.0),'Hamina':(27.2,60.6),'Petersburg':(30.5,59.8),'Pskov':(28.6,57.75),'Novgorod':(31.3,58.45),'Petrozavodsk':(34.0,61.85)},'arh':{'Archangel':(41.0,64.3),'Vologda':(39.9,59.25),'Kola':(33.5,68.5)},
+ 'vol':{'Kazan':(49.1,55.7),'Saratov':(45.8,51.6),'Nizhny':(44.0,56.2),'Astrakhan':(47.9,46.5)},'don':{'Cherkassk':(40.0,47.4),'Stavropol':(42.0,45.0)},'ura':{'Perm':(56.2,57.9),'Orenburg':(55.1,51.8),'Irkutsk':(104.3,52.3),'Yakutsk':(129.7,62.0),'Okhotsk':(143.0,59.5)}}
 bad=0
 for k,cs in exp.items():
     for n,pt in cs.items():

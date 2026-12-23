@@ -53,12 +53,26 @@ export type RegionId =
   | 'flo'
   | 'rom'
   | 'nap'
+  | 'apu'
+  | 'cal'
+  | 'sic'
   | 'den'
   | 'nor'
+  | 'ber'
+  | 'tro'
   | 'ice'
   | 'swe'
+  | 'got'
+  | 'sve'
+  | 'nrl'
   | 'fin'
+  | 'sav'
+  | 'oul'
   | 'pru'
+  | 'pom'
+  | 'sil'
+  | 'wpr'
+  | 'epr'
   | 'ppl'
   | 'aut'
   | 'boh'
@@ -74,8 +88,17 @@ export type RegionId =
   | 'ost'
   | 'lit'
   | 'bel'
+  | 'vit'
   | 'ukr'
+  | 'lev'
+  | 'slo'
+  | 'nov'
   | 'rus'
+  | 'spb'
+  | 'arh'
+  | 'vol'
+  | 'don'
+  | 'ura'
   | 'gre'
   | 'bul'
   | 'ser'
@@ -179,10 +202,12 @@ export interface GameState {
   share: MarchShare;
   selected: RegionId | null;
   viewed: RegionId | null;
-  /** Сколько войск пришло в землю в этом ходу: они дальше не идут, остальные могут. */
   /** Версия расклада держав: по ней `migrate` понимает, что переносить. */
   rev?: number;
-  arrived: Partial<Record<RegionId, number>>;
+  /** Земли, куда в этом ходу пришли войска: до следующего хода отсюда никто не выходит. */
+  arrived: RegionId[];
+  /** Сколько войск вернулось в землю после отбитой атаки: они отдыхают, остальные ходить могут. */
+  tired: Partial<Record<RegionId, number>>;
   elbaUsed: boolean;
   /** Провозглашённые союзы: все их земли у Романа. */
   unions: UnionId[];

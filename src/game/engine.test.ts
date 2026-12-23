@@ -38,6 +38,16 @@ describe('правила', () => {
     expect(canMarch(after, 'fra')).toBe(false);
   });
 
+  it('из захваченной земли в том же ходу дальше не пойти', () => {
+    const s = newGame(1);
+    s.regions.gui.troops = 90;
+    s.regions.ocs.troops = 1;
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('ocs'));
+    expect(after.regions.ocs.owner).toBe('R');
+    expect(canMarch(after, 'ocs')).toBe(false);
+    expect(play(after, tap('ocs'), tap('spa')).regions.spa.owner).toBe('ESP');
+  });
+
   it('из одной земли можно пойти в две, но дважды одни и те же войска не ходят', () => {
     let s = newGame(1);
     s.regions.fra.troops = 11;
@@ -45,12 +55,13 @@ describe('правила', () => {
     s = play(s, { type: 'mode', mode: 'march' }, { type: 'cycleAmount' }, tap('fra'), tap('nmd'));
     expect([s.regions.fra.troops, s.regions.nmd.troops]).toEqual([6, 6]);
     expect(canMarch(s, 'fra')).toBe(true);
-    // в Нормандии пришли 5 — уйти может только тот, кто там стоял, но последний отряд остаётся
+    // в Нормандию пришли войска: до следующего хода оттуда не выйдет никто, даже новые рекруты
     s = play(s, { type: 'cycleAmount' });
-    expect(marchSize(s, 'nmd')).toBe(1);
+    s.regions.nmd.troops += 5;
+    expect(canMarch(s, 'nmd')).toBe(false);
     s = play(s, tap('fra'), tap('pic'));
     expect(s.regions.fra.troops).toBe(1);
-    expect(marchSize(s, 'pic')).toBe(1);
+    expect(canMarch(s, 'pic')).toBe(false);
     // на следующий ход все снова свободны
     expect(marchSize(play(s, { type: 'endTurn' }), 'nmd')).toBeGreaterThan(1);
   });
@@ -290,6 +301,17 @@ describe('провинции и государства', () => {
     old.regions.fin.owner = 'R';
     const after = migrate(old);
     expect((['por', 'opo', 'ale', 'swe', 'fin'] as RegionId[]).map((id) => after.regions[id].owner)).toEqual(['POR', 'POR', 'POR', 'SWE', 'R']);
+  });
+
+  it('старая партия: провинции Пруссии и России достаются хозяину старой земли, пришедшие войска отдыхают', () => {
+    const old = structuredClone(newGame(1)) as unknown as { regions: Record<string, unknown>; arrived: unknown; tired?: unknown };
+    old.regions.pru = { owner: 'R', troops: 9 };
+    for (const id of ['pom', 'sil', 'wpr', 'epr', 'spb', 'arh']) delete old.regions[id];
+    old.arrived = { pru: 4 };
+    delete old.tired;
+    const after = migrate(old as unknown as GameState);
+    expect((['pom', 'sil', 'wpr', 'epr', 'spb', 'arh'] as RegionId[]).map((id) => after.regions[id].owner)).toEqual(['R', 'R', 'R', 'R', 'RUS', 'RUS']);
+    expect(canMarch(after, 'pru')).toBe(false);
   });
 
   it('из Англии можно высадиться на побережье Франции', () => {

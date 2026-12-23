@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { NEIGHBORS } from './data';
+import { NEIGHBORS, WINTER_LANDS } from './data';
 import { canMarch, marchSize, newGame, ownedBy, reduce } from './engine';
 import type { Action, RegionId } from './types';
 
@@ -31,7 +31,7 @@ function botGame(seed: number) {
       if (s.over || !canMarch(s, id)) continue;
       // из одной земли — в несколько сторон: половиной, если её хватает, иначе всеми (Париж — только половиной)
       for (let tries = 0; tries < 6 && !s.over && canMarch(s, id); tries++) {
-        const target = foes(id).find((n) => n !== 'rus' || s.turn % 4 !== 0);
+        const target = foes(id).find((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
         if (!target) break;
         const enough = () => marchSize(s, id) > s.regions[target].troops * 1.1 + 1;
         if (s.share !== 'half') act({ type: 'cycleAmount' });

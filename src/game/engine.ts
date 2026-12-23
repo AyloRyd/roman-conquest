@@ -1,5 +1,5 @@
 import { men } from './men';
-import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS } from './data';
+import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
 import { EGYPT_EVENTS, EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import type { Action, FactionId, GameState, LogKind, RegionId, RegionState, ScenarioId, UnionId } from './types';
 
@@ -11,6 +11,8 @@ export const season = (s: GameState) => SEASONS[(s.turn - 1) % 4];
 /** Год на календаре: ход — это сезон, Европа начинается в 1803-м, Египетский поход — в 1798-м. */
 export const year = (s: GameState) => (s.scenario === 'egypt' ? 1798 : 1803) + Math.floor((s.turn - 1) / 4);
 export const isWinter = (s: GameState) => (s.turn - 1) % 4 === 3;
+/** Земля, где сейчас русская зима. */
+export const frozen = (s: GameState, id: RegionId) => isWinter(s) && WINTER_LANDS.includes(id);
 export const ownedBy = (s: GameState, owner: string) => lands(s).filter((id) => s.regions[id].owner === owner);
 /** Держава, которая сейчас ходит. */
 export const me = (s: GameState): FactionId => s.players[s.current];
@@ -53,15 +55,15 @@ export function income(s: GameState, f: FactionId = me(s)) {
 export const conquered = (s: GameState, f: FactionId) =>
   Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
-/** Сколько войск земли ещё может пойти в этом ходу: кто уже пришёл сюда — отдыхает, один отряд всегда остаётся. */
+/** Сколько войск земли ещё может пойти в этом ходу: если сюда пришли войска — никто; отступившие отдыхают; один отряд всегда остаётся. */
 export const ready = (s: GameState, id: RegionId) =>
-  Math.max(0, Math.min(s.regions[id].troops - (s.arrived[id] ?? 0), s.regions[id].troops - 1));
+  s.arrived.includes(id) ? 0 : Math.max(0, Math.min(s.regions[id].troops - (s.tired[id] ?? 0), s.regions[id].troops - 1));
 export const canMarch = (s: GameState, id: RegionId) =>
   s.regions[id].owner === me(s) && ready(s, id) > 0;
 export const marchSize = (s: GameState, id: RegionId) => {
   const free = ready(s, id);
   // половина — от всех, кто ещё не ходил, вместе с тем отрядом, что останется
-  return s.share === 'half' ? Math.min(free, Math.max(1, Math.floor((s.regions[id].troops - (s.arrived[id] ?? 0)) / 2))) : free;
+  return s.share === 'half' ? Math.min(free, Math.max(1, Math.floor((s.regions[id].troops - (s.tired[id] ?? 0)) / 2))) : free;
 };
 /** Сколько ходов осталось в кампании с пределом. */
 export const turnsLeft = (s: GameState) => {
@@ -104,7 +106,7 @@ function startTurn(s: GameState, first = false) {
   const recruits = income(s);
   // сюжет и события — раз за ход, у первого оставшегося игрока
   const round = s.current === s.players.findIndex((p) => !s.out.includes(p));
-  Object.assign(s, { reserve: s.reserve + recruits, arrived: {}, selected: null, viewed: null, mode: 'deploy' });
+  Object.assign(s, { reserve: s.reserve + recruits, arrived: [], tired: {}, selected: null, viewed: null, mode: 'deploy' });
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
   log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${men(recruits)}`, 'turn');
   if (!round) return;
@@ -156,7 +158,7 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
     army -= lost;
     log(s, `🏜️ Синайская пустыня: жара и жажда. Потери по дороге: ${men(lost)}.`, 'bad');
   }
-  if (to === 'rus' && isWinter(s)) {
+  if (frozen(s, to)) {
     const lost = Math.ceil(army * B.winterLoss);
     army -= lost;
     log(s, `❄️ Русская зима! Потери ${roman ? 'армии Романа' : `армии: ${FACTIONS[f].name}`} по дороге: ${men(lost)}.`, 'bad');
@@ -167,14 +169,14 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   if (!result.won) {
     target.troops = result.left;
     source.troops += result.retreat;
-    s.arrived[from] = (s.arrived[from] ?? 0) + result.retreat;
+    s.tired[from] = (s.tired[from] ?? 0) + result.retreat;
     log(s, `💥 Поражение у «${name}». Вернулось солдат: ${men(result.retreat)}. ${roman ? 'Роман хмурится.' : FACTIONS[f].name + ' отступает.'}`, 'bad');
     if (roman && s.scenario === 'egypt' && to === 'syr') scene(s, 'acre');
     return notify(s, `💥 Отступаем от «${name}»`);
   }
   const victim = target.owner;
   s.regions[to] = { owner: f, troops: result.left };
-  s.arrived[to] = result.left;
+  s.arrived.push(to);
   if (roman) s.wins++;
   if (roman) {
     log(s, `⚔️ Победа! «${name}» под властью Романа (осталось ${men(result.left)}). ${pick(s, VICTORY_QUOTES)}`, 'good');
@@ -242,7 +244,7 @@ function tap(s: GameState, id: RegionId) {
 
   if (!s.selected) {
     if (canMarch(s, id)) return void Object.assign(s, { selected: id, viewed: null });
-    if (own) notify(s, s.regions[id].troops > 1 ? 'Эти войска уже ходили в этом ходу' : 'Нужно больше 1 солдата');
+    if (own) notify(s, s.regions[id].troops < 2 ? 'Нужно больше 1 солдата' : s.arrived.includes(id) ? 'Сюда только что пришли войска, дальше — на следующем ходу' : 'Эти войска уже ходили в этом ходу');
     return void (s.viewed = id);
   }
   if (id === s.selected) return void (s.selected = null);
@@ -258,7 +260,7 @@ function tap(s: GameState, id: RegionId) {
     const n = marchSize(s, from);
     s.regions[from].troops -= n;
     region.troops += n;
-    s.arrived[id] = (s.arrived[id] ?? 0) + n;
+    s.arrived.push(id);
     return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
   attack(s, from, id);
@@ -460,7 +462,8 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
     share: 'all',
     selected: null,
     viewed: null,
-    arrived: {},
+    arrived: [],
+    tired: {},
     rev: REV,
     elbaUsed: false,
     unions: [],
@@ -519,7 +522,9 @@ const PARENT: Record<string, string> = {
   opo: 'por', ale: 'por', mor: 'boh', svk: 'hun', tra: 'hun', ega: 'apl', boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
   bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
   mes: 'ott', ana: 'ott', arm: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa', ocs: 'spa', ext: 'spa', val: 'ara',
-  nor: 'den', ice: 'den', fin: 'swe',
+  nor: 'den', ber: 'nor', tro: 'nor', ice: 'den', got: 'swe', sve: 'swe', nrl: 'swe', fin: 'swe', sav: 'fin', oul: 'fin',
+  apu: 'nap', cal: 'nap', sic: 'nap',
+  pom: 'pru', sil: 'pru', wpr: 'pru', epr: 'pru', spb: 'rus', arh: 'spb', vol: 'rus', don: 'rus', ura: 'rus', lev: 'ukr', slo: 'ukr', nov: 'ukr', vit: 'bel',
   wes: 'rhe', thu: 'rhe', bad: 'rhe', wur: 'rhe', mec: 'han', frk: 'bav',
 };
 
@@ -539,7 +544,8 @@ export function migrate(old: GameState): GameState {
   return (s.rev ?? 0) < REV ? freeNewPowers(s) : s;
 }
 function withNewLands(s: GameState): GameState {
-  if (!s.arrived) s = { ...s, arrived: {} };
+  // раньше тут было число пришедших войск по землям или ничего
+  if (!Array.isArray(s.arrived)) s = { ...s, arrived: Object.keys(s.arrived ?? {}) as RegionId[], tired: {} };
   if (REGION_IDS.every((id) => s.regions[id])) return s;
   const old = s.regions as Record<string, RegionState>;
   const start = startingRegions();

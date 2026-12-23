@@ -2,12 +2,14 @@
 
 **Play:** https://roman-conquest.pages.dev
 
+![The map at the start of a new game](docs/map.png)
+
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-90 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
+113 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 

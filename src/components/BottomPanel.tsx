@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, POPULATION, REGIONS, UNIONS } from '../game/data';
-import { isWinter, marchSize, me, unionOf } from '../game/engine';
+import { frozen, marchSize, me, unionOf } from '../game/engine';
 import { men, menShort, people } from '../game/men';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
@@ -42,7 +42,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
       </>,
     );
   }
-  if (game.viewed) return land(game.viewed, game.viewed === 'rus' && isWinter(game) && ' · ❄️ зима: −35% армии при атаке');
+  if (game.viewed) return land(game.viewed, frozen(game, game.viewed) && ' · ❄️ зима: −35% армии при атаке');
   if (waiting) return <Card owner={f}>{waiting}</Card>;
   if (game.mode === 'march')
     return (
