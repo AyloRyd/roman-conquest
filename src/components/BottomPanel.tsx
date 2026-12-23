@@ -1,10 +1,11 @@
 import type { Dispatch, ReactNode } from 'react';
-import { FACTIONS, REGIONS, UNIONS } from '../game/data';
+import { FACTIONS, POPULATION, REGIONS, UNIONS } from '../game/data';
 import { isWinter, marchSize, me, unionOf } from '../game/engine';
+import { men, menShort, people } from '../game/men';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 
 const amountLabel = (game: GameState) =>
-  game.mode === 'deploy' ? (game.step === 'all' ? 'Все' : `×${game.step}`) : game.share === 'all' ? 'Все' : '½';
+  game.mode === 'deploy' ? (game.step === 'all' ? 'Все' : `+${menShort(game.step)}`) : game.share === 'all' ? 'Все' : '½';
 
 const Card = ({ owner, children }: { owner: FactionId; children: ReactNode }) => (
   <>
@@ -24,7 +25,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
       <Card owner={owner}>
         <b>{REGIONS[id].name}</b> · {owner === viewer ? 'твоя земля' : FACTIONS[owner].name}
         <br />
-        🪖 {troops} · 📈 +{REGIONS[id].income}
+        🪖 {men(troops)} · 👥 {people(POPULATION[id])} · 📈 +{men(REGIONS[id].income)} в ход
         {union && (game.unions.includes(union) ? ` · 🦅 ${UNIONS[union].name}` : ` · часть: ${UNIONS[union].name}`)}
         {extra}
       </Card>
@@ -35,7 +36,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
       game.selected,
       <>
         {' '}
-        · отправим {marchSize(game, game.selected)}
+        · отправим {men(marchSize(game, game.selected))}
         <br />
         <span className="attack">Красная</span> — атака, <span className="move">зелёная</span> — переброска
       </>,
@@ -53,7 +54,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
     );
   return game.reserve > 0 ? (
     <Card owner={f}>
-      <b>Набор войск</b> · в резерве {game.reserve}
+      <b>Набор войск</b> · в резерве {men(game.reserve)}
       <br />
       Нажимай на свои {f === 'R' ? 'синие ' : ''}земли
     </Card>

@@ -1,6 +1,7 @@
+import { men, menShort, people } from './men';
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
-import { BALANCE, NEIGHBORS, occupied, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
+import { BALANCE, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
 import { canMarch, fleetLost, goalsTaken, income, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
@@ -312,5 +313,21 @@ describe('провинции и государства', () => {
     expect(occupied('ita', s.regions.ita.owner)).toBe(true); // Милан под австрийцами
     expect(occupied('ven', s.regions.ven.owner)).toBe(false); // Венеция — Австрия
     expect(occupied('pie', s.regions.pie.owner)).toBe(true); // Пьемонт под французами
+  });
+});
+
+describe('солдаты и население', () => {
+  it('единицы показываются настоящими числами', () => {
+    expect(men(6)).toBe('60 тыс.');
+    expect(men(130)).toBe('1,3 млн');
+    expect(men(-2)).toBe('−20 тыс.');
+    expect(menShort(16)).toBe('160к');
+    expect(menShort(125)).toBe('1,3м');
+    expect(people(2200)).toBe('2,2 млн');
+    expect(people(450)).toBe('450 тыс.');
+  });
+
+  it('у каждой провинции есть население', () => {
+    expect(REGION_IDS.every((id) => POPULATION[id] > 0)).toBe(true);
   });
 });

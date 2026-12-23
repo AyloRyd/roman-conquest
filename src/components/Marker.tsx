@@ -1,5 +1,6 @@
 import face from '../assets/face.jpg?inline';
 import { CAPITAL, FACTIONS, REGIONS } from '../game/data';
+import { menShort } from '../game/men';
 import type { RegionId, RegionState } from '../game/types';
 import { BicorneShape } from './Bicorne';
 
@@ -23,14 +24,20 @@ export function Marker({ id, region, unit: k, dim, snow, label: showName }: Prop
   const label = 11 * k;
   const outer = portrait ? r * 1.55 : r;
 
-  const count = (radius: number) => (
-    <>
-      <circle r={radius} fill={dark} stroke="#fff" strokeWidth={2 * k} />
-      <text y={font * 0.36} textAnchor="middle" fontSize={font} fontWeight="bold" fill="#fff">
-        {region.troops}
-      </text>
-    </>
-  );
+  const troops = menShort(region.troops);
+  // число солдат: кружок, а для длинных чисел («160к», «1,2м») — пилюля
+  const count = (radius: number) => {
+    const size = troops.length > 3 ? font * 0.8 : font * 0.9;
+    const half = Math.max(radius, troops.length * size * 0.31 + radius * 0.45);
+    return (
+      <>
+        <rect x={-half} y={-radius} width={half * 2} height={radius * 2} rx={radius} fill={dark} stroke="#fff" strokeWidth={2 * k} />
+        <text y={size * 0.36} textAnchor="middle" fontSize={size} fontWeight="bold" fill="#fff">
+          {troops}
+        </text>
+      </>
+    );
+  };
 
   return (
     <g data-id={id} transform={`translate(${pos[0]},${pos[1]})`} opacity={dim ? 0.55 : 1}>

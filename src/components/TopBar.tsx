@@ -1,6 +1,7 @@
 import face from '../assets/face.jpg?inline';
 import { FACTIONS } from '../game/data';
 import { goalsTaken, income, lands, me, ownedBy, scenario, season, turnsLeft, year } from '../game/engine';
+import { menShort } from '../game/men';
 import type { FactionId, GameState } from '../game/types';
 import { Icon } from './Icon';
 
@@ -31,7 +32,7 @@ export function TopBar({ game, onMenu, viewer = me(game), chat }: Props) {
           </span>
           {mine && (
             <span className="chip">
-              <span className="i">🪖</span><b>{game.reserve}</b>
+              <span className="i">🪖</span><b>{menShort(game.reserve)}</b>
             </span>
           )}
           {game.scenario === 'egypt' && f === 'R' ? (
@@ -49,7 +50,7 @@ export function TopBar({ game, onMenu, viewer = me(game), chat }: Props) {
             </span>
           )}
           <span className="chip">
-            <span className="i">📈</span>+{income(game, f)}
+            <span className="i">📈</span>+{menShort(income(game, f))}
           </span>
         </div>
       </div>

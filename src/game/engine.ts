@@ -1,3 +1,4 @@
+import { men } from './men';
 import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS } from './data';
 import { EGYPT_EVENTS, EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import type { Action, FactionId, GameState, LogKind, RegionId, RegionState, ScenarioId, UnionId } from './types';
@@ -99,7 +100,7 @@ function startTurn(s: GameState, first = false) {
   const round = s.current === s.players.findIndex((p) => !s.out.includes(p));
   Object.assign(s, { reserve: s.reserve + recruits, acted: [], selected: null, viewed: null, mode: 'deploy' });
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
-  log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${recruits}`, 'turn');
+  log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${men(recruits)}`, 'turn');
   if (!round) return;
   if (!first && me(s) === 'R' && random(s) < B.eventChance) {
     const event = pick(s, s.scenario === 'egypt' ? EGYPT_EVENTS : EVENTS);
@@ -148,12 +149,12 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   if (s.scenario === 'egypt' && from === 'egy' && to === 'pal') {
     const lost = Math.ceil(army * B.sinaiLoss);
     army -= lost;
-    log(s, `🏜️ Синайская пустыня: жара и жажда. Потери по дороге: ${lost}.`, 'bad');
+    log(s, `🏜️ Синайская пустыня: жара и жажда. Потери по дороге: ${men(lost)}.`, 'bad');
   }
   if (to === 'rus' && isWinter(s)) {
     const lost = Math.ceil(army * B.winterLoss);
     army -= lost;
-    log(s, `❄️ Русская зима! Потери ${roman ? 'армии Романа' : `армии: ${FACTIONS[f].name}`} по дороге: ${lost}.`, 'bad');
+    log(s, `❄️ Русская зима! Потери ${roman ? 'армии Романа' : `армии: ${FACTIONS[f].name}`} по дороге: ${men(lost)}.`, 'bad');
     if (army < 1) return log(s, 'До Москвы никто не дошёл…', 'bad');
   }
 
@@ -161,7 +162,7 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   if (!result.won) {
     target.troops = result.left;
     source.troops += result.retreat;
-    log(s, `💥 Поражение у «${name}». Вернулось солдат: ${result.retreat}. ${roman ? 'Роман хмурится.' : FACTIONS[f].name + ' отступает.'}`, 'bad');
+    log(s, `💥 Поражение у «${name}». Вернулось солдат: ${men(result.retreat)}. ${roman ? 'Роман хмурится.' : FACTIONS[f].name + ' отступает.'}`, 'bad');
     if (roman && s.scenario === 'egypt' && to === 'syr') scene(s, 'acre');
     return notify(s, `💥 Отступаем от «${name}»`);
   }
@@ -170,10 +171,10 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   s.acted.push(to);
   if (roman) s.wins++;
   if (roman) {
-    log(s, `⚔️ Победа! «${name}» под властью Романа (осталось ${result.left}). ${pick(s, VICTORY_QUOTES)}`, 'good');
+    log(s, `⚔️ Победа! «${name}» под властью Романа (осталось ${men(result.left)}). ${pick(s, VICTORY_QUOTES)}`, 'good');
     notify(s, `⚔️ «${name}» под властью Романа!`, [20, 40, 20]);
   } else {
-    log(s, `⚔️ ${FACTIONS[f].name} берёт «${name}» (осталось ${result.left}).`, 'good');
+    log(s, `⚔️ ${FACTIONS[f].name} берёт «${name}» (осталось ${men(result.left)}).`, 'good');
     notify(s, `⚔️ ${FACTIONS[f].name} берёт «${name}»!`, [20, 40, 20]);
   }
   if (victim !== 'NEU' && !ownedBy(s, victim).length)
@@ -188,7 +189,7 @@ function egyptConquest(s: GameState, id: RegionId) {
   if (id === 'pal' && !s.flags.includes('jaffa')) {
     const lost = Math.min(s.regions.pal.troops - 1, Math.ceil(s.regions.pal.troops * B.jaffaPlague));
     s.regions.pal.troops -= lost;
-    scene(s, 'jaffa', `\n\nЧума унесла солдат: ${lost}.`);
+    scene(s, 'jaffa', `\n\nЧума унесла солдат: ${men(lost)}.`);
   }
 }
 
@@ -206,7 +207,7 @@ function egyptTurnStory(s: GameState) {
       egy.owner = 'OTT';
       scene(s, 'landing', '\n\nДесант взял Египет. Отбей его!');
     } else {
-      scene(s, 'landing', `\n\nДесант сброшен в море. В Египте осталось солдат: ${egy.troops}.`);
+      scene(s, 'landing', `\n\nДесант сброшен в море. В Египте осталось солдат: ${men(egy.troops)}.`);
     }
   }
 }
@@ -252,7 +253,7 @@ function tap(s: GameState, id: RegionId) {
     s.regions[from].troops -= n;
     region.troops += n;
     s.acted.push(from, id);
-    return log(s, `Переброска войск (${n}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
+    return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
   attack(s, from, id);
   updateUnions(s);
@@ -295,7 +296,7 @@ function updateUnions(s: GameState) {
     const formed = s.unions.includes(id);
     if (whole && !formed) {
       s.unions.push(id);
-      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${bonus} рекрутов, пока все его земли у Романа.`, 'good');
+      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${men(bonus)} рекрутов, пока все его земли у Романа.`, 'good');
       notify(s, `🦅 ${name}!`, [30, 60, 30, 60, 30]);
     } else if (!whole && formed) {
       s.unions = s.unions.filter((u) => u !== id);
@@ -354,7 +355,7 @@ function enemiesTurn(s: GameState) {
         log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, 'bad');
       } else {
         army.troops += result.retreat;
-        log(s, `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : FACTIONS[defender].name} выстоял, но потерял солдат: ${held - result.left}.`, 'good');
+        log(s, `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : FACTIONS[defender].name} выстоял, но потерял солдат: ${men(held - result.left)}.`, 'good');
       }
       break; // не больше одной атаки за ход
     }
@@ -395,7 +396,7 @@ function endTurn(s: GameState) {
     const where = camp(s, f);
     if (where) {
       s.regions[where].troops += s.reserve;
-      log(s, `Нераспределённые рекруты (${s.reserve}) ушли в «${REGIONS[where].name}».`);
+      log(s, `Нераспределённые рекруты (${men(s.reserve)}) ушли в «${REGIONS[where].name}».`);
     }
     s.reserve = 0;
   }
