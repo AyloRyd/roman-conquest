@@ -605,16 +605,16 @@ function checkOut(s: GameState) {
 function updateUnions(s: GameState) {
   if (s.scenario !== 'europe') return;
   for (const id of UNION_IDS) {
-    const { name, parts, bonus } = UNIONS[id];
-    const whole = parts.every((p) => s.regions[p].owner === 'R');
+    const { name, parts, bonus, withAllies } = UNIONS[id];
+    const whole = parts.every((p) => s.regions[p].owner === 'R' || (withAllies && allied(s, 'R', sideOf(s, p))));
     const formed = s.unions.includes(id);
     if (whole && !formed) {
       s.unions.push(id);
-      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${men(bonus)} рекрутов, пока все его земли у Романа.`, 'good');
+      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${men(bonus)} рекрутов, пока все его земли у Романа${withAllies ? ' и его союзников' : ''}.`, 'good');
       notify(s, `🦅 ${name}!`, [30, 60, 30, 60, 30]);
     } else if (!whole && formed) {
       s.unions = s.unions.filter((u) => u !== id);
-      log(s, `💔 «${name}» распалось: часть его земель потеряна.`, 'bad');
+      log(s, `💔 «${name}» распалось: часть его земель больше не с Романом.`, 'bad');
     }
   }
 }
@@ -897,6 +897,8 @@ export function reduce(state: GameState, action: Action): GameState {
       break;
   }
   sendHome(s);
+  // союзник пришёл или ушёл — объединение могло сложиться или распасться
+  if (!s.over) updateUnions(s);
   return s;
 }
 

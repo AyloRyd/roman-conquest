@@ -9,7 +9,7 @@ React + TypeScript + Vite, the map is SVG. Works offline and saves the game auto
 On a phone it is a one-hand layout; on a computer the map fills the screen with a side panel and the chronicle.
 The game itself is in Russian.
 
-113 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands and give extra
+113 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 

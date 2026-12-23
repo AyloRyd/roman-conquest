@@ -148,6 +148,8 @@ export interface UnionInfo {
   name: string;
   /** Земли, которые надо держать все вместе. */
   parts: RegionId[];
+  /** Земли союзников Романа тоже в счёт. */
+  withAllies?: boolean;
   /** Прибавка к рекрутам каждый ход, пока союз цел. */
   bonus: number;
 }

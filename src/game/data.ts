@@ -474,10 +474,10 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['egy', 'hej'],
 ];
 
-/** Союзы: возьми все их земли — и они провозглашаются сами. */
+/** Союзы: возьми все их земли — и они провозглашаются сами. В Рейнский союз земли союзников входят и без захвата. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
   warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'apo'], bonus: 3 },
-  rhine: { name: 'Рейнский союз', parts: ['wes', 'thu', 'bad', 'wur', 'han', 'mec', 'bav', 'frk', 'sax'], bonus: 7 },
+  rhine: { name: 'Рейнский союз', parts: ['wes', 'thu', 'bad', 'wur', 'han', 'mec', 'bav', 'frk', 'sax'], withAllies: true, bonus: 7 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
 

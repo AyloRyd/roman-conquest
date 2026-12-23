@@ -133,11 +133,14 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
       {/* объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри. Нажатия ловят провинции под ним */}
       {game.unions.map((union) => {
         const d = UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ');
-        const color = diplomacy ? paint(UNIONS[union].parts[0]) : UNITED;
         return (
           <g key={union} pointerEvents="none" strokeLinejoin="round">
             <path d={d} fill="none" stroke="#3b2c12" strokeWidth={5 * Math.max(z, 0.5)} />
-            <path d={d} fill={color} stroke={color} strokeWidth={1.6 * Math.max(z, 0.5)} />
+            {/* на карте отношений свои земли и земли союзников остаются разного цвета */}
+            {UNIONS[union].parts.map((id) => {
+              const color = diplomacy ? paint(id) : UNITED;
+              return <path key={id} d={MAP.reg[id].d} fill={color} stroke={color} strokeWidth={1.6 * Math.max(z, 0.5)} />;
+            })}
           </g>
         );
       })}

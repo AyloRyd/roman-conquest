@@ -96,6 +96,40 @@ describe('правила', () => {
     expect(income(after)).toBe(before + REGIONS.apo.income + UNIONS.warsaw.bonus);
   });
 
+  /** Всё, кроме Саксонии, у Романа или у его союзников: Баварии, Вюртемберга и Бадена. */
+  const almostRhine = () => {
+    const s = newGame(1);
+    for (const id of UNIONS.rhine.parts) if (!['bav', 'wur', 'bad'].includes(id)) s.regions[id] = { owner: 'R', troops: 5 };
+    s.regions.thu.troops = 90;
+    s.regions.sax = { owner: 'NEU', troops: 1 };
+    setRelation(s, 'R', 'SAX', 'war');
+    return s;
+  };
+
+  it('в Рейнский союз входят и земли союзников; разрыв союза его распускает', () => {
+    const s = play(almostRhine(), { type: 'mode', mode: 'march' }, tap('thu'), tap('sax'));
+    expect(s.unions).toEqual(['rhine']);
+    expect(s.regions.bav.owner).toBe('NEU');
+    const broken = play(s, { type: 'break', side: 'BAV' });
+    expect(broken.unions).toEqual([]);
+    expect(income(broken)).toBe(income(s) - UNIONS.rhine.bonus);
+  });
+
+  it('новый союзник сам завершает Рейнский союз, а нейтральная земля не в счёт', () => {
+    const s = almostRhine();
+    setRelation(s, 'R', 'SAX', 'peace');
+    expect(play(s, { type: 'mode', mode: 'march' }).unions).toEqual([]);
+    setRelation(s, 'R', 'SAX', 'ally');
+    expect(play(s, { type: 'mode', mode: 'march' }).unions).toEqual(['rhine']);
+  });
+
+  it('Варшавскому герцогству земли союзника не подходят', () => {
+    const s = newGame(1);
+    s.regions.apo = { owner: 'R', troops: 5 };
+    setRelation(s, 'R', 'PRU', 'ally');
+    expect(play(s, { type: 'mode', mode: 'march' }).unions).toEqual([]);
+  });
+
   it('союз распадается, если земля потеряна', () => {
     const s = newGame(1);
     for (const id of UNIONS.rhine.parts) s.regions[id] = { owner: 'R', troops: 1 };
