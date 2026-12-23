@@ -15,6 +15,8 @@ export const ownedBy = (s: GameState, owner: string) => lands(s).filter((id) => 
 /** Держава, которая сейчас ходит. */
 export const me = (s: GameState): FactionId => s.players[s.current];
 /** Играет ли за державу человек, который ещё в игре. */
+/** Столица Романа в этом сценарии. */
+export const home = (s: GameState) => CAPITAL[s.scenario];
 export const isHuman = (s: GameState, f: FactionId) => s.players.includes(f) && !s.out.includes(f);
 export const multiplayer = (s: GameState) => s.players.length > 1;
 /** В Египетском походе флот сожжён у Абукира — дороги домой нет. */
@@ -23,9 +25,9 @@ export const fleetLost = (s: GameState) => s.flags.includes('aboukir');
 /** Соседи земли в текущем сценарии. */
 export function neighbors(s: GameState, id: RegionId): RegionId[] {
   const all = SCENARIO_NEIGHBORS[s.scenario][id];
-  // флот сожжён: из Франции в Египет больше не доплыть (Красное море тут ни при чём)
-  if (fleetLost(s) && id === 'fra') return all.filter((n) => n !== 'egy');
-  if (fleetLost(s) && id === 'egy') return all.filter((n) => n !== 'fra');
+  // флот сожжён: из Тулона в Египет больше не доплыть (Красное море тут ни при чём)
+  if (fleetLost(s) && id === home(s)) return all.filter((n) => n !== 'egy');
+  if (fleetLost(s) && id === 'egy') return all.filter((n) => n !== home(s));
   return all;
 }
 /** Морские пути, которые сейчас открыты. */
@@ -37,7 +39,7 @@ export function income(s: GameState, f: FactionId = me(s)) {
   if (f !== 'R') return mine.reduce((sum, id) => sum + REGIONS[id].income, s.scenario === 'egypt' ? B.egyptBase : B.baseIncome);
   if (s.scenario === 'egypt') {
     // рекруты — с захваченных земель Востока и, пока цел флот, из Франции
-    const east = mine.filter((id) => id !== 'fra').reduce((sum, id) => sum + REGIONS[id].income, 0);
+    const east = mine.filter((id) => id !== home(s)).reduce((sum, id) => sum + REGIONS[id].income, 0);
     return B.egyptBase + east + (fleetLost(s) ? 0 : B.egyptConvoy);
   }
   return (
@@ -51,11 +53,15 @@ export function income(s: GameState, f: FactionId = me(s)) {
 export const conquered = (s: GameState, f: FactionId) =>
   Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
+/** Сколько войск земли ещё может пойти в этом ходу: кто уже пришёл сюда — отдыхает, один отряд всегда остаётся. */
+export const ready = (s: GameState, id: RegionId) =>
+  Math.max(0, Math.min(s.regions[id].troops - (s.arrived[id] ?? 0), s.regions[id].troops - 1));
 export const canMarch = (s: GameState, id: RegionId) =>
-  s.regions[id].owner === me(s) && s.regions[id].troops > 1 && !s.acted.includes(id);
+  s.regions[id].owner === me(s) && ready(s, id) > 0;
 export const marchSize = (s: GameState, id: RegionId) => {
-  const { troops } = s.regions[id];
-  return s.share === 'half' ? Math.max(1, Math.floor(troops / 2)) : troops - 1;
+  const free = ready(s, id);
+  // половина — от всех, кто ещё не ходил, вместе с тем отрядом, что останется
+  return s.share === 'half' ? Math.min(free, Math.max(1, Math.floor((s.regions[id].troops - (s.arrived[id] ?? 0)) / 2))) : free;
 };
 /** Сколько ходов осталось в кампании с пределом. */
 export const turnsLeft = (s: GameState) => {
@@ -98,14 +104,14 @@ function startTurn(s: GameState, first = false) {
   const recruits = income(s);
   // сюжет и события — раз за ход, у первого оставшегося игрока
   const round = s.current === s.players.findIndex((p) => !s.out.includes(p));
-  Object.assign(s, { reserve: s.reserve + recruits, acted: [], selected: null, viewed: null, mode: 'deploy' });
+  Object.assign(s, { reserve: s.reserve + recruits, arrived: {}, selected: null, viewed: null, mode: 'deploy' });
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
   log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${men(recruits)}`, 'turn');
   if (!round) return;
   if (!first && me(s) === 'R' && random(s) < B.eventChance) {
     const event = pick(s, s.scenario === 'egypt' ? EGYPT_EVENTS : EVENTS);
     s.reserve = Math.max(0, s.reserve + (event.reserve ?? 0));
-    s.regions[CAPITAL].troops += event.capital ?? 0;
+    s.regions[home(s)].troops += event.capital ?? 0;
     log(s, event.text, 'event');
   }
   if (s.scenario === 'egypt') egyptTurnStory(s);
@@ -131,7 +137,7 @@ function battle(s: GameState, attackers: number, defenders: number, byHuman: boo
 }
 /** Крепости: Париж у Романа, Акра в Египетском походе. */
 function fortress(s: GameState, id: RegionId, attacker: FactionId) {
-  if (attacker !== 'R' && id === CAPITAL) return B.capitalBonus;
+  if (attacker !== 'R' && id === home(s)) return B.capitalBonus;
   if (attacker === 'R' && s.scenario === 'egypt' && id === 'syr') return B.acreBonus;
   return 1;
 }
@@ -144,7 +150,6 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   const { name } = REGIONS[to];
   let army = marchSize(s, from);
   source.troops -= army;
-  s.acted.push(from);
 
   if (s.scenario === 'egypt' && from === 'egy' && to === 'pal') {
     const lost = Math.ceil(army * B.sinaiLoss);
@@ -162,13 +167,14 @@ function attack(s: GameState, from: RegionId, to: RegionId) {
   if (!result.won) {
     target.troops = result.left;
     source.troops += result.retreat;
+    s.arrived[from] = (s.arrived[from] ?? 0) + result.retreat;
     log(s, `💥 Поражение у «${name}». Вернулось солдат: ${men(result.retreat)}. ${roman ? 'Роман хмурится.' : FACTIONS[f].name + ' отступает.'}`, 'bad');
     if (roman && s.scenario === 'egypt' && to === 'syr') scene(s, 'acre');
     return notify(s, `💥 Отступаем от «${name}»`);
   }
   const victim = target.owner;
   s.regions[to] = { owner: f, troops: result.left };
-  s.acted.push(to);
+  s.arrived[to] = result.left;
   if (roman) s.wins++;
   if (roman) {
     log(s, `⚔️ Победа! «${name}» под властью Романа (осталось ${men(result.left)}). ${pick(s, VICTORY_QUOTES)}`, 'good');
@@ -236,7 +242,7 @@ function tap(s: GameState, id: RegionId) {
 
   if (!s.selected) {
     if (canMarch(s, id)) return void Object.assign(s, { selected: id, viewed: null });
-    if (own) notify(s, s.acted.includes(id) ? 'Эта армия уже ходила в этом ходу' : 'Нужно больше 1 солдата');
+    if (own) notify(s, s.regions[id].troops > 1 ? 'Эти войска уже ходили в этом ходу' : 'Нужно больше 1 солдата');
     return void (s.viewed = id);
   }
   if (id === s.selected) return void (s.selected = null);
@@ -252,7 +258,7 @@ function tap(s: GameState, id: RegionId) {
     const n = marchSize(s, from);
     s.regions[from].troops -= n;
     region.troops += n;
-    s.acted.push(from, id);
+    s.arrived[id] = (s.arrived[id] ?? 0) + n;
     return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
   attack(s, from, id);
@@ -325,7 +331,7 @@ function enemiesTurn(s: GameState) {
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
     if (coalition) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
-    let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * B.aiIncome) + (faction === 'GBR' ? 1 : 0);
+    let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * (s.scenario === 'egypt' ? B.egyptAiIncome : B.aiIncome)) + (faction === 'GBR' ? 1 : 0);
     while (recruits-- > 0) {
       pool.sort((a, b) => at(a).troops - at(b).troops);
       at(pool[0]).troops++;
@@ -339,7 +345,7 @@ function enemiesTurn(s: GameState) {
         .sort((a, b) => at(a).troops - at(b).troops)[0];
       if (!targetId) continue;
       const target = at(targetId);
-      const ratio = targetId === CAPITAL ? B.aiCapitalRatio : B.aiAttackRatio;
+      const ratio = targetId === home(s) ? B.aiCapitalRatio : B.aiAttackRatio;
       const chance = s.scenario === 'egypt' ? B.egyptAiAttackChance : B.aiAttackChance;
       if (army.troops <= target.troops * ratio + 2 || random(s) >= chance) continue;
 
@@ -373,9 +379,9 @@ function enemiesTurn(s: GameState) {
 function camp(s: GameState, f: FactionId): RegionId | undefined {
   // Роман: во Франции или, после Абукира, в первой земле Востока
   if (f === 'R' && s.scenario === 'egypt' && fleetLost(s)) return scenario(s).goals.find((id) => s.regions[id].owner === 'R');
-  const capital = f === 'R' ? CAPITAL : CAPITALS[f];
+  const capital = f === 'R' ? home(s) : CAPITALS[f];
   if (capital && s.regions[capital].owner === f) return capital;
-  return f === 'R' ? CAPITAL : ownedBy(s, f)[0];
+  return f === 'R' ? home(s) : ownedBy(s, f)[0];
 }
 
 /** Конец партии для Романа: в одиночной игре — поражение, на нескольких — Роман выбывает. */
@@ -410,13 +416,13 @@ function endTurn(s: GameState) {
   updateUnions(s);
   checkOut(s);
   if (s.over) return;
-  const capital = s.regions[CAPITAL];
+  const capital = s.regions[home(s)];
   if (isHuman(s, 'R') && capital.owner !== 'R') {
     if (s.elbaUsed) romanFalls(s, 'waterloo');
     else {
       s.elbaUsed = true;
       s.dialog = 'elba';
-      s.regions[CAPITAL] = { owner: 'R', troops: Math.max(B.elbaTroops, capital.troops) };
+      s.regions[home(s)] = { owner: 'R', troops: Math.max(B.elbaTroops, capital.troops) };
     }
     if (s.over) return;
   }
@@ -454,7 +460,8 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
     share: 'all',
     selected: null,
     viewed: null,
-    acted: [],
+    arrived: {},
+    rev: REV,
     elbaUsed: false,
     unions: [],
     coalitions: 0,
@@ -506,27 +513,47 @@ export function reduce(state: GameState, action: Action): GameState {
 
 /** Из какой старой земли выросла новая провинция (до раздела на 60 земель). */
 const PARENT: Record<string, string> = {
-  nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
-  wls: 'gbr', sco: 'gbr', irl: 'gbr',
+  orl: 'fra', pic: 'fra', loi: 'fra', lan: 'fra', prv: 'fra', lyo: 'fra', nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
+  wsx: 'gbr', mid: 'gbr', nen: 'gbr', wls: 'gbr', sco: 'gbr', irl: 'gbr', uls: 'irl', mun: 'irl',
   ven: 'ita', flo: 'ita', rom: 'ita',
-  boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
+  opo: 'por', ale: 'por', mor: 'boh', svk: 'hun', tra: 'hun', ega: 'apl', boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
   bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
-  mes: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa',
+  mes: 'ott', ana: 'ott', arm: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa', ocs: 'spa', ext: 'spa', val: 'ara',
   nor: 'den', ice: 'den', fin: 'swe',
   wes: 'rhe', thu: 'rhe', bad: 'rhe', wur: 'rhe', mec: 'han', frk: 'bav',
 };
 
 /** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */
-export function migrate(s: GameState): GameState {
+const REV = 1;
+/** Португалия раньше была записана за Британией, Швеция — за нейтралами: в старых партиях возвращаем им свои земли. */
+function freeNewPowers(s: GameState): GameState {
+  const was: [keyof typeof STATES, FactionId, FactionId][] = [['POR', 'GBR', 'POR'], ['SWE', 'NEU', 'SWE']];
+  const regions = { ...s.regions };
+  if (s.scenario === 'europe')
+    for (const [state, from, to] of was)
+      for (const id of STATES[state].parts) if (regions[id].owner === from && !s.players.includes(from)) regions[id] = { ...regions[id], owner: to };
+  return { ...s, regions, rev: REV };
+}
+export function migrate(old: GameState): GameState {
+  const s = withNewLands(old);
+  return (s.rev ?? 0) < REV ? freeNewPowers(s) : s;
+}
+function withNewLands(s: GameState): GameState {
+  if (!s.arrived) s = { ...s, arrived: {} };
   if (REGION_IDS.every((id) => s.regions[id])) return s;
   const old = s.regions as Record<string, RegionState>;
   const start = startingRegions();
   const regions = {} as Record<RegionId, RegionState>;
   for (const id of REGION_IDS) {
-    const parent = old[id] ?? old[PARENT[id]];
+    // предок может и сам появиться после раздела: Моравия — из Богемии, а та — из Австрии
+    let from: string | undefined = id;
+    while (from && !old[from]) from = PARENT[from];
+    const parent = from ? old[from] : undefined;
     // войска старой земли остаются на ней; у исчезнувших земель (Балканы, Германия) их забирает первая наследница
     const heir = !old[id] && (id === 'bul' || id === 'wes');
     regions[id] = parent ? { owner: parent.owner, troops: old[id] || heir ? parent.troops : start[id].troops } : start[id];
   }
-  return { ...s, regions, selected: null, viewed: null, acted: s.acted.filter((id) => regions[id]) };
+  // Египетский поход раньше начинался во «Франции», теперь — в Провансе: армия переходит туда
+  if (s.scenario === 'egypt' && !old.prv && old.fra) regions.prv = { ...old.fra };
+  return { ...s, regions, selected: null, viewed: null };
 }

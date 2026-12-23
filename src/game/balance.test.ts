@@ -6,7 +6,7 @@ import type { Action, RegionId } from './types';
 // отдельным файлом: 200 партий идут около минуты, vitest гоняет файлы параллельно
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 
-/** Простой бот: прикрывает Францию, остальное шлёт на слабейшего соседа. */
+/** Простой бот: прикрывает Францию, остальное шлёт на слабейшего соседа, тылы подводит к границе. */
 function botGame(seed: number) {
   let s = newGame(seed);
   const act = (a: Action) => (s = reduce(s, a));
@@ -29,11 +29,32 @@ function botGame(seed: number) {
     act({ type: 'mode', mode: 'march' });
     for (const id of ownedBy(s, 'R')) {
       if (s.over || !canMarch(s, id)) continue;
-      if (s.share !== (id === 'fra' ? 'half' : 'all')) act({ type: 'cycleAmount' });
-      const [target] = foes(id);
-      if (!target || marchSize(s, id) <= s.regions[target].troops + 1 || (target === 'rus' && s.turn % 4 === 0)) continue;
+      // из одной земли — в несколько сторон: половиной, если её хватает, иначе всеми (Париж — только половиной)
+      for (let tries = 0; tries < 6 && !s.over && canMarch(s, id); tries++) {
+        const target = foes(id).find((n) => n !== 'rus' || s.turn % 4 !== 0);
+        if (!target) break;
+        const enough = () => marchSize(s, id) > s.regions[target].troops * 1.1 + 1;
+        if (s.share !== 'half') act({ type: 'cycleAmount' });
+        if (!enough() && id !== 'fra') act({ type: 'cycleAmount' });
+        if (!enough()) break;
+        act(tap(id));
+        act(tap(target));
+      }
+    }
+    // тылы подтягиваются: из земли без врагов рядом — на шаг к ближайшей границе, как сделал бы человек
+    for (const id of ownedBy(s, 'R')) {
+      if (s.over || id === 'fra' || !canMarch(s, id) || foes(id).length) continue;
+      const seen = new Set<RegionId>([id]);
+      let paths = NEIGHBORS[id].map((n) => [n, n] as [RegionId, RegionId]); // [первый шаг, куда дошли]
+      let step: RegionId | undefined;
+      while (paths.length && !step) {
+        step = paths.find(([, at]) => foes(at).length)?.[0];
+        paths = paths.flatMap(([first, at]) => NEIGHBORS[at].filter((n) => !seen.has(n) && seen.add(n)).map((n) => [first, n] as [RegionId, RegionId]));
+      }
+      if (!step) continue;
+      if (s.share !== 'all') act({ type: 'cycleAmount' });
       act(tap(id));
-      act(tap(target));
+      act(tap(step));
     }
     if (!s.over) act({ type: 'endTurn' });
   }

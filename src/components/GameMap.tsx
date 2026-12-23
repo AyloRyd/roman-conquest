@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS } from '../game/data';
-import { canMarch, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
+import { canMarch, home, isWinter, lands, me, neighbors, scenario, seaRoutes, unionOf } from '../game/engine';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { Icon } from './Icon';
@@ -203,6 +203,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, names }: P
                 unit={k * dot}
                 label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
+                capital={id === home(game)}
                 snow={id === 'rus' && isWinter(game)}
               />
             ))}

@@ -1,8 +1,14 @@
-export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'NEU';
+export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'NEU';
 
 export type RegionId =
   | 'fra'
+  | 'orl'
   | 'nmd'
+  | 'pic'
+  | 'loi'
+  | 'lan'
+  | 'prv'
+  | 'lyo'
   | 'bre'
   | 'gui'
   | 'blg'
@@ -11,15 +17,25 @@ export type RegionId =
   | 'bur'
   | 'pie'
   | 'spa'
+  | 'ocs'
+  | 'ext'
+  | 'val'
   | 'and'
   | 'cat'
   | 'ara'
   | 'gal'
   | 'por'
+  | 'opo'
+  | 'ale'
   | 'gbr'
+  | 'wsx'
+  | 'mid'
+  | 'nen'
   | 'wls'
   | 'sco'
   | 'irl'
+  | 'uls'
+  | 'mun'
   | 'ned'
   | 'wes'
   | 'thu'
@@ -45,10 +61,14 @@ export type RegionId =
   | 'ppl'
   | 'aut'
   | 'boh'
+  | 'mor'
   | 'hun'
+  | 'svk'
+  | 'tra'
   | 'ill'
   | 'apo'
   | 'apl'
+  | 'ega'
   | 'buk'
   | 'ost'
   | 'lit'
@@ -63,6 +83,8 @@ export type RegionId =
   | 'wal'
   | 'mol'
   | 'ott'
+  | 'ana'
+  | 'arm'
   | 'mes'
   | 'egy'
   | 'pal'
@@ -156,8 +178,10 @@ export interface GameState {
   share: MarchShare;
   selected: RegionId | null;
   viewed: RegionId | null;
-  /** Земли, чьи армии уже ходили в этом ходу. */
-  acted: RegionId[];
+  /** Сколько войск пришло в землю в этом ходу: они дальше не идут, остальные могут. */
+  /** Версия расклада держав: по ней `migrate` понимает, что переносить. */
+  rev?: number;
+  arrived: Partial<Record<RegionId, number>>;
   elbaUsed: boolean;
   /** Провозглашённые союзы: все их земли у Романа. */
   unions: UnionId[];

@@ -1,5 +1,5 @@
 import face from '../assets/face.jpg?inline';
-import { CAPITAL, FACTIONS, REGIONS } from '../game/data';
+import { FACTIONS, REGIONS } from '../game/data';
 import { menShort } from '../game/men';
 import type { RegionId, RegionState } from '../game/types';
 import { BicorneShape } from './Bicorne';
@@ -13,12 +13,14 @@ interface Props {
   snow: boolean;
   /** Подпись земли: только при приближении, на обзоре их слишком много. */
   label: boolean;
+  /** Столица Романа. */
+  capital: boolean;
 }
 
-export function Marker({ id, region, unit: k, dim, snow, label: showName }: Props) {
+export function Marker({ id, region, unit: k, dim, snow, label: showName, capital }: Props) {
   const { name, pos } = REGIONS[id];
   const { dark } = FACTIONS[region.owner];
-  const portrait = id === CAPITAL && region.owner === 'R';
+  const portrait = capital && region.owner === 'R';
   const r = 15 * k;
   const font = 13 * k;
   const label = 11 * k;
@@ -58,7 +60,7 @@ export function Marker({ id, region, unit: k, dim, snow, label: showName }: Prop
           <BicorneShape />
         </g>
       )}
-      {id === CAPITAL && !portrait && (
+      {capital && !portrait && (
         <text x={-outer * 0.95} y={-outer * 0.6} fontSize={font * 1.3} textAnchor="middle">
           👑
         </text>

@@ -49,7 +49,7 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
       <Card owner={f}>
         <b>Поход</b>
         <br />
-        Нажми на свою землю с армией больше 1
+        Нажми на свою землю: войска могут пойти из неё в разные стороны
       </Card>
     );
   return game.reserve > 0 ? (
