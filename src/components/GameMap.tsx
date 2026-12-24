@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
-import { REGIONS, WINTER_LANDS } from '../game/data';
+import { FACTIONS, REGIONS, WINTER_LANDS } from '../game/data';
 import { assault, isWinter, lands, me, routes, scenario, seaRoutes } from '../game/engine';
 import { atWar, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
-import { posts } from '../map/armies';
+import { atSea, posts } from '../map/armies';
 import type { Line } from '../map/pins';
 import { ATTACK, countryOps, friendly, groundOps, litOps, MOVE } from '../map/scene';
 import type { Inset, Scene } from '../map/view';
@@ -24,6 +24,10 @@ function orders(game: GameState): Line[] {
   return paths.map(([from, path, to]) => ({ points: [from, ...path, to].map((id) => REGIONS[id].pos), color: friendly(game, to) ? MOVE : ATTACK }));
 }
 
+/** Какой путь уже прошли десанты: от порта до середины моря. */
+const wakes = (game: GameState): Line[] =>
+  (game.landings ?? []).map((l) => ({ points: [...new Set([l.from, l.sea[0]])].map((id): readonly [number, number] => REGIONS[id].pos).concat([atSea(l)]), color: FACTIONS[l.owner].dark }));
+
 /** Всё, что видно на карте в этой партии. `diplomacy` — чьими глазами раскрашен режим отношений; null — обычная карта. */
 function sceneOf(game: GameState, bare: boolean, diplomacy: FactionId | null, country: Side | null): Scene {
   return {
@@ -31,7 +35,7 @@ function sceneOf(game: GameState, bare: boolean, diplomacy: FactionId | null, co
     lit: !diplomacy ? litOps(game) : country ? countryOps(game, diplomacy, country) : [],
     posts: bare ? null : posts(game, !!diplomacy),
     routes: bare ? [] : seaRoutes(game).map(([a, b]) => ({ points: [REGIONS[a].pos, REGIONS[b].pos] })),
-    orders: bare || diplomacy ? [] : orders(game),
+    orders: bare || diplomacy ? [] : [...wakes(game), ...orders(game)],
     snow: isWinter(game) && lands(game).some((id) => WINTER_LANDS.includes(id)),
     active: lands(game),
   };

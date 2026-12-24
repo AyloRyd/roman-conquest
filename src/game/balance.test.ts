@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { NEIGHBORS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
-import { assault, canMarch, marchSize, newGame, ownedBy, reduce, routes } from './engine';
+import { assault, canMarch, crossing, marchSize, newGame, ownedBy, reduce, routes } from './engine';
 import type { Action, RegionId } from './types';
 
 // отдельным файлом: 200 партий идут около минуты, vitest гоняет файлы параллельно
@@ -14,8 +14,12 @@ const tap = (region: RegionId): Action => ({ type: 'tap', region });
 function botGame(seed: number) {
   let s = newGame(seed);
   const act = (a: Action) => (s = reduce(s, a));
+  /** Сколько уже плывёт к этому берегу: второй десант туда не нужен. */
+  const sailing = (id: RegionId) => (s.landings ?? []).reduce((sum, l) => sum + (l.owner === 'R' && l.to === id ? l.troops : 0), 0);
+  /** Пока враг рядом на суше, армию в море не отправляем: берег останется пустым на целый круг. */
+  const landFoe = (id: RegionId) => [...routes(s, id).keys()].some((n) => atWar(s, 'R', sideOf(s, n)) && !crossing(s, id, n));
   const foes = (id: RegionId) =>
-    [...routes(s, id).keys()].filter((n) => atWar(s, 'R', sideOf(s, n))).sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
+    [...routes(s, id).keys()].filter((n) => atWar(s, 'R', sideOf(s, n)) && !sailing(n) && (!crossing(s, id, n) || !landFoe(id))).sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
   const findWar = () => {
     if (ownedBy(s, 'R').some((id) => foes(id).length)) return;
     const near = [...new Set(ownedBy(s, 'R').flatMap((id) => NEIGHBORS[id].map((n) => sideOf(s, n))))]
@@ -30,6 +34,8 @@ function botGame(seed: number) {
   };
   for (let turn = 0; turn < 140 && !s.over; turn++) {
     findWar();
+    // берег укрепили — десант домой, остальные высаживаются
+    for (const l of (s.landings ?? []).filter((x) => x.owner === 'R')) if (!s.over) act({ type: l.troops > defence(s, l.to, 'R') * 1.1 + 1 ? 'land' : 'recall', landing: l.id });
     // угроза Парижу: враги рядом с ним и рядом с его соседями (Париж теперь окружён своими провинциями)
     const near = [...new Set((['fra', ...NEIGHBORS.fra] as RegionId[]).flatMap((id) => foes(id)))];
     const threat = Math.max(0, ...near.map((id) => s.regions[id].troops));
@@ -64,7 +70,7 @@ function botGame(seed: number) {
       if (s.over || s.regions[target].owner === 'R') continue;
       if (s.share !== 'all') act({ type: 'cycleAmount' });
       act(tap(target));
-      if (assault(s)?.from.includes('fra')) act({ type: 'aside', region: 'fra' });
+      for (const id of assault(s)?.from ?? []) if (id === 'fra' || (crossing(s, id, target) && landFoe(id))) act({ type: 'aside', region: id });
       const from = assault(s)?.from ?? [];
       if (from.length > 1 && from.reduce((sum, id) => sum + marchSize(s, id), 0) > defence(s, target, 'R') * 1.1 + 1) act({ type: 'assault' });
       else act({ type: 'deselect' });

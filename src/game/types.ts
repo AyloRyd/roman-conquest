@@ -196,6 +196,19 @@ export interface Offer {
   demand?: RegionId[];
 }
 
+/** Десант в море: вышел в один ход, высаживается в следующий. */
+export interface Landing {
+  id: number;
+  owner: FactionId;
+  from: RegionId;
+  to: RegionId;
+  troops: number;
+  /** На каком ходу вышел в море. */
+  turn: number;
+  /** Морской путь, на котором он сейчас стоит. */
+  sea: [RegionId, RegionId];
+}
+
 export interface Notice {
   id: number;
   text: string;
@@ -221,6 +234,8 @@ export interface GameState {
   aside: RegionId[];
   /** Земли, отданные союзнику на время: кто отдал и кому. Рекруты идут новому хозяину, отдавший может вернуть их. */
   lent?: Partial<Record<RegionId, { from: FactionId; to: FactionId }>>;
+  /** Десанты в море: их видят все. */
+  landings?: Landing[];
   offers: Offer[];
   nextOfferId: number;
   /** Отказы: на каком ходу и почему. */
@@ -289,6 +304,8 @@ export type Action =
   /** Общая атака: взять землю в удар или оставить в стороне; ударить по просматриваемой земле. */
   | { type: 'aside'; region: RegionId }
   | { type: 'assault' }
+  /** Десант: высадить сейчас или вернуть домой. */
+  | { type: 'land' | 'recall'; landing: number }
   /** Ответ на предложение. Кто отвечает, проверяет сервер. */
   | { type: 'answer'; offer: number; accept: boolean }
   | { type: 'closeDialog' };

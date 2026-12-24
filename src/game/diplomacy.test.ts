@@ -272,11 +272,11 @@ describe('победа', () => {
     const s = europe();
     give(s, 'ESP', ['ocs', 'spa']);
     give(s, 'GBR', ['gbr'], 1);
-    s.regions.blg.troops = 90;
+    give(s, 'R', ['mid'], 90);
     setRelation(s, 'R', 'GBR', 'war');
-    expect(march(s, 'blg', 'gbr').over).toBe(false);
+    expect(march(s, 'mid', 'gbr').over).toBe(false);
     setRelation(s, 'R', 'ESP', 'ally');
-    expect(march(s, 'blg', 'gbr')).toMatchObject({ over: true, dialog: 'victory', winners: ['R'] });
+    expect(march(s, 'mid', 'gbr')).toMatchObject({ over: true, dialog: 'victory', winners: ['R'] });
   });
 
   it('последний союз компьютер не заключает: победу надо завоевать', () => {

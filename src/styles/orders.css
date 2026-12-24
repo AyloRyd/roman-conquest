@@ -354,6 +354,54 @@
   color: #2a1d04;
 }
 
+/* десант в море */
+.landing {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #d9e4f6;
+  color: #1c376c;
+}
+.landing.foe {
+  background: #f6dcd9;
+  color: #7e2320;
+}
+.landing p {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.landing .icon {
+  flex: none;
+}
+.landing .deeds {
+  margin-top: 8px;
+}
+.landing .deeds button {
+  min-height: 38px;
+  color: var(--on);
+}
+.by-sea {
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--on-soft);
+}
+.sources span.on {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #d9e4f6;
+  color: #1c376c;
+  font-size: 14px;
+}
+.sources .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
 /* телефон */
 .phone .orders {
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));

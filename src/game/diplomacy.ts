@@ -30,7 +30,8 @@ export const guestsIn = (s: GameState, id: RegionId) => Object.entries(s.guests[
 /** Все войска стороны: в своих землях и в гостях у союзников. */
 export const troopsOf = (s: GameState, side: Side) =>
   landsOf(s, side).reduce((sum, id) => sum + s.regions[id].troops, 0) +
-  (Object.keys(s.guests) as RegionId[]).reduce((sum, id) => sum + (s.guests[id]?.[side as FactionId] ?? 0), 0);
+  (Object.keys(s.guests) as RegionId[]).reduce((sum, id) => sum + (s.guests[id]?.[side as FactionId] ?? 0), 0) +
+  (s.landings ?? []).reduce((sum, l) => sum + (l.owner === side ? l.troops : 0), 0);
 /** Сколько войск встретит нападающего: хозяин и те его гости, кто с нападающим воюет. */
 export const defence = (s: GameState, id: RegionId, attacker: Side) =>
   guestsIn(s, id).reduce((sum, [f, n]) => sum + (atWar(s, f, attacker) ? n : 0), s.regions[id].troops);

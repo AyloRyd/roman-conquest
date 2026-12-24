@@ -1,9 +1,9 @@
 import { type Dispatch, useState } from 'react';
 import { Flag } from './Flag';
 import { BALANCE, FACTIONS, REGIONS } from '../game/data';
-import { assault, marchSize, neighbors } from '../game/engine';
+import { assault, crossing, landingReady, marchSize, me, neighbors } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { allied, canPass, concessions, type Deed, forbidden, landsOf, lawful, lendBar, livingSides, relation, sideName, sideOf, termsAnswer, validDemand, warCamps } from '../game/diplomacy';
+import { defence, allied, canPass, concessions, type Deed, forbidden, landsOf, lawful, lendBar, livingSides, relation, sideName, sideOf, termsAnswer, validDemand, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -151,21 +151,69 @@ export function Loan({ game, viewer, dispatch }: { game: GameState; viewer: Fact
 export function Assault({ game, dispatch }: { game: GameState; dispatch: Dispatch<Action> }) {
   const plan = assault(game);
   if (!plan) return null;
-  const total = plan.from.reduce((sum, id) => sum + marchSize(game, id), 0);
+  const bySea = (id: RegionId) => !!crossing(game, id, plan.to);
+  const sum = (ids: RegionId[]) => ids.reduce((all, id) => all + marchSize(game, id), 0);
+  const later = sum(plan.from.filter(bySea));
+  const landed = plan.fleet.reduce((all, l) => all + l.troops, 0);
+  const now = sum(plan.from.filter((id) => !bySea(id))) + landed;
   return (
     <div className="assault">
       <div className="sources">
         {plan.near.map((id) => (
           <button key={id} aria-pressed={plan.from.includes(id)} className={plan.from.includes(id) ? 'on' : ''} onClick={() => dispatch({ type: 'aside', region: id })}>
-            {REGIONS[id].name} <b>{menShort(marchSize(game, id))}</b>
+            {bySea(id) && <Icon name="ship" />} {REGIONS[id].name} <b>{menShort(marchSize(game, id))}</b>
           </button>
         ))}
+        {landed > 0 && (
+          <span className="on">
+            <Icon name="ship" /> десант у берега <b>{menShort(landed)}</b>
+          </span>
+        )}
       </div>
-      <button className="strike" disabled={!plan.from.length} onClick={() => dispatch({ type: 'assault' })}>
-        <Icon name="sword" /> {plan.from.length > 1 ? 'Ударить вместе' : 'Атаковать'}: {men(total)}
+      {later > 0 && (
+        <p className="by-sea">
+          Морем: {menShort(later)}. {now ? 'Они только выйдут в море и высадятся' : 'Десант выйдет в море и высадится'} на следующем ходу, противник его увидит.
+        </p>
+      )}
+      <button className="strike" disabled={!now && !later} onClick={() => dispatch({ type: 'assault' })}>
+        <Icon name={now ? 'sword' : 'ship'} /> {!now ? 'Отправить десант' : plan.from.length + plan.fleet.length > 1 ? 'Ударить' : 'Атаковать'}: {men(now || later)}
       </button>
     </div>
   );
+}
+
+/** Десанты в море: свои можно высадить или вернуть, о чужих к твоим берегам — предупреждение. */
+export function Landings({ game, viewer, dispatch }: { game: GameState; viewer: FactionId; dispatch: Dispatch<Action> }) {
+  const mine = me(game) === viewer && !game.over;
+  // открыта земля — только десанты, которые её касаются: карточку они не вытесняют
+  const open = game.viewed ?? game.selected;
+  return (game.landings ?? [])
+    .filter((l) => (l.owner === viewer || game.regions[l.to].owner === viewer) && (!open || l.to === open || l.from === open))
+    .map((l) => {
+      const own = l.owner === viewer;
+      const ready = own && mine && landingReady(game, l);
+      return (
+        <section key={l.id} className={own ? 'landing' : 'landing foe'}>
+          <p>
+            <Icon name="ship" />
+            <span>
+              <b>{own ? 'Десант' : `Чужой десант, ${FACTIONS[l.owner].name}`}</b> ({menShort(l.troops)}): {REGIONS[l.from].name} → {REGIONS[l.to].name}.{' '}
+              {!own ? 'Высадится на своём следующем ходу.' : ready ? `Там в обороне ${menShort(defence(game, l.to, viewer))}. Не решишь — высадится в конце хода.` : 'Высадится на следующем ходу.'}
+            </span>
+          </p>
+          {own && mine && (
+            <div className="deeds">
+              {ready && (
+                <button className="declare" onClick={() => dispatch({ type: 'land', landing: l.id })}>
+                  Высадить
+                </button>
+              )}
+              <button onClick={() => dispatch({ type: 'recall', landing: l.id })}>Вернуть домой</button>
+            </div>
+          )}
+        </section>
+      );
+    });
 }
 
 /** Предложения других игроков: ответить можно и не в свой ход. */

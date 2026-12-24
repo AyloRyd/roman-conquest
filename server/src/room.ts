@@ -92,6 +92,7 @@ function move(game: GameState, action: unknown): Action | null {
   if (a.type === 'share' && (a.share === 'all' || a.share === 'half' || a.share === 'third')) return { type: 'share', share: a.share };
   if (a.type === 'aside' && REGION_IDS.includes(a.region as RegionId)) return { type: 'aside', region: a.region as RegionId };
   if (a.type === 'assault') return { type: 'assault' };
+  if ((a.type === 'land' || a.type === 'recall') && typeof a.landing === 'number') return { type: a.type, landing: a.landing };
   const land = (id: unknown) => REGION_IDS.includes(id as RegionId);
   if (a.type === 'lend' && land(a.region) && FACTIONS[a.to as FactionId]) return { type: 'lend', region: a.region as RegionId, to: a.to as FactionId };
   if (a.type === 'reclaim' && land(a.region)) return { type: 'reclaim', region: a.region as RegionId };

@@ -11,7 +11,8 @@ on its side, tablet, computer and wide screen. Orders sit in one side panel with
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 The game itself is in Russian.
 
-116 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
+116 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+and goes ashore on the next turn unless it is called back. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
 

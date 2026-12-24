@@ -3,7 +3,7 @@ import { BALANCE as B, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PLAYABLE, REGI
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
 import type { Deed } from './diplomacy';
-import type { Action, FactionId, GameState, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
+import type { Action, FactionId, GameState, Landing, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
 /* ---------- чтение состояния ---------- */
 
@@ -72,8 +72,21 @@ export function assault(s: GameState) {
   const to = s.viewed;
   if (s.mode !== 'march' || s.over || !to || !atWar(s, me(s), sideOf(s, to))) return null;
   const near = lands(s).filter((id) => canMarch(s, id) && routes(s, id, me(s)).has(to));
-  return near.length ? { to, near, from: near.filter((id) => !s.aside.includes(id)) } : null;
+  // десанты, которые уже дошли до этого берега, бьют вместе с остальными
+  const fleet = (s.landings ?? []).filter((l) => l.to === to && landingReady(s, l));
+  return near.length || fleet.length ? { to, near, from: near.filter((id) => !s.aside.includes(id)), fleet } : null;
 }
+/** Морской отрезок на пути армии: через него напасть можно только десантом. */
+export function crossing(s: GameState, from: RegionId, to: RegionId, f: FactionId = me(s)): [RegionId, RegionId] | null {
+  const path = [from, ...(routes(s, from, f).get(to) ?? []), to];
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    if (scenario(s).sea.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return [a, b];
+  }
+  return null;
+}
+/** Десант ходящего игрока вышел в прошлый ход и может высаживаться. */
+export const landingReady = (s: GameState, l: Landing) => l.owner === me(s) && l.turn < s.turn;
 /** Морские пути, которые сейчас открыты. */
 export const seaRoutes = (s: GameState) => scenario(s).sea.filter(([a, b]) => neighbors(s, a).includes(b));
 
@@ -337,14 +350,17 @@ function seize(s: GameState, f: FactionId, armies: Army[], to: RegionId, left: n
 }
 
 /** Армии из одной или нескольких земель бьют вместе, как одна. */
-function attack(s: GameState, sources: RegionId[], to: RegionId) {
+/** fleet — десанты с моря: их войска уже в пути, `from` — куда отступать. */
+function attack(s: GameState, sources: RegionId[], to: RegionId, fleet: Army[] = []) {
   const f = me(s);
   const roman = f === 'R';
   const { name } = REGIONS[to];
   const armies: Army[] = sources.map((from) => ({ from, size: marchSize(s, from) }));
   for (const { from, size } of armies) reinforce(s, f, from, -size);
+  armies.push(...fleet);
   let army = armies.reduce((sum, a) => sum + a.size, 0);
-  if (armies.length > 1) log(s, `🎯 Общая атака на «${name}» (${men(army)}): ${sources.map((id) => REGIONS[id].name).join(', ')}.`);
+  if (armies.length > 1) log(s, `🎯 Общая атака на «${name}» (${men(army)}): ${[...sources.map((id) => REGIONS[id].name), ...(fleet.length ? ['десант с моря'] : [])].join(', ')}.`);
+  else if (fleet.length) log(s, `⛵ Десант (${men(army)}) высаживается: «${name}».`);
 
   const desert = armies.find((a) => a.from === 'egy');
   if (s.scenario === 'egypt' && desert && to === 'pal') {
@@ -415,6 +431,54 @@ function egyptTurnStory(s: GameState) {
   }
 }
 
+/* ---------- десант ---------- */
+
+/** Куда вернуться с моря: в свой порт, а если он потерян — туда, где собираются рекруты. */
+const berth = (s: GameState, l: Landing): RegionId | undefined => (s.regions[l.from].owner === l.owner || allied(s, l.owner, sideOf(s, l.from)) ? l.from : camp(s, l.owner));
+const leaveSea = (s: GameState, gone: Landing[]) => void (s.landings = (s.landings ?? []).filter((l) => !gone.includes(l)));
+
+/** Армия грузится на корабли: до следующего хода она в море, и её видят все. */
+function embark(s: GameState, f: FactionId, from: RegionId, to: RegionId, troops: number, sea: [RegionId, RegionId]) {
+  reinforce(s, f, from, -troops);
+  const list = (s.landings ??= []);
+  const same = list.find((l) => l.owner === f && l.from === from && l.to === to && l.turn === s.turn);
+  if (same) same.troops += troops;
+  else list.push({ id: Math.max(0, ...list.map((l) => l.id)) + 1, owner: f, from, to, troops, turn: s.turn, sea });
+  const victim = sideOf(s, to);
+  proclaim(s, `⛵ Десант в море, ${sideName(f)}: ${REGIONS[from].name} → ${REGIONS[to].name}, ${men(troops)}. Высадка на следующем ходу.`, [f, victim], isHuman(s, victim as FactionId) ? 'bad' : 'event');
+}
+/** Десант возвращается; в этом ходу ему нужен отдых, если он успел выйти в море раньше. */
+function sailHome(s: GameState, l: Landing, why = '') {
+  leaveSea(s, [l]);
+  const where = berth(s, l);
+  if (!where) return;
+  reinforce(s, l.owner, where, l.troops);
+  if (l.owner === me(s) && l.turn < s.turn) s.tired[where] = (s.tired[where] ?? 0) + l.troops;
+  proclaim(s, `⛵ Десант вернулся${why && `: ${why}`}. ${sideName(l.owner)}, «${REGIONS[where].name}», ${men(l.troops)}.`, [l.owner, sideOf(s, l.to)], 'plain');
+}
+/** Берег успел стать своим или союзным: десант просто сходит на него. */
+function stepAshore(s: GameState, l: Landing) {
+  if (s.regions[l.to].owner !== l.owner && !allied(s, l.owner, sideOf(s, l.to))) return false;
+  leaveSea(s, [l]);
+  reinforce(s, l.owner, l.to, l.troops);
+  if (l.owner === me(s)) s.arrived.push(l.to);
+  log(s, `⛵ ${FACTIONS[l.owner].name}: десант (${men(l.troops)}) сошёл на берег, «${REGIONS[l.to].name}».`);
+  return true;
+}
+/** Высадка игрока: все эти десанты идут на один берег. */
+function disembark(s: GameState, fleet: Landing[], sources: RegionId[] = []) {
+  const { to } = fleet[0];
+  leaveSea(s, fleet);
+  strike(s, sources, to, fleet.map((l) => ({ from: berth(s, l) ?? to, size: l.troops })));
+}
+/** Без державы и без войны десанта нет: первые расходятся, вторые плывут домой. */
+function settleLandings(s: GameState) {
+  for (const l of s.landings ?? []) {
+    if (!ownedBy(s, l.owner).length) leaveSea(s, [l]);
+    else if (s.regions[l.to].owner !== l.owner && relation(s, l.owner, sideOf(s, l.to)) === 'peace') sailHome(s, l, 'войны больше нет');
+  }
+}
+
 /* ---------- ход игрока ---------- */
 
 function tap(s: GameState, id: RegionId) {
@@ -469,13 +533,15 @@ function tap(s: GameState, id: RegionId) {
     if (!own) return proclaim(s, `🛡️ ${sideName(me(s))}: армия (${men(n)}) встала у союзника, в «${REGIONS[id].name}».`, [me(s), side], 'plain');
     return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
+  const sea = crossing(s, from, id);
+  if (sea) return embark(s, me(s), from, id, marchSize(s, from), sea);
   strike(s, [from], id);
 }
 
 /** Атака и всё, что она меняет: объединения земель и победа. */
-function strike(s: GameState, from: RegionId[], to: RegionId) {
+function strike(s: GameState, from: RegionId[], to: RegionId, fleet: Army[] = []) {
   s.selected = s.viewed = null;
-  attack(s, from, to);
+  attack(s, from, to, fleet);
   updateUnions(s);
   checkVictory(s);
 }
@@ -733,8 +799,43 @@ function enemiesTurn(s: GameState) {
   const at = (id: RegionId) => s.regions[id];
   const coalition = s.scenario === 'europe' && s.turn % B.coalitionEvery === 0 ? gatherCoalition(s) : [];
   sendHome(s);
+  settleLandings(s);
+
+  /** Удар компьютера: n солдат, которых уже нет в земле id; туда же отступают. */
+  const aiStrike = (faction: FactionId, id: RegionId, n: number, targetId: RegionId) => {
+    const target = at(targetId);
+    const defender = sideOf(s, targetId);
+    const human = isHuman(s, target.owner);
+    const held = defence(s, targetId, faction);
+    const result = battle(s, n, held, faction === 'R', fortress(s, targetId, faction), human || (target.owner === 'R' && s.scenario === 'europe'));
+    const whom = defender === 'R' ? 'Романа' : `стороны «${sideName(defender)}»`;
+    if (result.won) {
+      if (!take(s, faction, [{ from: id, size: n }], targetId, result.left))
+        log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, human ? 'bad' : 'plain');
+      if (!human && !landsOf(s, defender).length) log(s, `🏳️ ${sideName(defender)}: капитуляция перед державой «${FACTIONS[faction].name}»!`);
+    } else {
+      holdOut(s, targetId, faction, result.left);
+      reinforce(s, faction, id, result.retreat);
+      log(
+        s,
+        `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : sideName(defender)} держится, потери: ${men(held - result.left)}.`,
+        human ? 'good' : 'plain',
+      );
+    }
+  };
 
   for (const faction of bots(s)) {
+    // десанты прошлого хода: высаживаются, а если берег успели укрепить — уходят
+    for (const l of (s.landings ?? []).filter((x) => x.owner === faction && x.turn < s.turn)) {
+      if (!ownedBy(s, faction).length || stepAshore(s, l)) continue;
+      const port = berth(s, l);
+      if (!port || !atWar(s, faction, sideOf(s, l.to)) || l.troops <= defence(s, l.to, faction) * (stronghold(s, l.to) ? B.aiCapitalRatio : B.aiAttackRatio)) {
+        sailHome(s, l, 'берег защищён');
+        continue;
+      }
+      leaveSea(s, [l]);
+      aiStrike(faction, port, l.troops, l.to);
+    }
     const mine = ownedBy(s, faction);
     if (!mine.length) continue;
     // Роман под управлением компьютера: гений в бою и несколько ударов за ход
@@ -748,6 +849,14 @@ function enemiesTurn(s: GameState) {
     if (coalition.includes(faction)) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
     let recruits = botIncome(s, faction);
+    // к берегу идёт чужой десант: до половины рекрутов встаёт там
+    const alarm = (id: RegionId) => (s.landings ?? []).reduce((sum, l) => sum + (l.to === id && atWar(s, faction, l.owner) ? l.troops : 0), 0);
+    for (let guard = Math.floor(recruits / 4); guard > 0; guard--) {
+      const shore = mine.find((id) => alarm(id) >= at(id).troops);
+      if (!shore) break;
+      at(shore).troops++;
+      recruits--;
+    }
     while (recruits-- > 0) {
       pool.sort((a, b) => at(a).troops - at(b).troops);
       at(pool[0]).troops++;
@@ -761,31 +870,17 @@ function enemiesTurn(s: GameState) {
         .filter(foe)
         .sort((a, b) => defence(s, a, faction) - defence(s, b, faction))[0];
       if (!targetId) continue;
-      const target = at(targetId);
       const ratio = stronghold(s, targetId) ? B.aiCapitalRatio : B.aiAttackRatio;
-      const chance = roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance;
+      const sea = crossing(s, id, targetId, faction);
+      const chance = (sea && s.scenario === 'europe' ? B.aiLanding : 1) * (roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance);
       if (army.troops <= defence(s, targetId, faction) * ratio + 2 || random(s) >= chance) continue;
 
       const n = army.troops - 1;
       army.troops = 1;
-      const defender = sideOf(s, targetId);
-      const human = isHuman(s, target.owner);
-      const held = defence(s, targetId, faction);
-      const result = battle(s, n, held, roman, fortress(s, targetId, faction), human || (target.owner === 'R' && s.scenario === 'europe'));
-      const whom = defender === 'R' ? 'Романа' : `стороны «${sideName(defender)}»`;
-      if (result.won) {
-        if (!take(s, faction, [{ from: id, size: n }], targetId, result.left))
-          log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, human ? 'bad' : 'plain');
-        if (!human && !landsOf(s, defender).length) log(s, `🏳️ ${sideName(defender)}: капитуляция перед державой «${FACTIONS[faction].name}»!`);
-      } else {
-        holdOut(s, targetId, faction, result.left);
-        army.troops += result.retreat;
-        log(
-          s,
-          `🛡️ ${FACTIONS[faction].name}: атака на «${REGIONS[targetId].name}» отбита, ${defender === 'R' ? 'Роман' : sideName(defender)} держится, потери: ${men(held - result.left)}.`,
-          human ? 'good' : 'plain',
-        );
-      }
+      if (sea) {
+        army.troops += n;
+        embark(s, faction, id, targetId, n, sea);
+      } else aiStrike(faction, id, n, targetId);
       if (--attacks <= 0) break; // обычная держава атакует не больше раза за ход
     }
     helpAllies(s, faction, reach);
@@ -853,6 +948,12 @@ function romanFalls(s: GameState, ending: string) {
 
 function endTurn(s: GameState) {
   const f = me(s);
+  // кого не вернули, те высаживаются; на один берег — вместе
+  for (let l = s.landings?.find((x) => landingReady(s, x)); l && !s.over; l = s.landings?.find((x) => landingReady(s, x))) {
+    const { to } = l;
+    if (!stepAshore(s, l)) disembark(s, s.landings!.filter((x) => x.to === to && landingReady(s, x)));
+  }
+  if (s.over) return;
   if (s.reserve > 0) {
     const where = camp(s, f);
     if (where) {
@@ -1026,7 +1127,24 @@ export function reduce(state: GameState, action: Action): GameState {
       break;
     case 'assault': {
       const plan = assault(s);
-      if (plan?.from.length) strike(s, plan.from, plan.to);
+      if (!plan) break;
+      // кто идёт морем, сегодня только выходит в море
+      const bySea = plan.from.filter((id) => crossing(s, id, plan.to));
+      const byLand = plan.from.filter((id) => !bySea.includes(id));
+      for (const id of bySea) embark(s, me(s), id, plan.to, marchSize(s, id), crossing(s, id, plan.to)!);
+      if (plan.fleet.length) disembark(s, plan.fleet, byLand);
+      else if (byLand.length) strike(s, byLand, plan.to);
+      else Object.assign(s, { selected: null, viewed: null });
+      break;
+    }
+    case 'land': {
+      const l = s.landings?.find((x) => x.id === action.landing);
+      if (l && landingReady(s, l) && !stepAshore(s, l)) disembark(s, [l]);
+      break;
+    }
+    case 'recall': {
+      const l = s.landings?.find((x) => x.id === action.landing && x.owner === me(s));
+      if (l) sailHome(s, l);
       break;
     }
     case 'answer':
@@ -1040,6 +1158,7 @@ export function reduce(state: GameState, action: Action): GameState {
   }
   settleLoans(s);
   sendHome(s);
+  if (!s.over) settleLandings(s);
   // союзник пришёл или ушёл — объединение могло сложиться или распасться
   if (!s.over) updateUnions(s);
   return s;

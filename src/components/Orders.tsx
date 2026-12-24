@@ -1,11 +1,11 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { canMarch, frozen, marchSize, me, ownedBy, unionOf } from '../game/engine';
-import { canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
+import { canMarch, crossing, frozen, routes, marchSize, me, ownedBy, unionOf } from '../game/engine';
+import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, menShort, people } from '../game/men';
 import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId, Side } from '../game/types';
 import { CountryCard } from './CountryCard';
-import { Assault, Deeds, Loan } from './Diplomacy';
+import { Assault, Deeds, Landings, Loan } from './Diplomacy';
 import { Icon, type IconName } from './Icon';
 import { Border } from './Staff';
 
@@ -111,6 +111,8 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
       <LandCard game={game} viewer={viewer} id={game.selected} onCountry={onCountry}>
         <p className="route">
           Выступят <b>{men(marchSize(game, game.selected))}</b> Нажми, куда идти: <span className="attack">красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет.
+          {[...routes(game, game.selected, me(game)).keys()].some((id) => atWar(game, me(game), sideOf(game, id)) && crossing(game, game.selected!, id)) &&
+            ' Атака через море займёт два хода: сначала десант выйдет в море, высадится на следующем.'}
         </p>
       </LandCard>
     );
@@ -185,9 +187,12 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
     const n = (order.indexOf(to) - order.indexOf(now) + order.length) % order.length;
     for (let i = 0; i < n; i++) dispatch({ type: 'cycleAmount' });
   };
+  const open = !!(game.viewed ?? game.selected);
+  const fleets = !diplo && viewer && <Landings game={game} viewer={viewer} dispatch={dispatch} />;
   return (
     <section className="orders">
       <div className="brief">
+        {!open && fleets}
         {!diplo ? (
           <Info game={game} viewer={viewer} waiting={waiting} onCountry={onToggleDiplo} />
         ) : country ? (
@@ -203,6 +208,7 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
           </section>
         )}
         {!diplo && !off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
+        {open && fleets}
         {!diplo && !off && viewer && viewer === me(game) && <Loan game={game} viewer={viewer} dispatch={dispatch} />}
         {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       </div>

@@ -175,6 +175,9 @@ describe('Египетский поход', () => {
     let s = newGame(1, 'egypt');
     s.regions.prv.troops = 60;
     s = march(s, 'prv', 'egy');
+    expect(s.regions.egy.owner).toBe('OTT'); // флот ещё в море
+    s = play(s, { type: 'endTurn' });
+    s = play(s, { type: 'land', landing: s.landings![0].id });
     expect(s.regions.egy.owner).toBe('R');
     expect(s.flags).toContain('pyramids');
     expect(s.dialog).toBe('intro'); // сцена ждёт в очереди за вступлением
@@ -279,7 +282,8 @@ describe('игра на нескольких', () => {
     for (const id of ['wsx', 'mid', 'nen', 'wls', 'sco', 'irl', 'uls', 'mun', 'mlt'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 5 };
     s.regions.blg.troops = 80;
     s = play(s, { type: 'endTurn' });
-    s = play(s, { type: 'mode', mode: 'march' }, tap('blg'), tap('gbr'));
+    s = play(s, { type: 'mode', mode: 'march' }, tap('blg'), tap('gbr'), { type: 'endTurn' }, { type: 'endTurn' });
+    s = play(s, { type: 'land', landing: s.landings![0].id });
     expect(s.regions.gbr.owner).toBe('R');
     expect(s).toMatchObject({ over: true, winner: 'R', out: ['GBR'] });
   });
