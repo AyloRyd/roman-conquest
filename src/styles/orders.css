@@ -74,6 +74,79 @@
   font-weight: 700;
   line-height: 1.2;
 }
+/* вся страна: режим «Дипломатия» */
+.land-card .country {
+  align-items: center;
+}
+.land-card .country .flag {
+  --size: 30px;
+}
+.land-card dl.four {
+  grid-template-columns: repeat(2, 1fr);
+}
+/* подсказка «i» у названия страны */
+.land-card header {
+  position: relative;
+}
+.info-mark {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--tick);
+  color: #fff;
+  font: 700 13px/20px var(--text);
+  text-align: center;
+  vertical-align: 1px;
+}
+/* пальцу нужно место побольше, чем глазу */
+.info-mark::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.info-pop {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding-top: 6px;
+}
+.info:hover .info-pop,
+.info:focus-within .info-pop {
+  display: block;
+}
+.info-text {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--leather-deep);
+  color: var(--on);
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow: 0 6px 16px rgba(8, 20, 16, 0.5);
+}
+.info-text .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+.info-text button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  color: var(--on);
+  font-weight: 600;
+  text-align: center;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -308,6 +381,9 @@
 .phone .land-card dl {
   margin-top: 6px;
   padding-top: 6px;
+}
+.phone .land-card dl.four {
+  grid-template-columns: repeat(4, auto);
 }
 .phone .land-card dd {
   font-size: 15px;

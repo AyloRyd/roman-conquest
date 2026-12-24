@@ -21,7 +21,7 @@ the blocs of the Third Coalition. You can only attack a side you are at war with
 a six-turn truce, armies cross allied lands (and neutral ones that agree to it) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner, and neutral powers may join a coalition against Roman.
 A peace offer may demand any lands (the computer gives up a few at most), and a land can be lent to an allied power, recruits included.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
-Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode that shows friends and enemies.
+Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows friends and enemies, and a tap there picks a whole country instead of one province.
 
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from

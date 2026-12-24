@@ -94,10 +94,17 @@ function fullIncome(s: GameState, f: FactionId) {
     conquered(s, f).reduce((sum, state) => sum + STATES[state].parts.length * B.stateBonus, 0)
   );
 }
-/** Союз, в который входит земля. */
+/** Рекруты в ход у державы компьютера. */
+function botIncome(s: GameState, f: FactionId) {
+  const share = (f === 'R' ? B.romanAiIncome : s.players.includes('R') ? 1 : B.foreignAiIncome) * (capitalLost(s, f) ? B.capitalIncome : 1);
+  return Math.ceil(ownedBy(s, f).reduce((sum, id) => sum + REGIONS[id].income, 0) * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (f === 'GBR' ? 1 : 0);
+}
+/** Рекруты в ход у любой державы: и человека, и компьютера. */
+export const recruitsOf = (s: GameState, f: FactionId) => (s.players.includes(f) ? income(s, f) : botIncome(s, f));
 /** Чужие государства, которые держава взяла целиком: за каждое — бонус к рекрутам. */
 export const conquered = (s: GameState, f: FactionId) =>
   Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
+/** Союз, в который входит земля. */
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
 /** Сколько войск земли ещё может пойти в этом ходу: если сюда пришли войска — никто; отступившие отдыхают; один отряд всегда остаётся. */
 export const ready = (s: GameState, id: RegionId) => {
@@ -740,8 +747,7 @@ function enemiesTurn(s: GameState) {
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
     if (coalition.includes(faction)) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
-    const share = (roman ? B.romanAiIncome : s.players.includes('R') ? 1 : B.foreignAiIncome) * (capitalLost(s, faction) ? B.capitalIncome : 1);
-    let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (faction === 'GBR' ? 1 : 0);
+    let recruits = botIncome(s, faction);
     while (recruits-- > 0) {
       pool.sort((a, b) => at(a).troops - at(b).troops);
       at(pool[0]).troops++;

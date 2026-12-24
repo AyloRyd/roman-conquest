@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE, PLAYABLE, REGION_IDS, SEATS, STATES } from './data';
+import { BALANCE, CAPITALS, PLAYABLE, REGION_IDS, SEATS, STATES } from './data';
 import { lendBar, relation, setRelation, termsAnswer, validDemand } from './diplomacy';
-import { capitalLost, coalitionTarget, income, marchSize, migrate, newGame, ownedBy, reduce } from './engine';
+import { capitalLost, coalitionTarget, income, marchSize, migrate, newGame, ownedBy, recruitsOf, reduce } from './engine';
 import { DIALOGS } from './texts';
 import type { Action, FactionId, GameState, RegionId } from './types';
 
@@ -174,4 +174,15 @@ it('старая партия без Тироля, Зальцбурга и Ма�
   const s = migrate(old)!;
   expect([s.regions.tir.owner, s.regions.slz.owner, s.regions.mlt.owner]).toEqual(['R', 'R', 'GBR']);
   expect(() => play(s, { type: 'endTurn' })).not.toThrow();
+});
+
+describe('рекруты страны в карточке дипломатии', () => {
+  it('у человека — его набор, у компьютера — свой, а без столицы меньше', () => {
+    const s = newGame(1, 'europe', ['R']);
+    expect(recruitsOf(s, 'R')).toBe(income(s, 'R'));
+    const before = recruitsOf(s, 'PRU');
+    expect(before).toBeGreaterThan(0);
+    const fallen = { ...s, regions: { ...s.regions, [CAPITALS.PRU!]: { ...s.regions[CAPITALS.PRU!], owner: 'R' as const } } };
+    expect(recruitsOf(fallen, 'PRU')).toBeLessThan(before);
+  });
 });

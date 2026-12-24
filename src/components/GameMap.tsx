@@ -1,9 +1,9 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useRef } from 'react';
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, REGIONS, SEATS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
 import { assault, canMarch, frozen, routes, home, isWinter, lands, me, scenario, seaRoutes, unionOf } from '../game/engine';
-import { allied, atWar, guestsIn, sideOf } from '../game/diplomacy';
-import type { FactionId, GameState, RegionId } from '../game/types';
+import { allied, atWar, guestsIn, landsOf, sideOf } from '../game/diplomacy';
+import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { STANCE, stance } from './Diplomacy';
 import { Icon, iconLine, plain } from './Icon';
@@ -96,6 +96,10 @@ const landStyles = (game: GameState, z: number, diplomacy: FactionId | null) => 
   return { paint, rank, land, hatch };
 };
 
+/** Пунктир между провинциями. */
+const innerLine = (z: number) =>
+  ({ fill: 'none', stroke: '#4a3a1a', strokeOpacity: 0.7, strokeWidth: 1.1 * Math.max(z, 0.6), strokeDasharray: `${4 * z} ${3 * z}`, pointerEvents: 'none' }) as const;
+
 interface LandsProps {
   game: GameState;
   z: number;
@@ -115,7 +119,7 @@ const Lands = memo(
         {REGION_IDS.map(hatch)}
         {/* пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются */}
         {Object.entries(MAP.inner).map(([state, d]) => (
-          <path key={'in' + state} d={d} fill="none" stroke="#4a3a1a" strokeOpacity={0.7} strokeWidth={1.1 * Math.max(z, 0.6)} strokeDasharray={`${4 * z} ${3 * z}`} pointerEvents="none" />
+          <path key={'in' + state} d={d} {...innerLine(z)} />
         ))}
         {Object.keys(STATES).map((state) => (
           <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />
@@ -157,6 +161,24 @@ const Highlights = memo(({ game, z, diplomacy }: LandsProps) => {
   );
 });
 
+/** Выбранная страна: общий контур вокруг всех её земель. */
+const Country = memo(({ game, z, diplomacy, side }: LandsProps & { side: Side }) => {
+  const { land, hatch } = landStyles(game, z, diplomacy);
+  const own = landsOf(game, side);
+  const states = Object.keys(STATES).filter((state) => STATES[state].parts.some((id) => own.includes(id)));
+  return (
+    <>
+      <path d={own.map((id) => MAP.reg[id].d).join('')} fill="none" stroke="#14204a" strokeWidth={10 * z} strokeLinejoin="round" pointerEvents="none" />
+      {own.map((id) => land(id))}
+      {own.map(hatch)}
+      {states.map((state) => (
+        <path key={state} d={MAP.inner[state]} {...innerLine(z)} />
+      ))}
+      <Lakes />
+    </>
+  );
+});
+
 interface Props {
   game: GameState;
   /** Чистая карта: без войск, подписей и кнопок. */
@@ -168,11 +190,15 @@ interface Props {
   onOpenLog?: () => void;
   /** Чья держава у этого экрана: её глазами раскрашен режим «Дипломатия». */
   viewer?: FactionId | null;
+  /** Режим «Дипломатия»: выбирают не землю, а всю страну. */
+  diplo: boolean;
+  onToggleDiplo: () => void;
+  /** Страна, выбранная в этом режиме. */
+  country: Side | null;
 }
 
-export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: Props) {
-  const [diplo, setDiplo] = useState(false);
-  const diplomacy = diplo && game.scenario === 'europe' ? (viewer ?? 'R') : null;
+export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, diplo, onToggleDiplo, country }: Props) {
+  const diplomacy = diplo ? (viewer ?? 'R') : null;
   const box = useRef<HTMLDivElement>(null);
   const view = useMapView(
     box,
@@ -188,8 +214,10 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
     return { x1, y1, x2, y2 };
   };
   /** Стрелки похода: [откуда, путь по чужим землям, куда]. */
-  const plan = assault(game);
-  const orders: [RegionId, RegionId[], RegionId][] = plan
+  const plan = diplo ? null : assault(game);
+  const orders: [RegionId, RegionId[], RegionId][] = diplo
+    ? []
+    : plan
     ? plan.from.map((id) => [id, routes(game, id, me(game)).get(plan.to)!, plan.to])
     : game.selected
       ? [...routes(game, game.selected, me(game))]
@@ -218,7 +246,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
           <Lands game={game} z={z} diplomacy={diplomacy} />
         </svg>
         <svg className="layer over" data-layer="land">
-          <Highlights game={game} z={z} diplomacy={diplomacy} />
+          {diplo ? country && <Country game={game} z={z} diplomacy={diplomacy} side={country} /> : <Highlights game={game} z={z} diplomacy={null} />}
         </svg>
         {isWinter(game) && lands(game).some((id) => WINTER_LANDS.includes(id)) && <Snow />}
         {!bare && (
@@ -242,7 +270,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
                 id={id}
                 region={game.regions[id]}
                 guests={guestsIn(game, id)}
-                dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
+                dim={!diplo && game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
                 {...seat(id)}
                 snow={frozen(game, id)}
               />
@@ -272,7 +300,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
               <Icon name="fit" />
             </button>
             {game.scenario === 'europe' && (
-              <button className={diplo ? 'on' : undefined} aria-label="Дипломатия" title="Дипломатия: союзники и враги" aria-pressed={diplo} onClick={() => setDiplo(!diplo)}>
+              <button className={diplo ? 'on' : undefined} aria-label="Дипломатия" title="Дипломатия: союзники и враги" aria-pressed={diplo} onClick={onToggleDiplo}>
                 <Icon name="flag" />
               </button>
             )}
@@ -282,7 +310,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
           <Icon name={bare ? 'eyeOff' : 'eye'} />
         </button>
       </div>
-      {!bare && news && onOpenLog && (
+      {!bare && !diplo && news && onOpenLog && (
         <button className="ticker" onClick={onOpenLog}>
           <Icon name={iconLine(news.text).icon ?? 'drum'} />
           <span>{plain(news.text)}</span>

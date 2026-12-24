@@ -3,20 +3,38 @@ import { FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game
 import { canMarch, frozen, marchSize, me, ownedBy, unionOf } from '../game/engine';
 import { canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, menShort, people } from '../game/men';
-import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId } from '../game/types';
+import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId, Side } from '../game/types';
+import { CountryCard } from './CountryCard';
 import { Assault, Deeds, Loan } from './Diplomacy';
 import { Icon, type IconName } from './Icon';
 import { Border } from './Staff';
 
-const Tag = ({ icon, kind = '', children }: { icon: IconName; kind?: string; children: ReactNode }) => (
+export const Tag = ({ icon, kind = '', children }: { icon: IconName; kind?: string; children: ReactNode }) => (
   <span className={`tag ${kind}`}>
     <Icon name={icon} />
     {children}
   </span>
 );
 
+/** Буква «i» у названия страны: как посмотреть её целиком. Открывается наведением, а на телефоне нажатием. */
+const CountryHint = ({ side, onOpen }: { side: Side; onOpen: () => void }) => (
+  <span className="info">
+    <button type="button" className="info-mark" aria-label="Как посмотреть всю страну">
+      i
+    </button>
+    <span className="info-pop">
+      <span className="info-text">
+        Здесь только эта земля. Чтобы посмотреть всю страну, перейди в режим дипломатии: флажок <Icon name="flag" /> на карте.
+        <button type="button" onClick={onOpen}>
+          Показать страну: {sideName(side)}
+        </button>
+      </span>
+    </span>
+  </span>
+);
+
 /** Карточка земли: чья она, что в ней стоит и кто мы друг другу. */
-function LandCard({ game, viewer, id, children }: { game: GameState; viewer: FactionId | null; id: RegionId; children?: ReactNode }) {
+function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; viewer: FactionId | null; id: RegionId; onCountry: () => void; children?: ReactNode }) {
   const { owner, troops } = game.regions[id];
   const side = sideOf(game, id);
   const guests = guestsIn(game, id);
@@ -29,7 +47,10 @@ function LandCard({ game, viewer, id, children }: { game: GameState; viewer: Fac
     <article className="paper land-card" style={{ '--flag': FACTIONS[owner].color } as React.CSSProperties}>
       <header>
         <h2>{REGIONS[id].name}</h2>
-        <p>{mine ? 'твоя земля' : sideName(side)}</p>
+        <p>
+          {mine ? 'твоя земля' : sideName(side)}
+          {game.scenario === 'europe' && <CountryHint side={side} onOpen={onCountry} />}
+        </p>
       </header>
       <dl>
         <div>
@@ -83,17 +104,17 @@ const Note = ({ title, icon, children }: { title: ReactNode; icon: IconName; chi
   </article>
 );
 
-function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | null; waiting?: ReactNode }) {
+function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: FactionId | null; waiting?: ReactNode; onCountry: () => void }) {
   if (game.over) return <Note title="Игра окончена" icon="trophy">Открой меню, чтобы начать заново.</Note>;
   if (game.selected && !game.viewed)
     return (
-      <LandCard game={game} viewer={viewer} id={game.selected}>
+      <LandCard game={game} viewer={viewer} id={game.selected} onCountry={onCountry}>
         <p className="route">
           Выступят <b>{men(marchSize(game, game.selected))}</b> Нажми, куда идти: <span className="attack">красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет.
         </p>
       </LandCard>
     );
-  if (game.viewed) return <LandCard game={game} viewer={viewer} id={game.viewed} />;
+  if (game.viewed) return <LandCard game={game} viewer={viewer} id={game.viewed} onCountry={onCountry} />;
   if (waiting) return <article className="paper note">{waiting}</article>;
   const f = me(game);
   if (game.mode === 'march') {
@@ -135,6 +156,10 @@ interface Props {
   viewer?: FactionId | null;
   /** Ходит другой игрок: что показать вместо подсказок; кнопки неактивны. */
   waiting?: ReactNode;
+  /** Режим «Дипломатия»: вместо земли — карточка всей страны. */
+  diplo: boolean;
+  onToggleDiplo: () => void;
+  country: Side | null;
   /** На планшете под запиской много места: показываем слабые места границы. */
   roomy?: boolean;
   /** Закладки рядом с «Концом хода»: на телефоне. */
@@ -145,9 +170,15 @@ interface Props {
 const foreign = (game: GameState, viewer: FactionId | null) =>
   game.viewed && viewer === me(game) && !game.over && game.scenario === 'europe' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
 
-export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy }: Props) {
+export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy, diplo, onToggleDiplo, country }: Props) {
   const off = !!waiting || game.over;
-  const side = off ? null : foreign(game, viewer);
+  const talks = !off && viewer === me(game) && country !== viewer;
+  const side = diplo ? (talks ? country : null) : off ? null : foreign(game, viewer);
+  /** Набор и поход — дело обычной карты. */
+  const setMode = (mode: GameState['mode']) => {
+    if (diplo) onToggleDiplo();
+    if (!diplo || game.mode !== mode) dispatch({ type: 'mode', mode });
+  };
   const march = game.mode === 'march';
   // движок умеет только «следующее количество»: доходим до нужного шагами
   const choose = (order: readonly unknown[], now: unknown, to: unknown) => {
@@ -157,22 +188,30 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
   return (
     <section className="orders">
       <div className="brief">
-        <Info game={game} viewer={viewer} waiting={waiting} />
-        {roomy && viewer && !game.over && !game.selected && !game.viewed && (
+        {!diplo ? (
+          <Info game={game} viewer={viewer} waiting={waiting} onCountry={onToggleDiplo} />
+        ) : country ? (
+          <CountryCard game={game} viewer={viewer} side={country} />
+        ) : (
+          <Note title="Дипломатия" icon="flag">
+            Нажми на любую страну: увидишь её целиком, её силы и отношения с тобой.
+          </Note>
+        )}
+        {roomy && !diplo && viewer && !game.over && !game.selected && !game.viewed && (
           <section className="border threats">
             <Border game={game} f={viewer} />
           </section>
         )}
-        {!off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
-        {!off && viewer && viewer === me(game) && <Loan game={game} viewer={viewer} dispatch={dispatch} />}
+        {!diplo && !off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
+        {!diplo && !off && viewer && viewer === me(game) && <Loan game={game} viewer={viewer} dispatch={dispatch} />}
         {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       </div>
       <div className="controls">
         <div className="seg mode" role="group" aria-label="Что делаем">
-          <button disabled={off} aria-pressed={!march} onClick={() => dispatch({ type: 'mode', mode: 'deploy' })}>
+          <button disabled={off} aria-pressed={!diplo && !march} onClick={() => setMode('deploy')}>
             <Icon name="shako" /> Набор
           </button>
-          <button disabled={off} aria-pressed={march} onClick={() => dispatch({ type: 'mode', mode: 'march' })}>
+          <button disabled={off} aria-pressed={!diplo && march} onClick={() => setMode('march')}>
             <Icon name="sword" /> Поход
           </button>
         </div>

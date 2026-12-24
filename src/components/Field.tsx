@@ -1,7 +1,8 @@
-import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
+import { type Dispatch, type ReactNode, useState } from 'react';
 import { loadHidden, saveHidden } from '../game/storage';
 import { me } from '../game/engine';
-import type { Action, FactionId, GameState, Notice, RegionId } from '../game/types';
+import { landsOf, sideOf } from '../game/diplomacy';
+import type { Action, FactionId, GameState, Notice, RegionId, Side } from '../game/types';
 import { docked, useLayout } from '../hooks/useLayout';
 import { Chronicle } from './Chronicle';
 import { Dock, type Tab, type TabId, Tabs } from './Dock';
@@ -52,7 +53,21 @@ const PHONE_TABS: TabId[] = ['powers', 'staff', 'log', 'chat'];
 export function Field({ desk, game, shown = game, dispatch, viewer = me(game), names, waiting, notice, chat, offers, onMenu, children }: Props) {
   const { layout, tab, setTab, sheet, setSheet, noRight, toggle } = desk;
   const [bare, setBare] = useState(false);
-  const tap = useCallback((region: RegionId | null) => dispatch(region ? { type: 'tap', region } : { type: 'deselect' }), [dispatch]);
+  // режим «Дипломатия» и выбранная в нём страна живут только на этом экране: партию они не меняют
+  const [diploOn, setDiploOn] = useState(false);
+  const [picked, setPicked] = useState<Side | null>(null);
+  const diplo = diploOn && game.scenario === 'europe';
+  const country = diplo && picked && landsOf(game, picked).length ? picked : null;
+  /** Открыть режим: сразу со страной той земли, на которую смотрели. */
+  const toggleDiplo = () => {
+    const id = shown.viewed ?? shown.selected;
+    setPicked(id && sideOf(game, id));
+    setDiploOn(!diplo);
+  };
+  const tap = (region: RegionId | null) => {
+    if (diplo) setPicked(region && sideOf(game, region));
+    else dispatch(region ? { type: 'tap', region } : { type: 'deselect' });
+  };
 
   const all: Record<TabId, Tab | null> = {
     powers: { id: 'powers', title: 'Державы', icon: 'flag', body: <Powers game={game} viewer={viewer} names={names} /> },
@@ -71,7 +86,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
     <div className={`app ${layout}${bare ? ' bare' : ''}${noRight ? ' no-right' : ''}`}>
       {!bare && <TopBar game={game} viewer={viewer} onMenu={onMenu} />}
       <main className="stage">
-        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} onOpenLog={beside ? undefined : () => open('log')} />
+        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} diplo={diplo} onToggleDiplo={toggleDiplo} country={country} onOpenLog={beside ? undefined : () => open('log')} />
         {!bare && layout !== 'phone' && (
           <button className="handle" aria-label={noRight ? 'Показать панель' : 'Спрятать панель'} aria-expanded={!noRight} onClick={() => toggle()}>
             <Icon name={noRight ? 'back' : 'next'} />
@@ -88,6 +103,9 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
             dispatch={dispatch}
             viewer={viewer}
             waiting={waiting}
+            diplo={diplo}
+            onToggleDiplo={toggleDiplo}
+            country={country}
             roomy={layout === 'tablet' && !noRight}
             tabs={beside ? undefined : <Tabs tabs={tabs} active={sheet ? tab : null} onPick={open} />}
           />
