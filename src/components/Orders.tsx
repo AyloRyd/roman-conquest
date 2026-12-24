@@ -1,6 +1,7 @@
 import type { Dispatch, ReactNode } from 'react';
-import { FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { canMarch, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, standOrder, unionOf } from '../game/engine';
+import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
+import { besieged, canMarch, force, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, standOrder, unionOf } from '../game/engine';
+import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
 import type { Action, FactionId, GameState, RegionId, Side } from '../game/types';
@@ -43,6 +44,9 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
   const mine = side === viewer;
   const rel = viewer && !mine && game.scenario !== 'egypt' ? relation(game, viewer, side) : null;
   const truce = viewer ? truceLeft(game, viewer, side) : 0;
+  // в окружении может быть хозяин земли, а может — только армия, которая у него гостит
+  const cut = [owner, ...guests.map(([f]) => f)].filter((f) => cutOff(game, f).has(id));
+  const starving = !!viewer && cut.includes(viewer);
   return (
     <article className="paper land-card" style={{ '--flag': FACTIONS[owner].color } as React.CSSProperties}>
       <header>
@@ -81,6 +85,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
           </Tag>
         )}
         {union && <Tag icon="eagle" kind={game.unions.includes(union) ? 'gold' : ''}>{UNIONS[union].name}</Tag>}
+        {cut.length > 0 && <Tag icon="warn" kind="war">в окружении{starving || (cut.length === 1 && cut[0] === owner) ? '' : `: ${cut.map(sideName).join(', ')}`}</Tag>}
         {frozen(game, id) && <Tag icon="snow">зима: при атаке −35% армии</Tag>}
         {guests.length > 0 && (
           <Tag icon="shield" kind="ally">
@@ -88,6 +93,17 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
           </Tag>
         )}
       </div>
+      {starving && (
+        <p className="route">
+          Пути к столице нет:{' '}
+          {force(game, viewer, id) > 0 && (
+            <>
+              в конце хода здесь погибнет <b>{men(Math.ceil(force(game, viewer, id) * BALANCE.cutOffLoss))}</b>,{' '}
+            </>
+          )}
+          атака и оборона слабее на {Math.round((1 - BALANCE.cutOffPower) * 100)}%.
+        </p>
+      )}
       {children}
     </article>
   );
@@ -147,7 +163,8 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
           <p className="route">
             {draftCap(game.viewed) ? (
               <>
-                Здесь можно набрать ещё <b>{men(draftRoom(game, game.viewed))}</b> в этом ходу, всего {men(draftCap(game.viewed))}: столько позволяет население.
+                Здесь можно набрать ещё <b>{men(draftRoom(game, game.viewed))}</b> в этом ходу, всего {men(draftCap(game.viewed, besieged(game, game.viewed)))}:{' '}
+                {besieged(game, game.viewed) ? 'в окружении встают только рекруты самой провинции.' : 'столько позволяет население.'}
               </>
             ) : (
               'В пустыне набирать некого, но войска сюда привести можно.'

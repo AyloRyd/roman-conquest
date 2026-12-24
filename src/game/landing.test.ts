@@ -100,7 +100,8 @@ describe('десант', () => {
     // пикардийцы и бретонцы только в пути
     expect(s.landings!.map((l) => [l.from, l.turn])).toEqual(expect.arrayContaining([['pic', 2], ['bre', 2]]));
     expect(s.landings!.every((l) => l.turn === 2)).toBe(true);
-    expect(s.regions.mid.troops).toBe(5);
+    // Мидленд в удар не пошёл, но за прошлый ход потерял отряд: он в окружении
+    expect(s.regions.mid.troops).toBe(4);
   });
 
   it('переброска к себе через море идёт сразу', () => {

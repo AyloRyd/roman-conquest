@@ -3,6 +3,7 @@ import { BALANCE as B, POPULATION, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PL
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
 import type { Deed } from './diplomacy';
+import { cutOff, type Pockets, pockets, refuge, resistance, vigour } from './supply';
 import type { Action, FactionId, GameState, Landing, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
 /** Копия простых данных. В партии только они: числа, строки, списки и таблицы, а structuredClone на них в разы медленнее. */
@@ -188,9 +189,11 @@ function portion(s: GameState, ids: RegionId[], id: RegionId) {
   }
   return 0;
 }
-/** Сколько рекрутов земля даёт за ход и сколько ещё может дать в этом. В пустыне набирать некого. */
-export const draftCap = (id: RegionId) => (!REGIONS[id].income ? 0 : Math.max(B.draftLeast, Math.ceil(POPULATION[id] / B.draftPeople)));
-export const draftRoom = (s: GameState, id: RegionId) => Math.max(0, draftCap(id) - (s.drafted?.[id] ?? 0));
+/** Сколько рекрутов земля даёт за ход и сколько ещё может дать в этом. В пустыне набирать некого, а в окружение людей не привезти: там встанут только свои рекруты земли. */
+export const draftCap = (id: RegionId, cut = false) => (!REGIONS[id].income ? 0 : cut ? Math.ceil(REGIONS[id].income) : Math.max(B.draftLeast, Math.ceil(POPULATION[id] / B.draftPeople)));
+/** Окружена ли армия хозяина земли: пути к его столице нет. */
+export const besieged = (s: GameState, id: RegionId) => cutOff(s, s.regions[id].owner).has(id);
+export const draftRoom = (s: GameState, id: RegionId) => Math.max(0, draftCap(id, besieged(s, id)) - (s.drafted?.[id] ?? 0));
 
 export const marchSize = (s: GameState, id: RegionId) => {
   const free = ready(s, id);
@@ -237,6 +240,21 @@ function proclaim(s: GameState, text: string, to: Side[], kind: LogKind = 'event
   const notice = freshNotice(s);
   s.notice = { ...notice, news: [...(notice.news ?? []), { to, text: tidy(text) }] };
 }
+/** Названия земель через запятую; длинный хвост — числом. */
+const someLands = (ids: RegionId[]) => ids.slice(0, 3).map((id) => `«${REGIONS[id].name}»`).join(', ') + (ids.length > 3 ? ` и ещё ${ids.length - 3}` : '');
+/** Конец хода державы: окружённые армии теряют людей. Кто успел пробиться, не теряет. */
+function starve(s: GameState, f: FactionId) {
+  let lost = 0;
+  const where: RegionId[] = [];
+  for (const id of cutOff(s, f)) {
+    const n = Math.ceil(force(s, f, id) * B.cutOffLoss);
+    if (!n) continue;
+    reinforce(s, f, id, -n);
+    lost += n;
+    where.push(id);
+  }
+  if (lost) log(s, `💀 ${FACTIONS[f].name}: в окружении без снабжения погибло ${men(lost)}, ${someLands(where)}.`, isHuman(s, f) ? 'bad' : 'plain');
+}
 /** Сюжетная сцена: один раз за партию, с окном и записью в летописи. */
 function scene(s: GameState, flag: keyof typeof STORY, extra = '') {
   if (s.flags.includes(flag)) return false;
@@ -260,6 +278,8 @@ function startTurn(s: GameState, first = false) {
   Object.assign(s, { reserve: s.reserve + Math.floor(ready), arrived: [], tired: {}, selected: null, viewed: null, mode: 'deploy', party: undefined, press: undefined, send: undefined, drafted: {} });
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
   log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${men(recruits)}`, 'turn');
+  const trapped = [...cutOff(s, me(s))].filter((id) => force(s, me(s), id));
+  if (trapped.length) proclaim(s, `⚠️ В окружении: ${someLands(trapped)}. Пробей путь к столице, иначе армии там тают.`, [me(s)], 'bad');
   if (!round) return;
   if (!first && me(s) === 'R' && random(s) < B.eventChance) {
     const event = pick(s, s.scenario === 'egypt' ? EGYPT_EVENTS : EVENTS);
@@ -281,10 +301,10 @@ function startTurn(s: GameState, first = false) {
 /* ---------- бой ---------- */
 
 /** byHuman: атакует человек. genius: человек обороняется от компьютера. Когда бьются два компьютера, надбавок нет. */
-/** stand: оборона стоит насмерть, и победа обходится дороже. press: атака идёт до конца. */
-function battle(s: GameState, attackers: number, defenders: number, byHuman: boolean, fortress = 1, genius = !byHuman, stand = false, press = false) {
-  const attack = attackers * luck(s) * (byHuman ? B.attackBonus : 1);
-  const defense = defenders * luck(s) * B.defenderEdge * (genius ? B.defenseBonus : 1) * fortress;
+/** stand: оборона стоит насмерть, и победа обходится дороже. press: атака идёт до конца. power и guard: сила солдата в атаке и в обороне, у окружённых меньше. */
+function battle(s: GameState, attackers: number, defenders: number, byHuman: boolean, fortress = 1, genius = !byHuman, stand = false, press = false, power = 1, guard = 1) {
+  const attack = attackers * power * luck(s) * (byHuman ? B.attackBonus : 1);
+  const defense = defenders * guard * luck(s) * B.defenderEdge * (genius ? B.defenseBonus : 1) * fortress;
   // кому приказано отступать, тот не выдержит натиска тех, кто отступать не собирается
   if (attack > defense * (press && !stand ? B.pressEdge : 1)) {
     return { won: true as const, left: Math.max(1, attackers - Math.round(attackers * (defense / attack) * (stand ? B.standCasualties : B.casualties))) };
@@ -295,6 +315,11 @@ function battle(s: GameState, attackers: number, defenders: number, byHuman: boo
     retreat: press ? 0 : Math.floor(attackers * (s.classic ? B.retreatShare : B.attackSaved)),
   };
 }
+/** Во сколько раз окружение ослабило оборону земли. */
+const guardPower = (s: GameState, id: RegionId, attacker: FactionId, cut?: Pockets) => {
+  const all = defence(s, id, attacker);
+  return all ? resistance(s, id, attacker, cut) / all : 1;
+};
 /** Столица, которую держит человек (или Париж): крепость, и компьютер идёт на неё осторожнее. */
 const stronghold = (s: GameState, id: RegionId) => id === home(s) || (s.scenario === 'europe' && !s.classic && isHuman(s, s.regions[id].owner) && CAPITALS[s.regions[id].owner] === id);
 /** Крепости: Париж у Романа, столицы людей, Акра в Египетском походе. */
@@ -467,6 +492,10 @@ function attack(s: GameState, sources: Army[], to: RegionId, fleet: Army[] = [])
   const roman = f === 'R';
   const { name } = REGIONS[to];
   const armies = [...sources];
+  // окружённые бьются слабее; считаем, пока армии ещё на местах, а десант снабжают корабли
+  const cut = pockets(s);
+  const total = [...sources, ...fleet].reduce((sum, a) => sum + a.size, 0);
+  const power = (sources.reduce((sum, a) => sum + a.size * vigour(cut, f, a.from), 0) + fleet.reduce((sum, a) => sum + a.size, 0)) / total;
   for (const { from, size } of armies) reinforce(s, f, from, -size);
   armies.push(...fleet);
   let army = armies.reduce((sum, a) => sum + a.size, 0);
@@ -486,7 +515,7 @@ function attack(s: GameState, sources: Army[], to: RegionId, fleet: Army[] = [])
     if (army < 1) return log(s, 'До Москвы никто не дошёл…', 'bad');
   }
 
-  const result = battle(s, army, defence(s, to, f), true, fortress(s, to, f), false, stands(s, to), pressing(s));
+  const result = battle(s, army, defence(s, to, f), true, fortress(s, to, f), false, stands(s, to), pressing(s), power, guardPower(s, to, f, cut));
   if (!result.won) {
     holdOut(s, to, f, result.left);
     comeBack(s, f, armies, result.retreat);
@@ -634,6 +663,7 @@ function tap(s: GameState, id: RegionId) {
     if (!n) {
       s.viewed = id;
       if (!draftCap(id)) return notify(s, `«${REGIONS[id].name}»: в пустыне набирать некого`);
+      if (besieged(s, id)) return notify(s, `«${REGIONS[id].name}» в окружении: больше ${men(draftCap(id, true))} за ход тут не набрать, подкрепления не дойдут`);
       return notify(s, `«${REGIONS[id].name}»: больше ${men(draftCap(id))} за ход тут не набрать, население ${people(POPULATION[id])}`);
     }
     region.troops += n;
@@ -950,16 +980,21 @@ function enemiesTurn(s: GameState) {
   const coalition = s.scenario === 'europe' && s.turn % B.coalitionEvery === 0 ? gatherCoalition(s) : [];
   sendHome(s);
   settleLandings(s);
+  /** Кто сейчас в окружении; после каждой взятой земли считаем заново. */
+  let cut = pockets(s);
+  /** Как оборону видит нападающий: окружённые слабее. */
+  const wall = (id: RegionId, f: FactionId) => resistance(s, id, f, cut);
 
   /** Удар компьютера: n солдат, которых уже нет в земле id; туда же отступают. */
-  const aiStrike = (faction: FactionId, id: RegionId, n: number, targetId: RegionId) => {
+  const aiStrike = (faction: FactionId, id: RegionId, n: number, targetId: RegionId, power = 1) => {
     const target = at(targetId);
     const defender = sideOf(s, targetId);
     const human = isHuman(s, target.owner);
     const held = defence(s, targetId, faction);
-    const result = battle(s, n, held, faction === 'R', fortress(s, targetId, faction), human || (target.owner === 'R' && s.scenario === 'europe'), stands(s, targetId));
+    const result = battle(s, n, held, faction === 'R', fortress(s, targetId, faction), human || (target.owner === 'R' && s.scenario === 'europe'), stands(s, targetId), false, power, guardPower(s, targetId, faction, cut));
     const whom = defender === 'R' ? 'Романа' : `стороны «${sideName(defender)}»`;
     if (result.won) {
+      cut = pockets(s);
       if (!take(s, faction, targetId, result.left))
         log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, human ? 'bad' : 'plain');
       if (!human && !landsOf(s, defender).length) log(s, `🏳️ ${sideName(defender)}: капитуляция перед державой «${FACTIONS[faction].name}»!`);
@@ -984,7 +1019,7 @@ function enemiesTurn(s: GameState) {
       if (stepAshore(s, l)) continue;
       const port = berth(s, l);
       if (port) landed.add(port);
-      if (!port || !atWar(s, faction, sideOf(s, l.to)) || l.troops <= defence(s, l.to, faction) * (stronghold(s, l.to) ? B.aiCapitalRatio : B.aiAttackRatio)) {
+      if (!port || !atWar(s, faction, sideOf(s, l.to)) || l.troops <= wall(l.to, faction) * (stronghold(s, l.to) ? B.aiCapitalRatio : B.aiAttackRatio)) {
         sailHome(s, l, 'берег защищён');
         continue;
       }
@@ -1001,9 +1036,12 @@ function enemiesTurn(s: GameState) {
     const border = mine.filter((id) => reach.get(id)!.some(foe));
     // войны рядом нет — рекруты встают у границ, а не в глубине страны
     const edge = mine.filter((id) => reach.get(id)!.some((n) => sideOf(s, n) !== faction));
+    // в окружение подкреплений не привезти
+    const trapped = cut(faction);
+    const free = (ids: RegionId[]) => (ids.every((id) => trapped.has(id)) ? ids : ids.filter((id) => !trapped.has(id)));
     const pool = border.length ? border : edge.length ? edge : [...mine];
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
-    if (coalition.includes(faction)) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
+    if (coalition.includes(faction)) for (const id of free([...pool]).sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
     let recruits = botIncome(s, faction);
     // к берегу идёт чужой десант: до половины рекрутов встаёт там
@@ -1016,10 +1054,10 @@ function enemiesTurn(s: GameState) {
     }
     // сколько людей даст провинция за ход, зависит от населения — как и у игроков
     const drafted = new Map<RegionId, number>();
-    const room = (id: RegionId) => s.classic || (drafted.get(id) ?? 0) < draftCap(id);
+    const room = (id: RegionId) => s.classic || (drafted.get(id) ?? 0) < draftCap(id, trapped.has(id));
     while (recruits-- > 0) {
       const open = pool.filter(room);
-      const id = (open.length ? open : mine.some(room) ? mine.filter(room) : mine).reduce((a, b) => (at(b).troops < at(a).troops ? b : a));
+      const id = (open.length ? open : mine.some(room) ? mine.filter(room) : free(mine)).reduce((a, b) => (at(b).troops < at(a).troops ? b : a));
       at(id).troops++;
       drafted.set(id, (drafted.get(id) ?? 0) + 1);
     }
@@ -1027,27 +1065,33 @@ function enemiesTurn(s: GameState) {
     for (const id of mine) {
       const army = at(id);
       if (army.troops < 4 || landed.has(id)) continue;
-      const targetId = reach
+      const power = vigour(cut, faction, id);
+      const ratioOf = (x: RegionId) => stronghold(s, x) ? B.aiCapitalRatio : B.aiAttackRatio;
+      const goals = reach
         .get(id)!
         .filter(foe)
-        .sort((a, b) => defence(s, a, faction) - defence(s, b, faction))[0];
+        .sort((a, b) => wall(a, faction) - wall(b, faction));
+      // окружённая армия сначала ищет, где пробиться к своим
+      const out = power < 1 ? goals.find((x) => army.troops * power > wall(x, faction) * ratioOf(x) && neighbors(s, x).some((n) => at(n).owner === faction && !cut(faction).has(n))) : undefined;
+      const targetId = out ?? goals[0];
       if (!targetId) continue;
-      const ratio = stronghold(s, targetId) ? B.aiCapitalRatio : B.aiAttackRatio;
+      const ratio = ratioOf(targetId);
       const sea = crossing(s, id, targetId, faction);
       const chance = (sea && s.scenario === 'europe' ? B.aiLanding : 1) * (roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance);
-      if (army.troops <= defence(s, targetId, faction) * ratio + 2 || random(s) >= chance) continue;
+      if (!out && (army.troops * power <= wall(targetId, faction) * ratio + 2 || random(s) >= chance)) continue;
 
       // пустую землю занимает половина армии, другая прикрывает свою
       const n = defence(s, targetId, faction) ? army.troops : Math.ceil(army.troops / 2);
       if (sea) embark(s, faction, id, targetId, n, sea);
       else {
         army.troops -= n;
-        aiStrike(faction, id, n, targetId);
+        aiStrike(faction, id, n, targetId, power);
       }
       if (--attacks <= 0) break; // обычная держава атакует не больше раза за ход
     }
     helpAllies(s, faction, reach, landed);
     if (border.length) closeRanks(s, faction, reach, border, landed);
+    starve(s, faction);
   }
 
   for (const id of lands(s)) {
@@ -1112,7 +1156,7 @@ function camp(s: GameState, f: FactionId): RegionId | undefined {
   if (f === 'R' && s.scenario === 'egypt' && fleetLost(s)) return scenario(s).goals.find((id) => s.regions[id].owner === 'R');
   const capital = f === 'R' ? home(s) : CAPITALS[f];
   if (capital && s.regions[capital].owner === f) return capital;
-  return f === 'R' ? home(s) : ownedBy(s, f)[0];
+  return f === 'R' ? home(s) : refuge(s, f);
 }
 
 /** Конец партии для Романа: в одиночной игре — поражение, на нескольких — Роман выбывает. */
@@ -1145,6 +1189,7 @@ function endTurn(s: GameState) {
     }
     s.reserve = 0;
   }
+  starve(s, f);
   // следующий игрок в этом же ходу
   const next = s.players.findIndex((p, i) => i > s.current && !s.out.includes(p));
   if (next !== -1) {

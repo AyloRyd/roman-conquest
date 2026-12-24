@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.3.1**
+**Version 2.4.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -26,6 +26,9 @@ A game opens with the armies where they stood in 1803, on the borders, in the ca
 A slider sets how many recruits one tap places and how many soldiers march, in steps of 10,000. How many recruits a province can raise in a turn depends on its population.
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
+
+Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An army with no path and an enemy next to it is encircled and gets a red mark on the map:
+a tenth of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
 the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings

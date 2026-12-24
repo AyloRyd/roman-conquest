@@ -66,6 +66,8 @@ interface Pin {
 
 const font = (size: number) => `700 ${size}px 'Приказ', 'Noto Sans', system-ui, sans-serif`;
 export const LABEL_FONT = font(FONT);
+/** Значок в углу ярлыка: окружение важнее зимы. */
+const badge = (post: Post) => (post.cut ? { icon: 'warn', color: '#b3201c' } as const : post.snow ? { icon: 'snow', color: '#23609c' } as const : null);
 const ring = (gold: boolean) => (gold ? 1.8 : 1);
 
 /** Флаги и портрет грузятся один раз на страницу. */
@@ -145,7 +147,7 @@ export class Sheet {
     this.ctx.font = font(FONT);
     const was = new Map(this.pins.map((pin) => [postKey(pin.post), pin]));
     this.pins = posts.map((post, index) => {
-      const look = JSON.stringify([post.name, post.armies, post.seat, post.snow]);
+      const look = JSON.stringify([post.name, post.armies, post.seat, post.snow, post.cut]);
       const old = was.get(postKey(post));
       was.delete(postKey(post));
       if (old?.look === look) return Object.assign(old, { post, index });
@@ -200,10 +202,10 @@ export class Sheet {
   }
   private cutLabel({ rect, rows, post }: Pin, k: number, old?: Sprite) {
     const hat = rows.some((row) => row.portrait) ? 16 : 2;
-    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (post.snow ? 15 : 3), top: rect.top - (post.snow ? Math.max(hat, 6) : hat), bottom: rect.bottom + 3 }, k, old);
+    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (badge(post) ? 15 : 3), top: rect.top - (badge(post) ? Math.max(hat, 6) : hat), bottom: rect.bottom + 3 }, k, old);
   }
-  /** Сворачиваются только простые ярлыки: столицы, столбики и десанты видны всегда. */
-  private folds = ({ rows, post }: Pin) => this.folding && rows.length === 1 && !post.rank;
+  /** Сворачиваются только простые ярлыки: столицы, столбики, десанты и окружённые видны всегда. */
+  private folds = ({ rows, post }: Pin) => this.folding && rows.length === 1 && !post.rank && !post.cut;
   private rectOf = (pin: Pin, scale: number) => (this.spread!.folded(pin.index, scale) ? DOT : pin.rect);
   private get bottom() {
     return this.free.y + this.free.tall + 1;
@@ -314,15 +316,16 @@ export class Sheet {
       disc(y, radius + ring(gold), gold ? GOLD : '#fff');
       this.drawFace(g, row);
     }
-    if (post.snow) {
+    const mark = badge(post);
+    if (mark) {
       g.save();
       g.translate(rect.right - rect.left - lead - 1, rect.top - 5);
       g.scale(13 / 24, 13 / 24);
       g.lineCap = g.lineJoin = 'round';
-      for (const [color, width] of [['#fff', 7], ['#23609c', 2.8]] as const) {
+      for (const [color, width] of [['#fff', 7], [mark.color, 2.8]] as const) {
         g.strokeStyle = color;
         g.lineWidth = width;
-        g.stroke(new Path2D(PATHS.snow));
+        g.stroke(new Path2D(PATHS[mark.icon]));
       }
       g.restore();
     }
