@@ -1,5 +1,5 @@
 import { men } from './men';
-import { BALANCE as B, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
+import { BALANCE as B, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PLAYABLE, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
 import type { Deed } from './diplomacy';
@@ -952,6 +952,25 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
   };
   startTurn(s, true);
   log(s, id === 'egypt' ? 'Тулон, 1798. Роман смотрит на карту и шепчет: «Египет…»' : 'Весна 1803 года. Роман коронован императором, Европа на пороге войны.', 'event');
+  return s;
+}
+
+/** Почему человек не может посреди партии сесть за державу компьютера; null — может. */
+export function joinBar(s: GameState, f: FactionId): string | null {
+  if (s.over) return 'Игра окончена';
+  if (!PLAYABLE[s.scenario].includes(f)) return 'За эту державу играть нельзя';
+  if (s.players.includes(f)) return 'За эту державу уже играет человек';
+  return ownedBy(s, f).length ? null : 'У этой державы не осталось земель';
+}
+/** Человек садится за державу компьютера: всё, что у неё есть, остаётся при ней. Ходит в общем порядке; если её очередь уже прошла — со следующего круга. */
+export function join(state: GameState, f: FactionId): GameState {
+  if (joinBar(state, f)) return state;
+  const s = structuredClone(state);
+  const now = me(s);
+  s.players = PLAYABLE[s.scenario].filter((p) => p === f || s.players.includes(p));
+  s.current = s.players.indexOf(now);
+  if (s.notice) s.notice.old = true;
+  proclaim(s, `🎺 ${sideName(f)}: теперь за неё играет человек.`, [...s.players]);
   return s;
 }
 

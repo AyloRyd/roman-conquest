@@ -10,6 +10,7 @@ import { Offers } from './Diplomacy';
 import { Field, useDesk } from './Field';
 import { Flag } from './Flag';
 import { Icon } from './Icon';
+import { Claims, JoinGame, MyCode } from './JoinGame';
 import { Modal, type ModalProps } from './Modal';
 import { SnowToggle } from './SnowToggle';
 import { noticeText } from './Toast';
@@ -17,6 +18,8 @@ import { noticeText } from './Toast';
 interface Props {
   room: PublicRoom & { game: GameState };
   you: number;
+  /** Личный код своего места. */
+  personal?: string;
   status: Status;
   error: { id: number; text: string } | null;
   send: (msg: ClientMsg) => void;
@@ -24,17 +27,26 @@ interface Props {
 }
 
 /** Партия по сети: состояние приходит с сервера, свои ходы уходят туда же. Окна и просмотр земель — у каждого свои. */
-export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
+export function OnlineGame({ room, you, personal, status, error, send, onLeave }: Props) {
   const game = room.game;
   const mine = room.seats[you]?.faction ?? null;
   const turnOf = me(game);
   const myTurn = !game.over && mine === turnOf;
-  const host = room.seats[you]?.host;
+  /** Решает за комнату: хозяин, а если его нет — первый игрок в сети. */
+  const chief = room.chief === you;
   const seatOf = (f: FactionId) => room.seats.find((s) => s.faction === f);
   const names = Object.fromEntries(room.seats.filter((s) => s.faction).map((s) => [s.faction, s.name]));
 
   const [viewed, setViewed] = useState<RegionId | null>(null);
   const [menu, setMenu] = useState(false);
+  const [joining, setJoining] = useState(!mine && !game.over);
+  /** Ждём чужого хода: время от времени спрашиваем, не ушёл ли игрок из сети. */
+  const waits = !game.over && !myTurn && !!seatOf(turnOf)?.online;
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setInterval(() => document.visibilityState === 'visible' && send({ t: 'look' }), 60_000);
+    return () => clearInterval(timer);
+  }, [waits, send]);
   const desk = useDesk('chat');
   const [intro, setIntro] = useState(game.turn === 1 && game.current === 0);
   const [elba, setElba] = useState(false);
@@ -112,7 +124,12 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
       <p>
       {FACTIONS[turnOf].name}. {mine ? (game.out.includes(mine) ? 'Твоя держава выбыла, но смотреть можно.' : 'Жди своего хода. Землю можно нажать, чтобы посмотреть.') : 'Ты смотришь партию.'}
       </p>
-      {host && turnSeat && !turnSeat.online && (
+      {!mine && !game.over && (
+        <button className="quiet" onClick={() => setJoining(true)}>
+          <Icon name="flag" /> Вступить в игру
+        </button>
+      )}
+      {chief && turnSeat && !turnSeat.online && (
         <button className="quiet" onClick={() => send({ t: 'skip' })}>
           <Icon name="skip" /> Пропустить его ход
         </button>
@@ -137,7 +154,8 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
           ? { title: `Победа: ${FACTIONS[w].name}`, text: `Победил игрок ${seatOf(w)?.name ?? ''}, ходов: ${game.turn}.` }
           : DIALOGS.defeat(game);
     modal = { ...base, button: 'В главное меню', onOk: onLeave };
-  } else if (intro) modal = { ...DIALOGS.intro(game, null, mine ?? 'R'), onOk: () => setIntro(false) };
+  } else if (joining && !mine) modal = null;
+  else if (intro) modal = { ...DIALOGS.intro(game, null, mine ?? 'R'), onOk: () => setIntro(false) };
   else if (story)
     modal = {
       ...story,
@@ -161,7 +179,12 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
       onMenu={() => setMenu(true)}
       chat={{ unread, body: <ChatBox room={room} you={you} send={send} focus={desk.sheet} /> }}
       offers={
-        !game.over && <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
+        !game.over && (
+          <>
+            <Claims room={room} you={you} send={send} />
+            <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
+          </>
+        )
       }
     >
       {status !== 'open' && (
@@ -170,6 +193,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
         </div>
       )}
       {modal && <Modal face={mine ?? 'R'} {...modal} />}
+      {joining && !mine && !game.over && <JoinGame room={room} you={you} send={send} onClose={() => setJoining(false)} />}
       {menu && (
         <Modal
           title={`Комната ${room.code}`}
@@ -181,6 +205,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
           onOk={() => setMenu(false)}
           extra={{ label: 'Выйти из комнаты', onClick: onLeave }}
         >
+          {mine && personal && <MyCode room={room.code} personal={personal} />}
           <SnowToggle />
         </Modal>
       )}

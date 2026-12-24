@@ -32,6 +32,8 @@ Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan), the computer play
 then the computer. The last power standing, or an alliance of players that holds all of Europe, wins. Peace and alliance offers
 to another player can be answered out of turn. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
+The game menu has a personal code and link that open the same seat on another device. A friend can also join in the middle of a game: take over a power
+played by the computer, or ask for the seat of a player who has left.
 The room has a chat, in the lobby and during the game (a permanent sidebar on a computer, a tab on a phone), with an emoji picker and reactions to messages.
 
 ## Commands

@@ -56,6 +56,89 @@ describe('комната', () => {
   });
 });
 
+describe('возвращение и вход посреди партии', () => {
+  const C = 'c'.repeat(20);
+  const D = 'd'.repeat(20);
+  const on = (...ids: string[]) => new Set(ids);
+  const say = (r: Room, id: string, msg: unknown, online = on(A, B, C, D)) => handle(r, id, msg as never, online, 1);
+  const game = () => {
+    let r = lobby();
+    r = ok(say(r, A, { t: 'pick', faction: 'R' }));
+    r = ok(say(r, B, { t: 'pick', faction: 'GBR' }));
+    return ok(say(r, A, { t: 'start' }));
+  };
+  const guest = (r: Room, id = C) => ok(say(r, id, { t: 'hello', id, name: 'Вова' }));
+
+  it('личный код сажает на своё место с другого устройства, старое продолжает работать', () => {
+    let r = game();
+    const key = r.seats[0].key!;
+    expect(key).toHaveLength(8);
+    expect(JSON.stringify(publicRoom(r, on(A)))).not.toContain(key);
+    expect(say(r, C, { t: 'hello', id: C, name: 'Кто-то', key: 'AAAAAAAA' })).toBe('Личный код не подошёл');
+    expect(say(r, C, { t: 'hello', id: C, name: '', key: 5 })).toBe('Личный код не подошёл');
+    r = ok(say(r, C, { t: 'hello', id: C, name: '', key: key.toLowerCase() }));
+    expect(r.seats).toHaveLength(2);
+    expect(r.seats[0].name).toBe('Рома');
+    // в сети хотя бы одно устройство — игрок в сети и остаётся хозяином
+    expect(publicRoom(r, on(C)).seats[0]).toMatchObject({ online: true, host: true });
+    r = ok(say(r, C, { t: 'act', action: { type: 'endTurn' } }));
+    expect(me(r.game!)).toBe('GBR');
+    expect(say(r, B, { t: 'skip' }, on(B, C))).toBe('Пропустить ход может только хозяин комнаты');
+    expect(ok(say(r, A, { t: 'hello', id: A, name: '' })).seats[0].name).toBe('Рома');
+  });
+
+  it('гость, который вспомнил личный код, освобождает лишнее место, номера в чате не сбиваются', () => {
+    let r = guest(game());
+    r = ok(say(r, C, { t: 'chat', text: 'это я' }));
+    r = ok(say(r, C, { t: 'resume', key: r.seats[1].key }));
+    r = guest(r, D);
+    expect(publicRoom(r, on(C)).seats.map((s) => [s.name, s.online, !!s.gone])).toEqual([['Рома', false, false], ['Петя', true, false], ['Вова', false, true], ['Вова', false, false]]);
+    expect(r.chat![0].seat).toBe(2);
+    // за двоих сразу играть нельзя
+    expect(say(r, A, { t: 'resume', key: r.seats[1].key })).toBe('У тебя уже есть держава в этой партии');
+  });
+
+  it('за державу компьютера садятся сразу, её земли и очередь хода сохраняются', () => {
+    let r = guest(game());
+    expect(say(r, C, { t: 'join', faction: 'GBR' })).toBe('За эту державу уже играет человек');
+    expect(say(r, C, { t: 'join', faction: 'ZZZ' })).toBe('За эту державу играть нельзя');
+    expect(say(r, B, { t: 'join', faction: 'RUS' })).toBe('У тебя уже есть держава в этой партии');
+    const lands = r.game!.regions;
+    r = ok(say(r, C, { t: 'join', faction: 'RUS' }));
+    expect(r.game!.regions).toEqual(lands);
+    expect(r.game!.players).toEqual(['R', 'GBR', 'RUS']);
+    expect(me(r.game!)).toBe('R');
+    r = ok(say(r, A, { t: 'act', action: { type: 'endTurn' } }));
+    r = ok(say(r, B, { t: 'act', action: { type: 'endTurn' } }));
+    expect(me(r.game!)).toBe('RUS');
+    expect(r.game!.reserve).toBeGreaterThan(0);
+  });
+
+  it('место ушедшего игрока отдают только с разрешения, вернувшегося не выгоняют', () => {
+    const r = guest(game());
+    expect(say(r, C, { t: 'join', faction: 'GBR' }, on(A, B, C))).toBe('За эту державу уже играет человек');
+    const asked = ok(say(r, C, { t: 'join', faction: 'GBR' }, on(A, C)));
+    expect(publicRoom(asked, on(A, C))).toMatchObject({ chief: 0, claims: [{ seat: 2, faction: 'GBR' }] });
+    expect(say(asked, C, { t: 'admit', seat: 2, accept: true }, on(A, C))).toBe('Решает хозяин комнаты');
+    // Петя вернулся раньше ответа
+    expect(publicRoom(asked, on(A, B, C)).claims).toEqual([]);
+    expect(say(asked, A, { t: 'admit', seat: 2, accept: true }, on(A, B, C))).toBe('Просьба уже не действует');
+    expect(ok(say(asked, A, { t: 'admit', seat: 2, accept: false }, on(A, C))).claims).toEqual([]);
+    const done = ok(say(asked, A, { t: 'admit', seat: 2, accept: true }, on(A, C)));
+    expect(done.seats.map((s) => s.faction)).toEqual(['R', null, 'GBR']);
+  });
+
+  it('без хозяина решает другой игрок и может пропустить его ход', () => {
+    let r = guest(game());
+    expect(say(r, C, { t: 'skip' }, on(B, C))).toBe('Пропустить ход может только хозяин комнаты');
+    expect(me(ok(say(r, B, { t: 'skip' }, on(B, C))).game!)).toBe('GBR');
+    r = ok(say(r, C, { t: 'join', faction: 'R' }, on(B, C)));
+    r = ok(say(r, B, { t: 'admit', seat: 2, accept: true }, on(B, C)));
+    expect(publicRoom(r, on(B, C)).seats[2]).toMatchObject({ faction: 'R', host: true });
+    expect(say(guest(game()), C, { t: 'join', faction: 'R' }, on(C))).toContain('Подтвердить некому');
+  });
+});
+
 describe('чат', () => {
   it('пишут все в комнате, текст чистится, история ограничена', () => {
     let r = lobby();

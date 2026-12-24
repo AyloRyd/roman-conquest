@@ -195,3 +195,42 @@
 .guests h2 {
   margin-bottom: 8px;
 }
+
+/* вход посреди партии и личный код: на светлом письме */
+.join-game,
+.my-code {
+  display: grid;
+  gap: 12px;
+}
+.my-code {
+  justify-items: start;
+  margin-bottom: 18px;
+}
+.my-code b {
+  white-space: nowrap;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.join-game .picks {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+.join-game .pick {
+  color: var(--on);
+  text-align: left;
+}
+.join-game .pick[aria-pressed='true'] {
+  color: var(--ink);
+}
+.join-game form {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #c1ccc5;
+}
+.back-rooms {
+  display: grid;
+  gap: 10px;
+}
+.back-rooms .pick {
+  text-align: left;
+}

@@ -7,13 +7,13 @@ import { Face, Flag } from './Flag';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Tent } from './Tent';
-import { type ClientMsg, createRoom, normalizeCode, type PublicRoom, roomLink, saveName, savedName, type Status } from '../net/online';
+import { type ClientMsg, createRoom, type PublicRoom, readCode, roomLink, saveName, savedName, savedRooms, type Status } from '../net/online';
 
 /** Вход в игру по сети: имя, новая комната или код друга. */
 interface StartProps {
   /** Код из ссылки друга. */
   code: string;
-  onEnter: (code: string, name: string) => void;
+  onEnter: (code: string, name: string, key?: string) => void;
   onBack: () => void;
 }
 
@@ -22,6 +22,8 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
   const [code, setCode] = useState(linked);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saved] = useState(savedRooms);
+  const entry = readCode(code);
   const who = name.trim() || 'Игрок';
 
   const create = async (scenario: ScenarioId) => {
@@ -44,6 +46,22 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
         <p>Игра по сети</p>
       </div>
       <div className="folder">
+        {saved.length > 0 && (
+          <>
+            <h2>Вернуться в партию</h2>
+            <div className="back-rooms">
+              {saved.map((r) => (
+                <button key={r.code} className="pick" onClick={() => onEnter(r.code, who)}>
+                  <Face side={r.faction} />
+                  <b>{r.faction === 'R' ? 'Франция Романа' : FACTIONS[r.faction].name}</b>
+                  <small>
+                    {SCENARIOS[r.scenario].name}, ход {r.turn}, комната {r.code}
+                  </small>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label className="field">
           Твоё имя
           <input value={name} maxLength={20} placeholder="Игрок" onChange={(e) => setName(e.target.value)} />
@@ -52,15 +70,15 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
           className="field"
           onSubmit={(e) => {
             e.preventDefault();
-            if (code.length !== 5) return;
+            if (!entry) return;
             saveName(who);
-            onEnter(code, who);
+            onEnter(entry.code, who, entry.key);
           }}
         >
-          <label htmlFor="room-code">Код комнаты друга</label>
+          <label htmlFor="room-code">Код комнаты или личный код</label>
           <span className="join">
-            <input id="room-code" className="code" value={code} placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(normalizeCode(e.target.value))} />
-            <button className="brass" disabled={code.length !== 5}>
+            <input id="room-code" className="code" value={code} placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" maxLength={20} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <button className="brass" disabled={!entry}>
               Войти
             </button>
           </span>
@@ -193,7 +211,7 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
         <section className="guests">
           <h2>В комнате</h2>
           <ul>
-            {room.seats.map((s, i) => (
+            {room.seats.map((s, i) => s.gone ? null : (
               <li key={i} className={s.online ? '' : 'off'}>
                 {s.faction ? <Flag side={s.faction} /> : <span className="flag none" />}
                 <b>

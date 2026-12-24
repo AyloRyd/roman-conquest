@@ -1,7 +1,7 @@
 // Комната игры по сети: чистая логика без Cloudflare, чтобы её можно было проверять тестами.
 import { FACTIONS, PLAYABLE, REGION_IDS } from '../../src/game/data';
 import { forbidden, livingSides, validDemand } from '../../src/game/diplomacy';
-import { me, newGame, reduce } from '../../src/game/engine';
+import { join, joinBar, me, newGame, reduce } from '../../src/game/engine';
 import type { Action, FactionId, GameState, RegionId, ScenarioId } from '../../src/game/types';
 import { type Reaction, REACTIONS } from '../../src/net/emoji';
 
@@ -10,6 +10,18 @@ export interface Seat {
   id: string;
   name: string;
   faction: FactionId | null;
+  /** Личный код: по нему игрок садится на своё место с другого устройства. Виден только ему. */
+  key?: string;
+  /** Другие устройства этого игрока. */
+  also?: string[];
+  /** Хозяин места пересел на другое; само место остаётся, чтобы не сбились номера в чате. */
+  gone?: boolean;
+}
+
+/** Просьба сесть на место ушедшего игрока. */
+export interface Claim {
+  seat: number;
+  faction: FactionId;
 }
 
 export interface Room {
@@ -21,6 +33,7 @@ export interface Room {
   game: GameState | null;
   /** Последние сообщения чата; в старых комнатах поля нет. */
   chat?: ChatLine[];
+  claims?: Claim[];
 }
 
 export interface ChatLine {
@@ -34,7 +47,12 @@ export interface ChatLine {
 }
 
 export type ClientMsg =
-  | { t: 'hello'; id: string; name: string }
+  | { t: 'hello'; id: string; name: string; key?: string }
+  /** Напомнить состояние: кто-то мог уйти из сети молча. */
+  | { t: 'look' }
+  | { t: 'resume'; key: string }
+  | { t: 'join'; faction: FactionId }
+  | { t: 'admit'; seat: number; accept: boolean }
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
@@ -46,14 +64,20 @@ export type ClientMsg =
 export interface PublicRoom {
   code: string;
   scenario: ScenarioId;
-  seats: { name: string; faction: FactionId | null; online: boolean; host: boolean }[];
+  seats: { name: string; faction: FactionId | null; online: boolean; host: boolean; gone?: boolean }[];
   game: GameState | null;
   chat: ChatLine[];
+  claims: Claim[];
+  /** Кто сейчас решает за комнату: хозяин, а без него — первый игрок в сети. */
+  chief: number;
 }
 
-export type ServerMsg = { t: 'state'; room: PublicRoom; you: number } | { t: 'error'; text: string };
+export type ServerMsg = { t: 'state'; room: PublicRoom; you: number; key?: string } | { t: 'error'; text: string };
 
 export const MAX_SEATS = 12;
+/** Вместе с покинутыми местами. */
+const MAX_SEATS_EVER = 60;
+const MAX_DEVICES = 5;
 export const CHAT_KEEP = 100;
 export const CHAT_MAX = 300;
 /** Не чаще одного сообщения в секунду с одного места. */
@@ -84,27 +108,72 @@ function move(game: GameState, action: unknown): Action | null {
 
 export const createRoom = (code: string, scenario: ScenarioId): Room => ({ code, scenario, host: '', seats: [], game: null });
 
+/** Без похожих букв и цифр: код легко продиктовать. */
+export const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const newCode = (length: number) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (n) => ALPHABET[n % ALPHABET.length]).join('');
+const KEY_LENGTH = 8;
+
+const devices = (seat: Seat) => (seat.gone ? [] : [seat.id, ...(seat.also ?? [])]);
+export const seatIndex = (room: Room, id: string) => room.seats.findIndex((seat) => devices(seat).includes(id));
+const present = (seat: Seat, online: Set<string>) => devices(seat).some((id) => online.has(id));
+const holder = (room: Room, f: FactionId) => room.seats.find((seat) => seat.faction === f);
+/** Кто решает за комнату; -1 — некому. */
+function chiefOf(room: Room, online: Set<string>) {
+  const host = room.seats.findIndex((seat) => seat.id === room.host);
+  if (host >= 0 && present(room.seats[host], online)) return host;
+  return room.seats.findIndex((seat) => seat.faction && present(seat, online));
+}
+/** Просьбы, которые ещё имеют смысл: игрок не вернулся, а просящий на месте. */
+const claimsOf = (room: Room, online: Set<string>) =>
+  (room.claims ?? []).filter(({ seat, faction }) => {
+    const held = holder(room, faction);
+    return !!held && !present(held, online) && !room.seats[seat].faction && present(room.seats[seat], online);
+  });
+
+/** Устройство садится на место с этим личным кодом. Прежнее место освобождается, если на нём никого не осталось. */
+function resume(room: Room, id: string, key: unknown): Room | string {
+  const code = typeof key === 'string' ? key.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+  const to = code.length === KEY_LENGTH ? room.seats.findIndex((seat) => !seat.gone && seat.key === code) : -1;
+  if (to < 0) return 'Личный код не подошёл';
+  const from = seatIndex(room, id);
+  if (from === to) return room;
+  if (from >= 0 && room.seats[from].faction && room.game) return 'У тебя уже есть держава в этой партии';
+  let { host } = room;
+  const seats = room.seats.map((seat, i) => {
+    if (i === to) return { ...seat, also: [...(seat.also ?? []), id].slice(-MAX_DEVICES) };
+    if (i !== from) return seat;
+    const [first, ...also] = devices(seat).filter((x) => x !== id);
+    if (seat.id === host) host = first ?? room.seats[to].id;
+    return first ? { ...seat, id: first, also } : { ...seat, id: '', also: [], key: undefined, faction: null, gone: true };
+  });
+  return { ...room, host, seats };
+}
+
 export const publicRoom = (room: Room, online: Set<string>): PublicRoom => ({
   code: room.code,
   scenario: room.scenario,
-  seats: room.seats.map((seat) => ({ name: seat.name, faction: seat.faction, online: online.has(seat.id), host: seat.id === room.host })),
+  seats: room.seats.map((seat) => ({ name: seat.name, faction: seat.faction, online: present(seat, online), host: seat.id === room.host, gone: seat.gone })),
   game: room.game,
   chat: room.chat ?? [],
+  claims: claimsOf(room, online),
+  chief: chiefOf(room, online),
 });
 
 const cleanName = (name: unknown) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 20) : '') || 'Игрок';
 
 /** Применяет сообщение игрока. Возвращает новую комнату или текст ошибки. */
 export function handle(room: Room, id: string, msg: ClientMsg, online: Set<string>, seed: number, now = Date.now()): Room | string {
-  const seat = room.seats.find((s) => s.id === id);
+  const seat = room.seats[seatIndex(room, id)] as Seat | undefined;
 
+  if (msg.t === 'hello' && msg.key) return resume(room, id, msg.key);
   if (msg.t === 'hello') {
     const name = cleanName(msg.name);
-    if (seat) return { ...room, seats: room.seats.map((s) => (s === seat ? { ...s, name } : s)) };
-    if (room.seats.length >= MAX_SEATS) return 'Комната заполнена';
-    return { ...room, host: room.host || id, seats: [...room.seats, { id, name, faction: null }] };
+    if (seat) return { ...room, seats: room.seats.map((s) => (s === seat ? { ...s, name: msg.name ? name : s.name, key: s.key ?? newCode(KEY_LENGTH) } : s)) };
+    if (room.seats.filter((s) => !s.gone).length >= MAX_SEATS || room.seats.length >= MAX_SEATS_EVER) return 'Комната заполнена';
+    return { ...room, host: room.host || id, seats: [...room.seats, { id, name, faction: null, key: newCode(KEY_LENGTH) }] };
   }
   if (!seat) return 'Сначала представься';
+  if (msg.t === 'resume') return resume(room, id, msg.key);
 
   if (msg.t === 'chat') {
     // пишут все, кто в комнате, и до игры, и во время, и зрители
@@ -143,7 +212,7 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
 
   if (msg.t === 'start') {
     if (room.game) return 'Игра уже идёт';
-    if (id !== room.host) return 'Начинает хозяин комнаты';
+    if (seat.id !== room.host) return 'Начинает хозяин комнаты';
     const taken = new Set(room.seats.map((s) => s.faction));
     const players = PLAYABLE[room.scenario].filter((f) => taken.has(f));
     if (!taken.has('R')) return 'Кто-то должен играть за Романа';
@@ -156,11 +225,43 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
   if (game.over) return 'Игра окончена';
 
   if (msg.t === 'skip') {
-    // хозяин пропускает ход игрока, который ушёл из сети
-    if (id !== room.host) return 'Пропустить ход может только хозяин комнаты';
-    const absent = room.seats.find((s) => s.faction === me(game));
-    if (absent && online.has(absent.id)) return 'Этот игрок в сети';
+    // хозяин пропускает ход игрока, который ушёл из сети; ушёл и хозяин — это может другой игрок
+    if (room.seats.indexOf(seat) !== chiefOf(room, online)) return 'Пропустить ход может только хозяин комнаты';
+    const absent = holder(room, me(game));
+    if (absent && present(absent, online)) return 'Этот игрок в сети';
     return { ...room, game: reduce(game, { type: 'endTurn' }) };
+  }
+
+  if (msg.t === 'join') {
+    // сесть посреди партии: за державу компьютера — сразу, на место ушедшего — с разрешения
+    if (seat.faction) return 'У тебя уже есть держава в этой партии';
+    const { faction } = msg;
+    if (!game.players.includes(faction)) {
+      const no = joinBar(game, faction);
+      return no ?? { ...room, game: join(game, faction), seats: room.seats.map((s) => (s === seat ? { ...s, faction } : s)) };
+    }
+    if (game.out.includes(faction)) return 'Эта держава выбыла';
+    const held = holder(room, faction);
+    if (!held || present(held, online)) return 'За эту державу уже играет человек';
+    if (chiefOf(room, online) < 0) return 'Подтвердить некому: никого из игроков нет в сети. Если это твоё место, введи личный код';
+    const index = room.seats.indexOf(seat);
+    return { ...room, claims: [...(room.claims ?? []).filter((c) => c.seat !== index), { seat: index, faction }] };
+  }
+
+  if (msg.t === 'admit') {
+    if (room.seats.indexOf(seat) !== chiefOf(room, online)) return 'Решает хозяин комнаты';
+    const claim = claimsOf(room, online).find((c) => c.seat === msg.seat);
+    if (!claim) return 'Просьба уже не действует';
+    const claims = (room.claims ?? []).filter((c) => c.seat !== claim.seat);
+    if (msg.accept !== true) return { ...room, claims };
+    const old = holder(room, claim.faction)!;
+    const next = room.seats[claim.seat];
+    return {
+      ...room,
+      claims: claims.filter((c) => c.faction !== claim.faction),
+      host: old.id === room.host ? next.id : room.host,
+      seats: room.seats.map((s) => (s === old ? { ...s, faction: null } : s === next ? { ...s, faction: claim.faction } : s)),
+    };
   }
 
   if (msg.t === 'answer') {

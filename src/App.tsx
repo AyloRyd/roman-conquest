@@ -8,23 +8,38 @@ import { TitleScreen } from './components/TitleScreen';
 import { noticeText } from './components/Toast';
 import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from './game/texts';
 import { useGame } from './hooks/useGame';
-import { normalizeCode, SERVER, savedName, useRoom } from './net/online';
+import { normalizeCode, normalizeKey, SERVER, savedName, useRoom } from './net/online';
 
 /** Код комнаты из ссылки ?room=XXXXX. */
 const linkCode = () => normalizeCode(new URLSearchParams(location.search).get('room') ?? '');
+/** Личный код из ссылки ?room=XXXXX#YYYYYYYY. */
+const linkKey = () => (location.hash.length === 9 ? normalizeKey(location.hash) : undefined);
 const clearLink = () => history.replaceState(null, '', location.pathname);
 
-function Online({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
-  const { room, you, status, error, send } = useRoom(code, name);
-  if (room?.game) return <OnlineGame room={{ ...room, game: room.game }} you={you} status={status} error={error} send={send} onLeave={onLeave} />;
+interface Entry {
+  code: string;
+  name: string;
+  /** Личный код: вернуться на своё место с другого устройства. */
+  key?: string;
+}
+
+function Online({ code, name, personal: ticket, onLeave }: { code: string; name: string; personal?: string; onLeave: () => void }) {
+  const { room, you, personal, status, error, send } = useRoom(code, name, ticket);
+  if (room?.game) return <OnlineGame room={{ ...room, game: room.game }} you={you} personal={personal} status={status} error={error} send={send} onLeave={onLeave} />;
   return <RoomLobby room={room} you={you} status={status} send={send} onLeave={onLeave} />;
 }
 
 export function App() {
   // по ссылке друга: сразу в комнату, а если имени ещё нет — сначала спросить его
-  const [online, setOnline] = useState<{ code: string; name: string } | { start: string } | null>(() => {
+  const [online, setOnline] = useState<Entry | { start: string } | null>(() => {
     const code = SERVER ? linkCode() : '';
     if (code.length !== 5) return null;
+    const key = linkKey();
+    if (key) {
+      // код места в адресной строке не оставляем
+      history.replaceState(null, '', `?room=${code}`);
+      return { code, name: savedName() || 'Игрок', key };
+    }
     return savedName() ? { code, name: savedName() } : { start: code };
   });
   const { state: game, dispatch, started, hasSave, best, restart, resume, leave: toMenu } = useGame();
@@ -41,13 +56,13 @@ export function App() {
       <OnlineStart
         code={online.start}
         onBack={leave}
-        onEnter={(code, name) => {
+        onEnter={(code, name, key) => {
           history.replaceState(null, '', `?room=${code}`);
-          setOnline({ code, name });
+          setOnline({ code, name, key });
         }}
       />
     );
-  if (online) return <Online code={online.code} name={online.name} onLeave={leave} />;
+  if (online) return <Online code={online.code} name={online.name} personal={online.key} onLeave={leave} />;
 
   return (
     <>

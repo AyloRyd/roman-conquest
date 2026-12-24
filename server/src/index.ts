@@ -3,20 +3,19 @@
 import { DurableObject } from 'cloudflare:workers';
 import { migrate } from '../../src/game/engine';
 import type { ScenarioId } from '../../src/game/types';
-import { type ClientMsg, createRoom, handle, publicRoom, type Room as RoomState, type ServerMsg } from './room';
+import { type ClientMsg, createRoom, handle, newCode, type PublicRoom, publicRoom, type Room as RoomState, seatIndex, type ServerMsg } from './room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<Room>;
 }
 
-/** Без похожих букв и цифр: код легко продиктовать. */
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE = /^[A-Z2-9]{5}$/;
 /** Комната без гостей живёт неделю. */
 const IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGE = 4096;
+/** Браузер шлёт «ping» чаще раза в минуту. Молчит дольше — телефон выключен или без сети, хотя соединение ещё числится живым. */
+const SILENT_MS = 3 * 60 * 1000;
 
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (n) => ALPHABET[n % ALPHABET.length]).join('');
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
 
 const CORS = {
@@ -36,7 +35,7 @@ export default {
       const body = (await request.json().catch(() => ({}))) as { scenario?: string };
       const scenario: ScenarioId = body.scenario === 'egypt' ? 'egypt' : 'europe';
       for (let i = 0; i < 5; i++) {
-        const code = newCode();
+        const code = newCode(5);
         const room = env.ROOMS.get(env.ROOMS.idFromName(code));
         if (await room.init(code, scenario)) return json({ code });
       }
@@ -57,6 +56,12 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 export class Room extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // отвечает сама площадка, комнату это не будит
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
   /** Создаёт комнату; false, если код уже занят. */
   async init(code: string, scenario: ScenarioId): Promise<boolean> {
     if (await this.ctx.storage.get('room')) return false;
@@ -94,7 +99,10 @@ export class Room extends DurableObject<Env> {
     const id = (ws.deserializeAttachment() as { id?: string } | null)?.id;
     if (!id) return this.error(ws, 'Сначала представься');
 
-    const next = handle(room, id, msg, this.online(), seed());
+    if (msg.t === 'look') return this.tell(ws, id, room, publicRoom(room, this.online()));
+
+    // кто прислал сообщение, тот точно в сети
+    const next = handle(room, id, msg, this.online().add(id), seed());
     if (typeof next === 'string') return this.error(ws, next);
     await this.save(next);
     this.broadcast(next);
@@ -136,19 +144,27 @@ export class Room extends DurableObject<Env> {
   }
 
   private online(except?: WebSocket) {
-    return new Set(this.sockets(except).map((s) => s.id));
+    const silent = (ws: WebSocket) => {
+      const last = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+      return !!last && Date.now() - last.getTime() > SILENT_MS;
+    };
+    return new Set(this.sockets(except).filter((s) => !silent(s.ws)).map((s) => s.id));
   }
 
   private broadcast(room: RoomState, except?: WebSocket) {
     const pub = publicRoom(room, this.online(except));
     for (const { ws, id } of this.sockets(except)) {
-      const you = room.seats.findIndex((s) => s.id === id);
       try {
-        ws.send(JSON.stringify({ t: 'state', room: pub, you } satisfies ServerMsg));
+        this.tell(ws, id, room, pub);
       } catch {
         // сокет уже закрыт
       }
     }
+  }
+
+  private tell(ws: WebSocket, id: string, room: RoomState, pub: PublicRoom) {
+    const you = seatIndex(room, id);
+    ws.send(JSON.stringify({ t: 'state', room: pub, you, key: room.seats[you]?.key } satisfies ServerMsg));
   }
 
   private error(ws: WebSocket, text: string) {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, UNIONS } from './data';
 import { setRelation } from './diplomacy';
-import { canMarch, fleetLost, goalsTaken, income, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
+import { canMarch, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -397,5 +397,32 @@ describe('солдаты и население', () => {
 
   it('у каждой провинции есть население', () => {
     expect(REGION_IDS.every((id) => POPULATION[id] > 0)).toBe(true);
+  });
+});
+
+describe('вход посреди партии', () => {
+  it('человек садится за державу компьютера, а очередь хода не сбивается', () => {
+    let s = newGame(3, 'europe', ['R', 'RUS']);
+    s = play(s, { type: 'endTurn' });
+    expect(me(s)).toBe('RUS');
+    const before = structuredClone(s);
+    const next = join(s, 'GBR');
+    expect(s).toEqual(before);
+    expect(me(next)).toBe('RUS');
+    expect(next.reserve).toBe(s.reserve);
+    expect(next.relations).toEqual(s.relations);
+    // Британия стоит в очереди раньше России: её ход будет в следующем круге
+    const round = play(next, { type: 'endTurn' });
+    expect([me(round), round.turn]).toEqual(['R', 2]);
+    expect(me(play(round, { type: 'endTurn' }))).toBe('GBR');
+  });
+
+  it('нельзя за занятую, исчезнувшую и чужую для похода державу', () => {
+    const s = newGame(3, 'europe', ['R', 'RUS']);
+    expect(joinBar(s, 'RUS')).toBe('За эту державу уже играет человек');
+    for (const id of ownedBy(s, 'POR')) s.regions[id].owner = 'ESP';
+    expect(joinBar(s, 'POR')).toBe('У этой державы не осталось земель');
+    expect(join(s, 'POR')).toBe(s);
+    expect(joinBar(newGame(1, 'egypt', ['R', 'OTT']), 'RUS')).toBe('За эту державу играть нельзя');
   });
 });
