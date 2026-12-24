@@ -36,6 +36,7 @@ export type RegionId =
   | 'sco'
   | 'irl'
   | 'uls'
+  | 'mlt'
   | 'mun'
   | 'ned'
   | 'wes'
@@ -75,6 +76,8 @@ export type RegionId =
   | 'epr'
   | 'ppl'
   | 'aut'
+  | 'tir'
+  | 'slz'
   | 'boh'
   | 'mor'
   | 'hun'
@@ -168,7 +171,7 @@ export interface RegionState {
 
 export type Mode = 'deploy' | 'march';
 export type DeployStep = 1 | 5 | 'all';
-export type MarchShare = 'all' | 'half';
+export type MarchShare = 'all' | 'half' | 'third';
 export type LogKind = 'turn' | 'good' | 'bad' | 'event' | 'plain';
 export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory' | 'story';
 
@@ -189,6 +192,8 @@ export interface Offer {
   kind: OfferKind;
   from: FactionId;
   to: FactionId;
+  /** Мир с условием: какие земли адресат отдаёт. */
+  demand?: RegionId[];
 }
 
 export interface Notice {
@@ -214,12 +219,14 @@ export interface GameState {
   passages: string[];
   /** Общая атака на просматриваемую землю: какие свои земли в ней не участвуют. */
   aside: RegionId[];
+  /** Земли, отданные союзнику на время: кто отдал и кому. Рекруты идут новому хозяину, отдавший может вернуть их. */
+  lent?: Partial<Record<RegionId, { from: FactionId; to: FactionId }>>;
   offers: Offer[];
   nextOfferId: number;
   /** Отказы: на каком ходу и почему. */
   refusals: Record<string, { turn: number; why: string }>;
   scenario: ScenarioId;
-  /** Державы, за которые играют люди, по порядку ходов; первая всегда Роман. */
+  /** Державы, за которые играют люди, по порядку ходов. Без Романа среди них им правит компьютер. */
   players: FactionId[];
   /** Чей сейчас ход: номер в players. */
   current: number;
@@ -270,8 +277,15 @@ export type Action =
   | { type: 'deselect' }
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }
+  /** Какая часть армии идёт в поход. */
+  | { type: 'share'; share: MarchShare }
   | { type: 'endTurn' }
-  | { type: 'declare' | 'peace' | 'ally' | 'break' | 'passage' | 'close'; side: Side }
+  | { type: 'declare' | 'ally' | 'break' | 'passage' | 'close'; side: Side }
+  /** Мир; demand — какие ещё земли должна отдать та сторона. */
+  | { type: 'peace'; side: Side; demand?: RegionId[] }
+  /** Отдать свою землю союзнику на время и вернуть её. */
+  | { type: 'lend'; region: RegionId; to: FactionId }
+  | { type: 'reclaim'; region: RegionId }
   /** Общая атака: взять землю в удар или оставить в стороне; ударить по просматриваемой земле. */
   | { type: 'aside'; region: RegionId }
   | { type: 'assault' }

@@ -69,8 +69,13 @@
   background: var(--leather-lift);
   box-shadow: inset 0 0 0 1px var(--seam);
 }
-.pick .arms {
+.pick .flag,
+.pick .portrait {
+  --size: 36px;
   grid-row: 1 / 3;
+}
+.pick .portrait {
+  margin-top: 6px;
 }
 .pick b {
   align-self: end;
@@ -90,9 +95,6 @@
 }
 .pick[aria-pressed='true'] small {
   color: var(--ink-soft);
-}
-.pick[aria-pressed='true'] .arms {
-  border-color: var(--ink);
 }
 .room-side {
   grid-area: side;
@@ -117,10 +119,8 @@
 .guests li.off {
   opacity: 0.6;
 }
-.guests .arms {
-  width: 20px;
-  height: 23px;
-  border-width: 1.5px;
+.guests .flag {
+  --size: 22px;
 }
 .guests .icon {
   color: var(--brass);

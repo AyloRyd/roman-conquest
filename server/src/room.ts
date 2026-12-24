@@ -1,6 +1,6 @@
 // Комната игры по сети: чистая логика без Cloudflare, чтобы её можно было проверять тестами.
-import { PLAYABLE, REGION_IDS } from '../../src/game/data';
-import { forbidden, livingSides } from '../../src/game/diplomacy';
+import { FACTIONS, PLAYABLE, REGION_IDS } from '../../src/game/data';
+import { forbidden, livingSides, validDemand } from '../../src/game/diplomacy';
 import { me, newGame, reduce } from '../../src/game/engine';
 import type { Action, FactionId, GameState, RegionId, ScenarioId } from '../../src/game/types';
 
@@ -61,10 +61,19 @@ function move(game: GameState, action: unknown): Action | null {
   if (a.type === 'tap' && REGION_IDS.includes(a.region as RegionId)) return { type: 'tap', region: a.region as RegionId };
   if (a.type === 'mode' && (a.mode === 'deploy' || a.mode === 'march')) return { type: 'mode', mode: a.mode };
   if (a.type === 'cycleAmount' || a.type === 'endTurn' || a.type === 'deselect') return { type: a.type };
+  if (a.type === 'share' && (a.share === 'all' || a.share === 'half' || a.share === 'third')) return { type: 'share', share: a.share };
   if (a.type === 'aside' && REGION_IDS.includes(a.region as RegionId)) return { type: 'aside', region: a.region as RegionId };
   if (a.type === 'assault') return { type: 'assault' };
+  const land = (id: unknown) => REGION_IDS.includes(id as RegionId);
+  if (a.type === 'lend' && land(a.region) && FACTIONS[a.to as FactionId]) return { type: 'lend', region: a.region as RegionId, to: a.to as FactionId };
+  if (a.type === 'reclaim' && land(a.region)) return { type: 'reclaim', region: a.region as RegionId };
+  if (a.type === 'peace' && typeof a.side === 'string' && livingSides(game).includes(a.side)) {
+    const demand = a.demand ?? [];
+    if (!Array.isArray(demand) || !demand.every(land) || !validDemand(game, a.side, demand)) return null;
+    return { type: 'peace', side: a.side, demand };
+  }
   // сторона — только из тех, что есть на карте; можно ли это сейчас, решает движок
-  if ((a.type === 'declare' || a.type === 'peace' || a.type === 'ally' || a.type === 'break' || a.type === 'passage' || a.type === 'close') && typeof a.side === 'string' && livingSides(game).includes(a.side))
+  if ((a.type === 'declare' || a.type === 'ally' || a.type === 'break' || a.type === 'passage' || a.type === 'close') && typeof a.side === 'string' && livingSides(game).includes(a.side))
     return { type: a.type, side: a.side };
   return null;
 }

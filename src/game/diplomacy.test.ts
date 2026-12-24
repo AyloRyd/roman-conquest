@@ -117,7 +117,7 @@ describe('мир и перемирие', () => {
     capital.regions.aut.owner = 'R';
     expect(peaceAnswer(capital, 'AUT', 'R').yes).toBe(true);
     const lands = newGame(1);
-    give(lands, 'R', ['boh', 'mor', 'hun', 'svk', 'ven'], 1);
+    give(lands, 'R', ['boh', 'mor', 'hun', 'svk', 'ven', 'tir'], 1);
     expect(peaceAnswer(lands, 'AUT', 'R').yes).toBe(true);
     const weak = newGame(1);
     weak.regions.fra.troops = 900;
@@ -387,16 +387,16 @@ describe('право прохода', () => {
   it('у нейтральной страны проход просят отдельно, союза и войн он не создаёт', () => {
     let s = newGame(1);
     s.regions.lyo.troops = 90;
-    s.regions.aut.troops = 1;
-    expect(routes(s, 'lyo').has('aut')).toBe(false);
+    s.regions.tir.troops = 1;
+    expect(routes(s, 'lyo').has('tir')).toBe(false);
     s = play(s, { type: 'passage', side: 'SWI' });
     expect(relation(s, 'R', 'SWI')).toBe('peace');
     expect(atWar(s, 'SWI', 'AUT')).toBe(false);
-    expect(routes(s, 'lyo').get('aut')).toEqual(['swi']);
+    expect(routes(s, 'lyo').get('tir')).toEqual(['swi']);
     // право одностороннее
-    expect(routes(s, 'aut').has('lyo')).toBe(false);
-    s = march(s, 'lyo', 'aut');
-    expect([s.regions.aut.owner, s.regions.swi.owner]).toEqual(['R', 'NEU']);
+    expect(routes(s, 'tir').has('lyo')).toBe(false);
+    s = march(s, 'lyo', 'tir');
+    expect([s.regions.tir.owner, s.regions.swi.owner]).toEqual(['R', 'NEU']);
     // война закрывает проход, мир его не возвращает
     s = play(s, { type: 'declare', side: 'SWI' });
     expect(s.passages).toEqual([]);

@@ -100,11 +100,14 @@
 
 .powers li {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   gap: 5px 10px;
   align-items: center;
   padding: 9px 0;
   border-bottom: 1px solid #2a5545;
+}
+.powers li .flag {
+  --size: 22px;
 }
 .powers li b small {
   font-weight: 400;

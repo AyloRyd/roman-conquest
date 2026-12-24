@@ -1,8 +1,9 @@
-import { BALANCE, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS } from '../game/data';
+import { BALANCE, CAPITAL_CITY, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS } from '../game/data';
 import { allied, atWar, defence, livingSides, relation, sideName, sideOf, truceLeft, troopsOf } from '../game/diplomacy';
-import { fleetLost, goalsTaken, lands, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
+import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
 import { men, menShort } from '../game/men';
 import type { FactionId, GameState, RegionId } from '../game/types';
+import { Flag } from './Flag';
 import { Icon, type IconName } from './Icon';
 
 const REL: Record<'war' | 'peace' | 'ally', { icon: IconName; text: string }> = {
@@ -31,7 +32,7 @@ export function Powers({ game, viewer, names = {} }: { game: GameState; viewer: 
           const truce = viewer && f !== viewer ? truceLeft(game, viewer, f) : 0;
           return (
             <li key={f} className={f === viewer ? 'mine' : ''}>
-              <i className="swatch" style={{ background: FACTIONS[f].color }} />
+              <Flag side={f} />
               <b>
                 {FACTIONS[f].name}
                 {names[f] && <small> {names[f]}</small>}
@@ -206,11 +207,20 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
         </section>
       )}
 
+      {capitalLost(game, f) && (
+        <section>
+          <h5>
+            <Icon name="castle" /> Столица потеряна
+          </h5>
+          <p>Рекрутов приходит вдвое меньше. Верни город {CAPITAL_CITY[f]}, и набор восстановится.</p>
+        </section>
+      )}
+
       <section>
         <Border game={game} f={f} />
       </section>
 
-      {game.scenario === 'europe' && f === 'R' && (
+      {game.scenario === 'europe' && coalitionTarget(game) === f && (
         <section>
           <h5>
             <Icon name="bell" /> Коалиция против тебя

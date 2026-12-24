@@ -7,7 +7,7 @@ const pwa = () =>
   VitePWA({
     registerType: 'autoUpdate',
     injectRegister: 'script',
-    includeAssets: ['icon-180.png'],
+    includeAssets: ['icon-180.png', 'favicon.svg'],
     // карта провинций большая: пусть она тоже работает без сети
     workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 },
     manifest: {
@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: (html: string) =>
           html.replace(
             '<!--pwa-->',
-            single ? '' : '<link rel="apple-touch-icon" href="./icon-180.png" /><link rel="icon" href="./icon-192.png" />',
+            single ? '' : '<link rel="apple-touch-icon" href="./icon-180.png" /><link rel="icon" type="image/svg+xml" href="./favicon.svg" />',
           ),
       },
     ],

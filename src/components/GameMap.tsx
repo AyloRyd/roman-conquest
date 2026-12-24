@@ -1,6 +1,6 @@
 import { memo, useRef, useState } from 'react';
 import { MAP } from '../assets/map';
-import { FACTIONS, occupied, REGION_IDS, REGIONS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
+import { FACTIONS, occupied, REGION_IDS, REGIONS, SEATS, STATES, UNIONS, WINTER_LANDS } from '../game/data';
 import { assault, canMarch, frozen, routes, home, isWinter, lands, me, scenario, seaRoutes, unionOf } from '../game/engine';
 import { allied, atWar, guestsIn, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId } from '../game/types';
@@ -41,6 +41,9 @@ const Backdrop = memo(() => (
       <pattern id="occupied" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <rect width="3" height="9" fill="#000" opacity=".16" />
       </pattern>
+      <filter id="grey">
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
       <clipPath id="round" clipPathUnits="objectBoundingBox">
         <circle cx=".5" cy=".5" r=".5" />
       </clipPath>
@@ -198,6 +201,13 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
           .filter(([id]) => friendly(game, id) || atWar(game, me(game), sideOf(game, id)))
           .map(([id, path]) => [game.selected!, path, id])
       : [];
+  /** Чья столица и на месте ли хозяин. В Египте столица одна — дом Романа. */
+  const seat = (id: RegionId) => {
+    if (game.scenario === 'egypt') return id === home(game) ? { seat: 'R', held: game.regions[id].owner === 'R' } : { held: false };
+    const side = SEATS[id];
+    // малое государство живо, пока его столица за ним самим
+    return { seat: side, held: !!side && sideOf(game, id) === side };
+  };
   const news = game.log.find((entry) => entry.kind !== 'turn');
 
   return (
@@ -229,7 +239,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
                 unit={k * dot}
                 label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
-                capital={id === home(game)}
+                {...seat(id)}
                 snow={frozen(game, id)}
               />
             ))}

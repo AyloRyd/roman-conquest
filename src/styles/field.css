@@ -61,6 +61,72 @@
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
   grid-template-areas: 'top side' 'stage side';
 }
+.app.wide.no-left {
+  grid-template-columns: 0 minmax(0, 1fr) clamp(360px, 25%, 430px);
+}
+.app.wide.no-right {
+  grid-template-columns: clamp(290px, 20%, 350px) minmax(0, 1fr) 0;
+}
+.app.wide.no-left.no-right {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+.app.desktop.no-right,
+.app.strip.no-right {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+.app.tablet.no-right {
+  grid-template-rows: auto minmax(0, 1fr) 0;
+}
+/* панель спрятана: приказы остаются дощечкой внизу карты */
+.app .side.slim {
+  grid-area: stage;
+  align-self: end;
+  justify-self: center;
+  z-index: 5;
+  display: flex;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding: 0;
+  overflow-y: auto;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--brass-dark), 0 0 0 3px var(--brass), 0 8px 22px rgba(10, 25, 20, 0.5);
+}
+.slim .orders {
+  padding: 10px;
+  gap: 10px;
+  border: 0 !important;
+}
+.slim .brief {
+  max-height: 38vh;
+}
+.slim .brief:not(:has(> :not(.hint))) {
+  display: none;
+}
+.slim .hint {
+  display: none;
+}
+.app.strip .side.slim {
+  width: min(600px, calc(100% - 120px));
+  margin-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+/* телефон боком: всё в одну строку, закладки — в полной панели */
+.app.strip .slim .controls {
+  grid-template-columns: 1.3fr 1.1fr 1.1fr;
+}
+.app.strip .slim .finish {
+  grid-column: auto;
+}
+.app.strip .slim .tabs {
+  display: none;
+}
+.app.strip .slim .brief {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.app.strip.no-right .ticker {
+  display: none;
+}
 .app.bare,
 .app.bare.tablet,
 .app.bare.desktop,
@@ -146,7 +212,8 @@
 .app.tablet .topbar .round {
   grid-area: 1 / 2;
 }
-.app.phone .portrait {
+.app.phone .portrait,
+.app.phone .topbar .flag {
   --size: 38px;
 }
 .app.phone .who h1 {

@@ -1,5 +1,5 @@
 import statesJson from './states.json';
-import type { FactionId, RegionId, RegionInfo, RegionState, ScenarioId, ScenarioInfo, UnionId, UnionInfo } from './types';
+import type { FactionId, RegionId, RegionInfo, RegionState, ScenarioId, ScenarioInfo, Side, UnionId, UnionInfo } from './types';
 
 export const FACTIONS: Record<FactionId, { name: string; color: string; dark: string }> = {
   R: { name: 'Империя Романа', color: '#3d68d8', dark: '#1d3f9e' },
@@ -56,6 +56,7 @@ const ROWS: Row[] = [
   ['irl', 'Ленстер', 1, 'GBR', 1, [192, 384]],
   ['uls', 'Ольстер', 1, 'GBR', 1, [204, 352]],
   ['mun', 'Манстер и Коннахт', 1, 'GBR', 1, [167, 382]],
+  ['mlt', 'Мальта', 1, 'GBR', 2, [469, 840]],
   ['ned', 'Голландия', 2, 'NEU', 5, [346, 444]],
   ['wes', 'Вестфалия', 1, 'NEU', 2, [394, 480]],
   ['thu', 'Тюрингия', 1, 'NEU', 1, [428, 487]],
@@ -94,7 +95,9 @@ const ROWS: Row[] = [
   ['wpr', 'Западная Пруссия', 1, 'PRU', 1, [536, 418]],
   ['epr', 'Восточная Пруссия', 1, 'PRU', 2, [573, 411]],
   ['ppl', 'Прусская Польша', 2, 'PRU', 5, [557, 450]],
-  ['aut', 'Австрия', 1, 'AUT', 4, [466, 569]],
+  ['aut', 'Австрия', 1, 'AUT', 4, [494, 560]],
+  ['tir', 'Тироль', 1, 'AUT', 1, [424, 580]],
+  ['slz', 'Зальцбург', 1, 'AUT', 1, [457, 569]],
   ['boh', 'Богемия', 1, 'AUT', 2, [482, 514]],
   ['mor', 'Моравия', 1, 'AUT', 1, [522, 524]],
   ['hun', 'Венгрия', 1, 'AUT', 2, [572, 580]],
@@ -146,7 +149,7 @@ export const POPULATION: Record<RegionId, number> = {
   wes: 1_500, thu: 1_000, bad: 1_000, wur: 1_200, han: 900, mec: 400, bav: 2_200, frk: 1_100, sax: 2_000, swi: 1_700,
   ita: 3_600, ven: 2_000, flo: 1_100, rom: 2_000, nap: 3_000, apu: 1_000, cal: 900, sic: 1_600,
   den: 1_000, nor: 450, ber: 250, tro: 200, ice: 50, swe: 500, got: 1_200, sve: 400, nrl: 200, fin: 430, sav: 230, oul: 170,
-  pru: 2_100, pom: 500, sil: 2_000, wpr: 700, epr: 900, ppl: 2_500, aut: 4_500, boh: 3_000, mor: 1_600, hun: 4_900, svk: 1_900, tra: 1_700, ill: 1_500, apo: 1_500, apl: 1_200, ega: 1_800, buk: 200,
+  pru: 2_100, pom: 500, sil: 2_000, wpr: 700, epr: 900, ppl: 2_500, mlt: 100, aut: 3_600, tir: 700, slz: 200, boh: 3_000, mor: 1_600, hun: 4_900, svk: 1_900, tra: 1_700, ill: 1_500, apo: 1_500, apl: 1_200, ega: 1_800, buk: 200,
   ost: 1_200, lit: 1_800, bel: 1_300, vit: 1_200, ukr: 2_900, lev: 1_500, slo: 800, nov: 800, rus: 10_500, spb: 2_400, arh: 800, vol: 6_300, don: 1_000, ura: 4_000,
   gre: 1_000, bul: 1_900, ser: 900, bos: 800, alb: 500, wal: 1_000, mol: 800, ott: 2_900, ana: 2_000, arm: 1_600, mes: 1_300,
   egy: 3_500, pal: 300, syr: 1_200, hej: 800,
@@ -182,7 +185,7 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['ned', 'rhl'],
   ['ned', 'wes'],
   ['swi', 'ita'],
-  ['swi', 'aut'],
+  ['swi', 'tir'],
   ['swi', 'als'],
   ['swi', 'bur'],
   ['swi', 'pie'],
@@ -198,7 +201,7 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['por', 'ext'],
   ['gbr', 'mid'],
   ['gbr', 'wsx'],
-  ['ita', 'aut'],
+  ['ita', 'tir'],
   ['ita', 'pie'],
   ['ita', 'ven'],
   ['ita', 'flo'],
@@ -226,14 +229,20 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['pru', 'pom'],
   ['pru', 'wes'],
   ['aut', 'bav'],
+  ['aut', 'tir'],
+  ['aut', 'slz'],
+  ['tir', 'slz'],
+  ['tir', 'bav'],
+  ['tir', 'ven'],
+  ['slz', 'bav'],
   ['aut', 'ven'],
   ['aut', 'boh'],
   ['aut', 'ill'],
   ['aut', 'hun'],
   ['aut', 'mor'],
   ['aut', 'svk'],
-  ['aut', 'wur'],
-  ['aut', 'bad'],
+  ['tir', 'wur'],
+  ['tir', 'bad'],
   ['ukr', 'bel'],
   ['ukr', 'apo'],
   ['ukr', 'mol'],
@@ -427,6 +436,10 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
 
 /** Морские пути: через проливы и моря между ближайшими побережьями. */
 export const SEA_EDGES: [RegionId, RegionId][] = [
+  ['mlt', 'sic'],
+  ['mlt', 'sar'],
+  ['mlt', 'gre'],
+  ['mlt', 'egy'],
   // Британия, Ирландия и Северное море
   ['nmd', 'wsx'],
   ['bre', 'wsx'],
@@ -477,7 +490,7 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
 /** Союзы: возьми все их земли — и они провозглашаются сами. В Рейнский союз земли союзников входят и без захвата. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
   warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'apo'], bonus: 3 },
-  rhine: { name: 'Рейнский союз', parts: ['wes', 'thu', 'bad', 'wur', 'han', 'mec', 'bav', 'frk', 'sax'], withAllies: true, bonus: 7 },
+  rhine: { name: 'Рейнский союз', parts: ['wes', 'thu', 'bad', 'wur', 'han', 'mec', 'bav', 'frk', 'sax', 'tir', 'slz'], withAllies: true, bonus: 7 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
 
@@ -514,6 +527,12 @@ export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
   SWE: 'swe',
   POR: 'por',
 };
+/** Столица каждого государства, большого и малого: там на карте его флаг. */
+export const SEATS = Object.fromEntries(
+  Object.entries(STATES).map(([state, { home, parts }]) => (home === 'NEU' ? [parts[0], state] : [CAPITALS[home]!, home])),
+) as Partial<Record<RegionId, Side>>;
+/** Города-столицы: провинция часто зовётся иначе. */
+export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон' };
 /** За кого можно играть в каждом сценарии. */
 export const PLAYABLE: Record<ScenarioId, FactionId[]> = {
   europe: ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'],
@@ -576,6 +595,16 @@ export const BALANCE = {
   /** Нейтральная земля получает +1 войско раз в столько ходов (земель много — растут медленно). */
   neutralEvery: 4,
   coalitionTroops: 3,
+  /** Столица пала: такая доля войск державы разбегается сразу… */
+  capitalPanic: 0.2,
+  /** …и рекрутов приходит только столько, пока столицу не вернут. */
+  capitalIncome: 0.5,
+  /** Роман под управлением компьютера сильнее прочих: он главный соперник. */
+  romanAiIncome: 1.6,
+  romanAiAttacks: 3,
+  romanAiChance: 0.6,
+  /** Играешь не за Романа: общей коалиции против тебя на старте нет, зато сами державы сильнее. */
+  foreignAiIncome: 1.05,
   /** Вероятность, что держава, которая с Романом в мире, вступит в очередную коалицию. */
   coalitionJoin: 0.5,
   /** Сколько ходов после мира нельзя объявить войну. */
@@ -584,6 +613,9 @@ export const BALANCE = {
   peaceLostShare: 0.4,
   /** …или у врага с союзниками во столько раз больше войск. */
   peaceStrength: 2,
+  /** Сверх занятого компьютер уступает одну землю, и ещё по одной за каждый такой перевес в силах; больше предела — никогда. */
+  demandStrength: [2.5, 3.5],
+  demandMax: 3,
   /** Для союза твоя армия должна быть не меньше армии общего врага, умноженной на это число. */
   allyStrength: 1,
   /** С какого размера тыловая армия компьютера идёт помогать союзнику. */
@@ -592,8 +624,8 @@ export const BALANCE = {
   passageSteps: 2,
   /** Больше этой доли Европы компьютерным союзникам одного игрока не набрать переговорами. */
   allyShare: 1 / 3,
-  aiIncome: 1.35,
-  aiAttackChance: 0.36,
+  aiIncome: 1.5,
+  aiAttackChance: 0.52,
   /** Партии до дипломатии: против игрока вся Европа разом, поэтому каждая держава слабее. */
   classicAiIncome: 1.28,
   classicAiAttackChance: 0.4,

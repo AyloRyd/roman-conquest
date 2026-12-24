@@ -54,7 +54,7 @@
   position: absolute;
   z-index: 4;
   right: 12px;
-  top: 34px;
+  top: 14px;
   display: flex;
   flex-direction: column;
   border-radius: 8px;
@@ -100,7 +100,7 @@
   position: absolute;
   z-index: 4;
   left: 12px;
-  top: 34px;
+  top: 14px;
   display: grid;
   gap: 4px;
   padding: 8px 12px;
@@ -188,7 +188,7 @@
   position: absolute;
   z-index: 6;
   left: 50%;
-  top: 34px;
+  top: 14px;
   transform: translateX(-50%);
   width: max-content;
   max-width: min(440px, calc(100% - 140px));
@@ -243,9 +243,6 @@
 }
 /* низкий телефон: карте тесно, инструменты и новость ужимаются */
 @media (max-height: 740px) and (max-width: 679px) {
-  .zoom {
-    top: 30px;
-  }
   .zoom button {
     width: 38px;
     height: 37px;
@@ -258,4 +255,58 @@
   .ticker span {
     -webkit-line-clamp: 1;
   }
+}
+
+/* ручки боковых панелей */
+.handle {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  width: 28px;
+  height: 64px;
+  margin-top: -32px;
+  display: grid;
+  place-items: center;
+  background: var(--leather);
+  color: var(--brass);
+  box-shadow: 0 0 0 1px var(--brass-dark), 0 4px 12px rgba(10, 25, 20, 0.4);
+}
+.handle::before {
+  /* палец попадает и рядом с ручкой */
+  content: '';
+  position: absolute;
+  inset: -4px -8px;
+}
+.handle .icon {
+  width: 18px;
+  height: 18px;
+}
+.handle.at-left {
+  left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.handle.at-right {
+  right: 0;
+  border-radius: 8px 0 0 8px;
+}
+.handle .badge {
+  position: absolute;
+  top: -8px;
+  left: -10px;
+}
+@media (hover: hover) {
+  .handle:hover {
+    background: var(--leather-lift);
+  }
+}
+.app.tablet .handle.at-right {
+  top: auto;
+  bottom: 0;
+  right: 24px;
+  width: 64px;
+  height: 30px;
+  border-radius: 8px 8px 0 0;
+}
+.app.tablet .handle.at-right .icon {
+  transform: rotate(90deg);
 }

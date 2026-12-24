@@ -1,8 +1,9 @@
 import { type Dispatch, useState } from 'react';
+import { Flag } from './Flag';
 import { BALANCE, FACTIONS, REGIONS } from '../game/data';
-import { assault, marchSize } from '../game/engine';
+import { assault, marchSize, neighbors } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { allied, canPass, type Deed, forbidden, relation, sideName, sideOf, warCamps } from '../game/diplomacy';
+import { allied, canPass, concessions, type Deed, forbidden, landsOf, lawful, lendBar, livingSides, relation, sideName, sideOf, termsAnswer, validDemand, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -18,7 +19,7 @@ const LABEL: Record<Deed, { icon: IconName; text: string }> = {
 
 /** Кнопки дипломатии под карточкой чужой земли: только то, что сейчас возможно. */
 export function Deeds({ game, viewer, side, dispatch }: { game: GameState; viewer: FactionId; side: Side; dispatch: Dispatch<Action> }) {
-  const [asking, setAsking] = useState<'declare' | 'break' | null>(null);
+  const [asking, setAsking] = useState<'declare' | 'break' | 'peace' | null>(null);
   const deeds = (['declare', 'peace', 'ally', 'passage', 'close', 'break'] as Deed[]).filter((deed) => !forbidden(game, deed, viewer, side));
   // отказ и отправленное предложение объясняем строкой: кнопки на это время нет
   const now = relation(game, viewer, side);
@@ -38,15 +39,17 @@ export function Deeds({ game, viewer, side, dispatch }: { game: GameState; viewe
       {deeds.length > 0 && (
         <div className="deeds">
           {deeds.map((deed) => (
-            <button key={deed} className={deed} onClick={() => (deed === 'declare' || deed === 'break' ? setAsking(deed) : dispatch({ type: deed, side }))}>
+            <button key={deed} className={deed} onClick={() => (deed === 'declare' || deed === 'break' || deed === 'peace' ? setAsking(deed) : dispatch({ type: deed, side }))}>
               <Icon name={LABEL[deed].icon} />
               {LABEL[deed].text}
             </button>
           ))}
         </div>
       )}
-      {asking && (
+      {asking === 'peace' && <Terms game={game} viewer={viewer} side={side} dispatch={dispatch} onClose={() => setAsking(null)} />}
+      {asking && asking !== 'peace' && (
         <Modal
+          face={side}
           title={asking === 'declare' ? `Объявить войну: ${name}?` : `Разорвать союз: ${name}?`}
           text={
             camps
@@ -62,6 +65,85 @@ export function Deeds({ game, viewer, side, dispatch }: { game: GameState; viewe
         />
       )}
     </>
+  );
+}
+
+/** Условия мира: какие земли потребовать сверх занятых. */
+function Terms({ game, viewer, side, dispatch, onClose }: { game: GameState; viewer: FactionId; side: Side; dispatch: Dispatch<Action>; onClose: () => void }) {
+  const [demand, setDemand] = useState<RegionId[]>([]);
+  // сначала свои по закону, потом пограничные
+  const near = new Set(landsOf(game, viewer).flatMap((id) => neighbors(game, id)));
+  const rank = (id: RegionId) => (lawful(id) === viewer ? 0 : near.has(id) ? 1 : 2);
+  const own = landsOf(game, side);
+  const lands = own.length > 1 ? [...own].sort((a, b) => rank(a) - rank(b) || REGIONS[a].name.localeCompare(REGIONS[b].name, 'ru')) : [];
+  const human = game.players.includes(side as FactionId);
+  const answer = human ? null : termsAnswer(game, side, viewer, demand);
+  const extra = human ? 0 : concessions(game, side, viewer);
+  return (
+    <Modal
+      face={side}
+      title={`Мир: ${sideName(side)}`}
+      button={demand.length ? `Потребовать земель: ${demand.length}` : 'Предложить мир'}
+      disabled={!validDemand(game, side, demand)}
+      onOk={() => {
+        dispatch({ type: 'peace', side, demand });
+        onClose();
+      }}
+      extra={{ label: 'Отмена', onClick: onClose }}
+    >
+      <p>Каждый оставит себе занятое, перемирие ходов: {BALANCE.truceTurns}.</p>
+      {lands.length > 0 && (
+        <div className="terms">
+          <h3>Потребовать ещё и земли</h3>
+          <p>{human ? 'Другой игрок сам решит, соглашаться ли.' : extra ? `Сейчас уступят земель: до ${extra}. Твои по закону вернут сверх этого.` : 'Сейчас они ничего уступать не готовы.'}</p>
+          <div className="sources">
+            {lands.map((id) => (
+              <button key={id} aria-pressed={demand.includes(id)} className={demand.includes(id) ? 'on' : ''} onClick={() => setDemand(demand.includes(id) ? demand.filter((x) => x !== id) : [...demand, id])}>
+                {REGIONS[id].name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {answer && (
+        <p className={`verdict ${answer.yes ? 'yes' : 'no'}`} role="status">
+          <Icon name={answer.yes ? 'check' : 'close'} /> {answer.yes ? 'Согласятся' : 'Откажут'}
+          {answer.why && `: ${answer.why}`}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+/** Отдать свою землю союзнику на время или вернуть её. */
+export function Loan({ game, viewer, dispatch }: { game: GameState; viewer: FactionId; dispatch: Dispatch<Action> }) {
+  const [open, setOpen] = useState<RegionId | null>(null);
+  const id = game.selected ?? game.viewed;
+  if (!id || game.scenario === 'egypt' || game.over) return null;
+  if (game.lent?.[id]?.from === viewer && game.regions[id].owner === game.lent[id]!.to)
+    return (
+      <div className="deeds">
+        <button className="peace" onClick={() => dispatch({ type: 'reclaim', region: id })}>
+          <Icon name="repeat" /> Вернуть землю себе
+        </button>
+      </div>
+    );
+  const friends = livingSides(game).filter((side) => !lendBar(game, viewer, id, side)) as FactionId[];
+  if (!friends.length) return null;
+  return (
+    <div className="deeds">
+      {open === id ? (
+        friends.map((f) => (
+          <button key={f} className="ally" onClick={() => dispatch({ type: 'lend', region: id, to: f })}>
+            <Flag side={f} /> {FACTIONS[f].name}
+          </button>
+        ))
+      ) : (
+        <button className="passage" onClick={() => setOpen(id)}>
+          <Icon name="rings" /> Отдать союзнику на время
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -93,6 +175,7 @@ export function Offers({ offers, names, onAnswer }: { offers: Offer[]; names: Pa
       <p>
         <Icon name={LABEL[o.kind].icon} /> <b>{FACTIONS[o.from].name}</b>
         {names[o.from] && ` (${names[o.from]})`} {o.kind === 'passage' ? 'просит пропустить войска через твои земли' : o.kind === 'peace' ? `предлагает мир. Каждый оставит себе занятое, перемирие ходов: ${BALANCE.truceTurns}` : 'предлагает союз'}.
+        {o.demand?.length ? <b className="demand"> Требует отдать: {o.demand.map((id) => REGIONS[id].name).join(', ')}.</b> : null}
       </p>
       <div className="deeds">
         <button className="peace" onClick={() => onAnswer(o.id, true)}>

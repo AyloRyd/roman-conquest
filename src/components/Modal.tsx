@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import type { Side } from '../game/types';
+import { Face } from './Flag';
 import { Icon, iconLine, plain } from './Icon';
-import { Portrait } from './Portrait';
 
 export interface ModalProps {
   title: string;
@@ -9,7 +10,10 @@ export interface ModalProps {
   sections?: { title: string; text: string }[];
   button: string;
   onOk: () => void;
+  disabled?: boolean;
   extra?: { label: string; onClick: () => void };
+  /** Чьё лицо на письме; по умолчанию Роман. */
+  face?: Side;
   /** Настройки под заголовком. */
   children?: ReactNode;
 }
@@ -31,13 +35,13 @@ function RuleLine({ line }: { line: string }) {
   );
 }
 
-export function Modal({ title, text, sections, button, onOk, extra, children }: ModalProps) {
+export function Modal({ title, text, sections, button, disabled, onOk, extra, face = 'R', children }: ModalProps) {
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={plain(title)}>
       <div className={sections ? 'letter wide' : 'letter'}>
         <div className="valance" />
         <header>
-          <Portrait />
+          <Face side={face} />
           <h2>{plain(title)}</h2>
           {sections && (
             <button className="round" aria-label="Закрыть" onClick={onOk}>
@@ -72,7 +76,7 @@ export function Modal({ title, text, sections, button, onOk, extra, children }: 
               {plain(extra.label)}
             </button>
           )}
-          <button className="brass" onClick={onOk}>
+          <button className="brass" disabled={disabled} onClick={onOk}>
             {plain(button)}
           </button>
         </footer>

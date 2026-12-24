@@ -27,7 +27,7 @@ export function App() {
     if (code.length !== 5) return null;
     return savedName() ? { code, name: savedName() } : { start: code };
   });
-  const { state: game, dispatch, started, hasSave, best, bests, restart, resume } = useGame();
+  const { state: game, dispatch, started, hasSave, best, restart, resume, leave: toMenu } = useGame();
   const [panel, setPanel] = useState<'rules' | 'menu' | null>(null);
   const desk = useDesk('powers');
   const close = () => setPanel(null);
@@ -52,15 +52,14 @@ export function App() {
   return (
     <>
       {started ? (
-        <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, 'R') }} onMenu={() => setPanel('menu')}>
+        <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, game.players[0]) }} onMenu={() => setPanel('menu')}>
           {game.dialog && (
-            <Modal {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} />
+            <Modal face={game.players[0]} {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} />
           )}
         </Field>
       ) : (
         <TitleScreen
           saved={hasSave ? game : null}
-          bests={bests}
           onResume={resume}
           onNew={restart}
           onRules={() => setPanel('rules')}
@@ -86,9 +85,9 @@ export function App() {
           button="Продолжить"
           onOk={close}
           extra={{
-            label: 'Новая игра',
+            label: 'В главное меню',
             onClick: () => {
-              restart();
+              toMenu();
               close();
             },
           }}

@@ -125,4 +125,25 @@ describe('дипломатия', () => {
     expect(ok(act(r, A, { type: 'passage', side: 'SWI' })).game!.passages).toEqual(['R>SWI']);
     expect(typeof act(r, A, { type: 'close', side: 'SWI' })).toBe('string');
   });
+
+  it('мир с требованием: земли уходят только с согласия, чужих не потребовать', () => {
+    let r = game();
+    expect(typeof act(r, A, { type: 'peace', side: 'GBR', demand: ['fra'] })).toBe('string');
+    expect(typeof act(r, A, { type: 'peace', side: 'GBR', demand: 'sco' })).toBe('string');
+    r = ok(act(r, A, { type: 'peace', side: 'GBR', demand: ['sco', 'irl'] }));
+    const [offer] = r.game!.offers;
+    expect(offer.demand).toEqual(['sco', 'irl']);
+    expect(r.game!.regions.sco.owner).toBe('GBR');
+    r = ok(handle(r, B, { t: 'answer', offer: offer.id, accept: true }, none, 1));
+    expect([r.game!.regions.sco.owner, r.game!.regions.irl.owner, relation(r.game!, 'R', 'GBR')]).toEqual(['R', 'R', 'peace']);
+  });
+
+  it('третья доля и передача земли: лишнего сервер не пропускает', () => {
+    const r = game();
+    expect(ok(act(r, A, { type: 'share', share: 'third' })).game!.share).toBe('third');
+    expect(act(r, A, { type: 'share', share: 'quarter' })).toBe('Так ходить нельзя');
+    expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'ESP' })).game!.regions.lyo.owner).toBe('ESP');
+    expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'GBR' })).game!.regions.lyo.owner).toBe('R');
+    expect(act(r, A, { type: 'lend', region: 'lyo', to: 'XXX' })).toBe('Так ходить нельзя');
+  });
 });

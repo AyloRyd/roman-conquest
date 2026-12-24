@@ -1,6 +1,11 @@
+import { useState } from 'react';
 import { goalsTaken, lands, ownedBy, scenario, season, year } from '../game/engine';
-import type { GameState, ScenarioId } from '../game/types';
+import { FACTIONS, PLAYABLE, REGION_IDS, startingRegions } from '../game/data';
+import { menShort } from '../game/men';
+import { loadBest } from '../game/storage';
+import type { FactionId, GameState, ScenarioId } from '../game/types';
 import { AtlasView } from './Atlas';
+import { Face } from './Flag';
 import { Icon, plain } from './Icon';
 import { Portrait } from './Portrait';
 import { Tent } from './Tent';
@@ -8,24 +13,71 @@ import { Tent } from './Tent';
 interface Props {
   /** Сохранённая партия, если есть. */
   saved: GameState | null;
-  bests: Record<ScenarioId, number | null>;
   onResume: () => void;
-  onNew: (scenario: ScenarioId) => void;
+  onNew: (scenario: ScenarioId, f: FactionId) => void;
   onRules: () => void;
   /** Нет — сервер не настроен, кнопки нет. */
   onOnline?: () => void;
 }
 
 const CAMPAIGNS: { id: ScenarioId; name: string; when: string; about: string; view: string }[] = [
-  { id: 'europe', name: 'Завоевание Европы', when: '1803', about: '113 земель, союзы и коалиции', view: '170 400 420 300' },
+  { id: 'europe', name: 'Завоевание Европы', when: '1803', about: `${REGION_IDS.length} земель, играй за любую из девяти держав`, view: '170 400 420 300' },
   { id: 'egypt', name: 'Египетский поход', when: '1798', about: 'Три цели за 14 ходов', view: '560 760 420 300' },
 ];
 
 const progress = (game: GameState) =>
-  `${plain(season(game))} ${year(game)}, ход ${game.turn}. ` +
-  (game.scenario === 'egypt' ? `Целей взято: ${goalsTaken(game)} из ${scenario(game).goals.length}` : `Земель: ${ownedBy(game, 'R').length} из ${lands(game).length}`);
+  `${game.players[0] === 'R' ? '' : `${FACTIONS[game.players[0]].name}. `}${plain(season(game))} ${year(game)}, ход ${game.turn}. ` +
+  (game.scenario === 'egypt' ? `Целей взято: ${goalsTaken(game)} из ${scenario(game).goals.length}` : `Земель: ${ownedBy(game, game.players[0]).length} из ${lands(game).length}`);
 
-export function TitleScreen({ saved, bests, onResume, onNew, onRules, onOnline }: Props) {
+/** Насколько трудно начинать: по силам, врагам на старте и соседям. */
+const CHALLENGE: Partial<Record<FactionId, string>> = { R: 'против коалиции', GBR: 'легко', ESP: 'легко', RUS: 'легко', AUT: 'средне', OTT: 'средне', SWE: 'средне', PRU: 'трудно', POR: 'очень трудно' };
+
+function PowerPick({ onPick, onBack }: { onPick: (f: FactionId) => void; onBack: () => void }) {
+  const start = startingRegions();
+  return (
+    <>
+      <h2>За кого играешь?</h2>
+      <div className="powers-pick">
+        {PLAYABLE.europe.map((f) => {
+          const own = REGION_IDS.filter((id) => start[id].owner === f);
+          const best = loadBest('europe', f);
+          return (
+            <button key={f} className="pick" onClick={() => onPick(f)}>
+              <Face side={f} />
+              <b>{f === 'R' ? 'Роман' : FACTIONS[f].name}</b>
+              <small aria-label={`Земель: ${own.length}`}>
+                <Icon name="map" /> {own.length} <Icon name="shako" /> {menShort(own.reduce((sum, id) => sum + start[id].troops, 0))}
+              </small>
+              <small className={best ? 'best' : undefined}>{best ? `рекорд, ходов: ${best}` : CHALLENGE[f]}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div className="more">
+        <button className="quiet" onClick={onBack}>
+          <Icon name="back" /> Назад
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function TitleScreen({ saved, onResume, onNew, onRules, onOnline }: Props) {
+  const [picking, setPicking] = useState(false);
+  if (picking)
+    return (
+      <Tent className="title">
+        <div className="hero">
+          <Portrait />
+          <h1>Роман</h1>
+          <p>Завоевание Европы</p>
+        </div>
+        <nav className="folder" aria-label="Выбор державы">
+          <PowerPick onPick={(f) => onNew('europe', f)} onBack={() => setPicking(false)} />
+        </nav>
+      </Tent>
+    );
+  const bests = { europe: loadBest('europe'), egypt: loadBest('egypt') };
   return (
     <Tent className="title">
       <div className="hero">
@@ -46,7 +98,7 @@ export function TitleScreen({ saved, bests, onResume, onNew, onRules, onOnline }
         <h2>{saved ? 'Новая партия' : 'Выбери поход'}</h2>
         <div className="campaigns">
           {CAMPAIGNS.map(({ id, name, when, about, view }) => (
-            <button key={id} className="campaign" onClick={() => onNew(id)}>
+            <button key={id} className="campaign" onClick={() => (id === 'europe' ? setPicking(true) : onNew(id, 'R'))}>
               <span className="thumb">
                 <AtlasView view={view} />
               </span>

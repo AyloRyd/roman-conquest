@@ -3,6 +3,7 @@ import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
 import { Atlas, AtlasView } from './Atlas';
 import { ChatBox } from './ChatBox';
+import { Face, Flag } from './Flag';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Tent } from './Tent';
@@ -165,7 +166,6 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
         </button>
       </header>
       <main className="room-main">
-        <div className="valance" />
         <div className="room-map">
           <Atlas view={room.scenario === 'egypt' ? '330 560 700 480' : '60 260 760 560'} lit={lit} />
         </div>
@@ -181,7 +181,7 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
             const me = !!seat && seat === mine;
             return (
               <button key={f} className="pick" aria-pressed={me} disabled={!!seat && !me} onClick={() => send({ t: 'pick', faction: me ? null : f })}>
-                <i className="arms" style={{ background: FACTIONS[f].color }} />
+                <Face side={f} />
                 <b>{f === 'R' ? 'Франция Романа' : FACTIONS[f].name}</b>
                 <small>{me ? 'твоя' : seat ? seat.name : 'свободна'}</small>
               </button>
@@ -195,7 +195,7 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
           <ul>
             {room.seats.map((s, i) => (
               <li key={i} className={s.online ? '' : 'off'}>
-                <i className="arms" style={{ background: s.faction ? FACTIONS[s.faction].color : 'transparent' }} />
+                {s.faction ? <Flag side={s.faction} /> : <span className="flag none" />}
                 <b>
                   {s.name}
                   {i === you && ' (ты)'}

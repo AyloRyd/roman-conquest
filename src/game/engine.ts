@@ -1,7 +1,7 @@
 import { men } from './men';
-import { BALANCE as B, CAPITAL, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
-import { EGYPT_EVENTS, EVENTS, STORY, VICTORY_QUOTES } from './texts';
-import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lawful, livingSides, ownerOf, pair, peaceAnswer, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
+import { BALANCE as B, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
+import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
+import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
 import type { Deed } from './diplomacy';
 import type { Action, FactionId, GameState, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
@@ -20,6 +20,14 @@ export const ownedBy = (s: GameState, owner: string) => lands(s).filter((id) => 
 export const me = (s: GameState): FactionId => s.players[s.current];
 /** Столица Романа в этом сценарии. */
 export const home = (s: GameState) => CAPITAL[s.scenario];
+/** Столица державы в чужих руках. В Египте и в старых партиях последствий нет. */
+export const capitalLost = (s: GameState, f: FactionId) => {
+  const capital = CAPITALS[f];
+  return s.scenario === 'europe' && !s.classic && !!capital && s.regions[capital].owner !== f && ownedBy(s, f).length > 0;
+};
+/** Державы, которыми правит компьютер. Романом — тоже, если за него никто не играет. */
+const bots = (s: GameState): FactionId[] =>
+  [...(s.scenario === 'europe' ? (['R'] as const) : []), ...scenario(s).ai].filter((f) => !s.players.includes(f));
 /** Играет ли за державу человек, который ещё в игре. */
 export const isHuman = (s: GameState, f: FactionId) => s.players.includes(f) && !s.out.includes(f);
 export const multiplayer = (s: GameState) => s.players.length > 1;
@@ -69,7 +77,9 @@ export function assault(s: GameState) {
 /** Морские пути, которые сейчас открыты. */
 export const seaRoutes = (s: GameState) => scenario(s).sea.filter(([a, b]) => neighbors(s, a).includes(b));
 
-export function income(s: GameState, f: FactionId = me(s)) {
+/** Рекруты в ход: пока столица потеряна — только часть. */
+export const income = (s: GameState, f: FactionId = me(s)) => Math.ceil(fullIncome(s, f) * (capitalLost(s, f) ? B.capitalIncome : 1));
+function fullIncome(s: GameState, f: FactionId) {
   const mine = ownedBy(s, f);
   // другие державы людей: обычный набор с земель, без союзов Романа
   if (f !== 'R') return mine.reduce((sum, id) => sum + REGIONS[id].income, s.scenario === 'egypt' ? B.egyptBase : B.baseIncome);
@@ -101,8 +111,9 @@ export const force = (s: GameState, f: FactionId, id: RegionId) => (s.regions[id
 export const canMarch = (s: GameState, id: RegionId) => ready(s, id) > 0;
 export const marchSize = (s: GameState, id: RegionId) => {
   const free = ready(s, id);
-  // половина — от всех, кто ещё не ходил, вместе с тем отрядом, что останется
-  return s.share === 'half' ? Math.min(free, Math.max(1, Math.floor((force(s, me(s), id) - (s.tired[id] ?? 0)) / 2))) : free;
+  // половина и треть — от всех, кто ещё не ходил, вместе с тем отрядом, что останется
+  const parts = { all: 1, half: 2, third: 3 }[s.share];
+  return parts > 1 ? Math.min(free, Math.max(1, Math.floor((force(s, me(s), id) - (s.tired[id] ?? 0)) / parts))) : free;
 };
 /** Сколько ходов осталось в кампании с пределом. */
 export const turnsLeft = (s: GameState) => {
@@ -168,6 +179,11 @@ function startTurn(s: GameState, first = false) {
     s.regions[home(s)].troops += event.capital ?? 0;
     log(s, event.text, 'event');
   }
+  if (!first && !s.players.includes('R') && random(s) < B.eventChance) {
+    const event = pick(s, FOREIGN_EVENTS);
+    s.reserve = Math.max(0, s.reserve + event.reserve);
+    log(s, event.text, 'event');
+  }
   if (s.scenario === 'egypt') egyptTurnStory(s);
   else if (isWinter(s)) log(s, 'Зима! Поход в Россию сейчас — плохая идея…', 'bad');
   const left = turnsLeft(s);
@@ -189,9 +205,11 @@ function battle(s: GameState, attackers: number, defenders: number, byHuman: boo
     retreat: Math.floor(attackers * B.retreatShare),
   };
 }
-/** Крепости: Париж у Романа, Акра в Египетском походе. */
+/** Столица, которую держит человек (или Париж): крепость, и компьютер идёт на неё осторожнее. */
+const stronghold = (s: GameState, id: RegionId) => id === home(s) || (s.scenario === 'europe' && !s.classic && isHuman(s, s.regions[id].owner) && CAPITALS[s.regions[id].owner] === id);
+/** Крепости: Париж у Романа, столицы людей, Акра в Египетском походе. */
 function fortress(s: GameState, id: RegionId, attacker: FactionId) {
-  if (attacker !== 'R' && id === home(s)) return B.capitalBonus;
+  if (attacker !== 'R' ? stronghold(s, id) : id !== home(s) && stronghold(s, id)) return B.capitalBonus;
   if (attacker === 'R' && s.scenario === 'egypt' && id === 'syr') return B.acreBonus;
   return 1;
 }
@@ -266,6 +284,32 @@ function comeBack(s: GameState, f: FactionId, armies: Army[], left: number) {
  * а уцелевшая армия идёт назад и в этом ходу отдыхает. Возвращает освобождённую сторону.
  */
 function take(s: GameState, f: FactionId, armies: Army[], to: RegionId, left: number): Side | null {
+  const { owner } = s.regions[to];
+  const freed = seize(s, f, armies, to, left);
+  if (s.scenario === 'europe' && !s.classic) {
+    if (CAPITALS[owner] === to) panic(s, owner, f);
+    const back = s.regions[to].owner;
+    if (CAPITALS[back] === to) proclaim(s, `🏛 ${sideName(back)}: столица возвращена! Рекруты снова приходят полностью.`, [back], 'good');
+  }
+  return freed;
+}
+/** Столица пала: часть армии державы разбегается. Набор урезает `income`. */
+function panic(s: GameState, f: FactionId, by: FactionId) {
+  let lost = 0;
+  for (const id of ownedBy(s, f)) {
+    const n = Math.min(s.regions[id].troops - 1, Math.floor(s.regions[id].troops * B.capitalPanic));
+    s.regions[id].troops -= n;
+    lost += n;
+  }
+  if (!ownedBy(s, f).length) return;
+  proclaim(
+    s,
+    `🏛 Столица пала: ${sideName(f)} теряет город ${CAPITAL_CITY[f]}, его взяли: ${sideName(by)}.${lost ? ` Разбежалось солдат: ${men(lost)}.` : ''} Рекрутов вдвое меньше, пока столицу не вернут.`,
+    [f, by],
+    isHuman(s, f) ? 'bad' : 'event',
+  );
+}
+function seize(s: GameState, f: FactionId, armies: Army[], to: RegionId, left: number): Side | null {
   const heir = lawful(to);
   // гости, что бились вместе с хозяином, разбиты; остальные уходят
   for (const [g, n] of guestsIn(s, to)) if (atWar(s, g, f)) reinforce(s, g, to, -n);
@@ -389,7 +433,7 @@ function tap(s: GameState, id: RegionId) {
 
   if (!s.selected) {
     if (canMarch(s, id)) return void Object.assign(s, { selected: id, viewed: null });
-    if (own) notify(s, s.regions[id].troops < 2 ? 'Нужно больше 1 солдата' : s.arrived.includes(id) ? 'Сюда только что пришли войска, дальше — на следующем ходу' : 'Эти войска уже ходили в этом ходу');
+    if (own) notify(s, s.regions[id].troops < 2 ? 'Здесь один отряд: он остаётся охранять землю' : s.arrived.includes(id) ? 'Сюда только что пришли войска, дальше — на следующем ходу' : 'Эти войска уже ходили в этом ходу');
     return void (s.viewed = id);
   }
   // второе нажатие снимает выбор; у союзника — открывает карточку его земли
@@ -455,7 +499,50 @@ function startWar(s: GameState, a: Side, v: Side, quiet = false) {
   else proclaim(s, text, [...drawn], kind);
 }
 
-function makePeace(s: GameState, a: Side, b: Side, why = '') {
+/** Земля меняет хозяина по договору: гарнизон уходит домой, новый хозяин ставит один отряд. */
+function handOver(s: GameState, id: RegionId, to: FactionId) {
+  const { owner, troops } = s.regions[id];
+  s.regions[id] = { owner: to, troops: 1 };
+  const own = owner === 'NEU' ? [] : ownedBy(s, owner);
+  const where = own.find((x) => x === CAPITALS[owner]) ?? own[0];
+  if (where) s.regions[where].troops += troops;
+}
+
+/** Временные передачи: земля взята другим — забываем; союз кончился — возвращается тому, кто отдал. */
+function settleLoans(s: GameState) {
+  for (const [id, { from, to }] of Object.entries(s.lent ?? {}) as [RegionId, { from: FactionId; to: FactionId }][]) {
+    const held = s.regions[id].owner === to;
+    if (held && allied(s, from, to)) continue;
+    delete s.lent![id];
+    if (!held || !ownedBy(s, from).length) continue;
+    handOver(s, id, from);
+    proclaim(s, `🔁 Союза больше нет: «${REGIONS[id].name}» возвращается, хозяин — ${sideName(from)}.`, [from, to]);
+  }
+}
+function lend(s: GameState, id: RegionId, to: FactionId) {
+  const f = me(s);
+  const no = lendBar(s, f, id, to);
+  if (no) return notify(s, no);
+  const { troops } = s.regions[id];
+  // мои войска остаются в гостях, один отряд переходит новому хозяину
+  s.regions[id] = { owner: to, troops: 1 };
+  if (troops > 1) reinforce(s, f, id, troops - 1);
+  (s.lent ??= {})[id] = { from: f, to };
+  Object.assign(s, { selected: null, viewed: id });
+  proclaim(s, `🤝 ${sideName(f)}: «${REGIONS[id].name}» передана союзнику на время (${sideName(to)}). Рекруты с неё идут ему.`, [f, to], 'event');
+}
+function reclaim(s: GameState, id: RegionId) {
+  const loan = s.lent?.[id];
+  if (!loan || loan.from !== me(s) || s.regions[id].owner !== loan.to) return notify(s, 'Эту землю ты не отдавал');
+  delete s.lent![id];
+  handOver(s, id, loan.from);
+  s.viewed = id;
+  proclaim(s, `🔁 ${sideName(loan.from)}: «${REGIONS[id].name}» возвращена от союзника (${sideName(loan.to)}).`, [loan.from, loan.to], 'event');
+}
+
+/** a просит мира, b его даёт; demand — земли, которые b при этом уступает. */
+function makePeace(s: GameState, a: Side, b: Side, why = '', demand: RegionId[] = []) {
+  for (const id of demand) handOver(s, id, a as FactionId);
   const settle = (x: Side, y: Side) => {
     setRelation(s, x, y, 'peace');
     s.truces[pair(x, y)] = s.turn + B.truceTurns;
@@ -473,6 +560,7 @@ function makePeace(s: GameState, a: Side, b: Side, why = '') {
   proclaim(
     s,
     `🕊️ Мир: ${sideName(a)} и ${sideName(b)}${why && ` (${why})`}. Каждый оставляет себе занятое, перемирие ходов: ${B.truceTurns}.` +
+      (demand.length ? ` ${sideName(b)} отдаёт: ${demand.map((id) => REGIONS[id].name).join(', ')}.` : '') +
       (followed.length ? ` Мирятся и малые союзники: ${names(followed)}.` : ''),
     [a, b],
   );
@@ -506,18 +594,19 @@ function grantPassage(s: GameState, guest: Side, host: Side, why = '') {
   proclaim(s, `🚪 Право прохода: ${sideName(guest)}, через земли: ${sideName(host)}${why && ` (${why})`}.`, [guest, host], 'good');
 }
 
-const agree = (s: GameState, kind: OfferKind, a: Side, b: Side, why?: string) =>
-  kind === 'peace' ? makePeace(s, a, b, why) : kind === 'ally' ? makeAlliance(s, a, b, why) : grantPassage(s, a, b, why);
+const agree = (s: GameState, kind: OfferKind, a: Side, b: Side, why?: string, demand?: RegionId[]) =>
+  kind === 'peace' ? makePeace(s, a, b, why, demand) : kind === 'ally' ? makeAlliance(s, a, b, why) : grantPassage(s, a, b, why);
 
 function refuse(s: GameState, kind: OfferKind, from: Side, to: Side, why: string) {
   s.refusals[refusalKey(kind, from, to)] = { turn: s.turn, why };
   proclaim(s, `✋ Отказ (${KIND[kind]}), ${sideName(to)}: ${why}.`, [from, to], 'plain');
 }
 
-function diplomacy(s: GameState, deed: Deed, side: Side) {
+function diplomacy(s: GameState, deed: Deed, side: Side, demand: RegionId[] = []) {
   const f = me(s);
   const no = forbidden(s, deed, f, side);
   if (no) return notify(s, no);
+  if (!validDemand(s, side, demand)) return notify(s, 'Такие земли потребовать нельзя');
   if (deed === 'declare') return startWar(s, f, side);
   if (deed === 'break') {
     setRelation(s, f, side, 'peace');
@@ -529,12 +618,12 @@ function diplomacy(s: GameState, deed: Deed, side: Side) {
   }
   if (isHuman(s, side as FactionId)) {
     // встречное предложение о том же — значит, оба согласны
-    if (deed !== 'passage' && s.offers.some((o) => o.kind === deed && o.from === side && o.to === f)) return agree(s, deed, f, side);
-    s.offers.push({ id: s.nextOfferId++, kind: deed, from: f, to: side as FactionId });
-    return proclaim(s, `📨 ${deed === 'passage' ? 'Просьба о проходе' : `Предложение (${KIND[deed]})`}: ${sideName(f)} → ${sideName(side)}.`, [f, side], 'plain');
+    if (deed !== 'passage' && !demand.length && s.offers.some((o) => o.kind === deed && !o.demand?.length && o.from === side && o.to === f)) return agree(s, deed, f, side);
+    s.offers.push({ id: s.nextOfferId++, kind: deed, from: f, to: side as FactionId, ...(demand.length ? { demand } : {}) });
+    return proclaim(s, `📨 ${deed === 'passage' ? 'Просьба о проходе' : `Предложение (${KIND[deed]})`}: ${sideName(f)} → ${sideName(side)}${demand.length ? `, с требованием отдать: ${demand.map((id) => REGIONS[id].name).join(', ')}` : ''}.`, [f, side], 'plain');
   }
-  const { yes, why } = (deed === 'peace' ? peaceAnswer : deed === 'ally' ? allyAnswer : passageAnswer)(s, side, f);
-  if (yes) agree(s, deed, f, side, why);
+  const { yes, why } = deed === 'peace' ? termsAnswer(s, side, f, demand) : (deed === 'ally' ? allyAnswer : passageAnswer)(s, side, f);
+  if (yes) agree(s, deed, f, side, why, demand);
   else refuse(s, deed, f, side, why);
 }
 
@@ -542,30 +631,42 @@ function answer(s: GameState, id: number, accept: boolean) {
   const offer = s.offers.find((o) => o.id === id);
   if (!offer) return;
   s.offers = s.offers.filter((o) => o !== offer);
-  const { kind, from, to } = offer;
+  const { kind, from, to, demand = [] } = offer;
   // пока предложение ждало, мир вокруг мог измениться
-  if (accept && !forbidden(s, kind, from, to)) agree(s, kind, from, to);
+  if (accept && !forbidden(s, kind, from, to) && validDemand(s, to, demand)) {
+    agree(s, kind, from, to, undefined, demand);
+    checkVictory(s);
+  }
   else refuse(s, kind, from, to, accept ? 'условия изменились' : 'предложение отклонено');
 }
 
-/** Раз в несколько ходов державы, которые с Романом в мире, могут вступить в коалицию. Возвращает её участников. */
+/** Против кого собирается коалиция: против Романа, а если за него никто не играет — против игрока, когда у него больше всех земель. */
+export function coalitionTarget(s: GameState): FactionId | null {
+  if (s.players.includes('R')) return isHuman(s, 'R') && ownedBy(s, 'R').length ? 'R' : null;
+  const f = me(s);
+  const own = ownedBy(s, f).length;
+  return bots(s).every((x) => ownedBy(s, x).length < own) ? f : null;
+}
+/** Раз в несколько ходов державы, которые с сильнейшим игроком в мире, могут вступить в коалицию. Возвращает её участников. */
 function gatherCoalition(s: GameState): FactionId[] {
-  if (!isHuman(s, 'R') || !ownedBy(s, 'R').length) return [];
-  const powers = scenario(s).ai.filter((f) => !s.players.includes(f) && ownedBy(s, f).length);
+  const target = coalitionTarget(s);
+  if (!target) return [];
+  const against = target === 'R' ? 'против Романа' : `против державы «${FACTIONS[target].name}»`;
+  const powers = bots(s).filter((f) => ownedBy(s, f).length);
   const joined: FactionId[] = [];
   for (const f of powers) {
-    // союзники Романа и союзники его союзников в коалицию не идут
-    if (relation(s, f, 'R') !== 'peace' || truceLeft(s, f, 'R') || livingSides(s).some((x) => allied(s, x, 'R') && allied(s, x, f))) continue;
+    // союзники цели и союзники её союзников в коалицию не идут
+    if (relation(s, f, target) !== 'peace' || truceLeft(s, f, target) || livingSides(s).some((x) => allied(s, x, target) && allied(s, x, f))) continue;
     if (random(s) >= B.coalitionJoin) continue;
-    startWar(s, f, 'R', true);
+    startWar(s, f, target, true);
     joined.push(f);
   }
-  const members = powers.filter((f) => atWar(s, f, 'R'));
+  const members = powers.filter((f) => atWar(s, f, target));
   for (const a of members) for (const b of members) if (a < b && !allied(s, a, b) && !clash(s, a, b)) setRelation(s, a, b, 'ally');
   if (joined.length) {
     s.coalitions++;
-    proclaim(s, `📜 Собрана ${s.coalitions}-я коалиция против Романа! Вступили: ${names(joined)}. Все участники: ${names(members)}.`, [...s.players], 'bad');
-  } else if (members.length) log(s, `📜 Коалиция против Романа держится (${names(members)}) и получает подкрепления.`, 'bad');
+    proclaim(s, `📜 Собрана ${s.coalitions}-я коалиция ${against}! Вступили: ${names(joined)}. Все участники: ${names(members)}.`, [...s.players], 'bad');
+  } else if (members.length) log(s, `📜 Коалиция ${against} держится (${names(members)}) и получает подкрепления.`, 'bad');
   return members;
 }
 
@@ -626,10 +727,12 @@ function enemiesTurn(s: GameState) {
   const coalition = s.scenario === 'europe' && s.turn % B.coalitionEvery === 0 ? gatherCoalition(s) : [];
   sendHome(s);
 
-  for (const faction of scenario(s).ai) {
-    if (s.players.includes(faction)) continue;
+  for (const faction of bots(s)) {
     const mine = ownedBy(s, faction);
     if (!mine.length) continue;
+    // Роман под управлением компьютера: гений в бою и несколько ударов за ход
+    const roman = faction === 'R';
+    let attacks = roman ? B.romanAiAttacks : 1;
     const foe = (id: RegionId) => atWar(s, faction, sideOf(s, id));
     const reach = new Map(mine.map((id) => [id, [...routes(s, id).keys()]]));
     const border = mine.filter((id) => reach.get(id)!.some(foe));
@@ -637,7 +740,8 @@ function enemiesTurn(s: GameState) {
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
     if (coalition.includes(faction)) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
-    let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (faction === 'GBR' ? 1 : 0);
+    const share = (roman ? B.romanAiIncome : s.players.includes('R') ? 1 : B.foreignAiIncome) * (capitalLost(s, faction) ? B.capitalIncome : 1);
+    let recruits = Math.ceil(mine.reduce((sum, id) => sum + REGIONS[id].income, 0) * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (faction === 'GBR' ? 1 : 0);
     while (recruits-- > 0) {
       pool.sort((a, b) => at(a).troops - at(b).troops);
       at(pool[0]).troops++;
@@ -652,8 +756,8 @@ function enemiesTurn(s: GameState) {
         .sort((a, b) => defence(s, a, faction) - defence(s, b, faction))[0];
       if (!targetId) continue;
       const target = at(targetId);
-      const ratio = targetId === home(s) ? B.aiCapitalRatio : B.aiAttackRatio;
-      const chance = s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance;
+      const ratio = stronghold(s, targetId) ? B.aiCapitalRatio : B.aiAttackRatio;
+      const chance = roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance;
       if (army.troops <= defence(s, targetId, faction) * ratio + 2 || random(s) >= chance) continue;
 
       const n = army.troops - 1;
@@ -661,7 +765,7 @@ function enemiesTurn(s: GameState) {
       const defender = sideOf(s, targetId);
       const human = isHuman(s, target.owner);
       const held = defence(s, targetId, faction);
-      const result = battle(s, n, held, false, fortress(s, targetId, faction), human);
+      const result = battle(s, n, held, roman, fortress(s, targetId, faction), human || (target.owner === 'R' && s.scenario === 'europe'));
       const whom = defender === 'R' ? 'Романа' : `стороны «${sideName(defender)}»`;
       if (result.won) {
         if (!take(s, faction, [{ from: id, size: n }], targetId, result.left))
@@ -676,7 +780,7 @@ function enemiesTurn(s: GameState) {
           human ? 'good' : 'plain',
         );
       }
-      break; // не больше одной атаки за ход
+      if (--attacks <= 0) break; // обычная держава атакует не больше раза за ход
     }
     helpAllies(s, faction, reach);
   }
@@ -760,6 +864,8 @@ function endTurn(s: GameState) {
   enemiesTurn(s);
   updateUnions(s);
   checkOut(s);
+  // одиночная игра не за Романа: земель не осталось — конец
+  if (!multiplayer(s) && f !== 'R' && !ownedBy(s, f).length) return void Object.assign(s, { over: true, dialog: 'defeat', ending: 'fallen', selected: null, viewed: null });
   if (s.over) return;
   const capital = s.regions[home(s)];
   if (isHuman(s, 'R') && capital.owner !== 'R') {
@@ -868,11 +974,22 @@ export function reduce(state: GameState, action: Action): GameState {
         notify(s, s.share === 'all' ? 'В поход идёт вся армия (кроме 1)' : 'В поход идёт половина армии');
       }
       break;
+    case 'share':
+      s.share = action.share;
+      break;
     case 'endTurn':
       endTurn(s);
       break;
-    case 'declare':
     case 'peace':
+      diplomacy(s, 'peace', action.side, action.demand);
+      break;
+    case 'lend':
+      lend(s, action.region, action.to);
+      break;
+    case 'reclaim':
+      reclaim(s, action.region);
+      break;
+    case 'declare':
     case 'ally':
     case 'break':
     case 'passage':
@@ -896,6 +1013,7 @@ export function reduce(state: GameState, action: Action): GameState {
       s.dialog = s.stories.length && !s.over ? 'story' : null;
       break;
   }
+  settleLoans(s);
   sendHome(s);
   // союзник пришёл или ушёл — объединение могло сложиться или распасться
   if (!s.over) updateUnions(s);
@@ -907,7 +1025,7 @@ const PARENT: Record<string, string> = {
   orl: 'fra', pic: 'fra', loi: 'fra', lan: 'fra', prv: 'fra', lyo: 'fra', nmd: 'fra', bre: 'fra', gui: 'fra', blg: 'fra', rhl: 'fra', als: 'fra', bur: 'fra', pie: 'fra',
   wsx: 'gbr', mid: 'gbr', nen: 'gbr', wls: 'gbr', sco: 'gbr', irl: 'gbr', uls: 'irl', mun: 'irl',
   sar: 'pie', ven: 'ita', flo: 'ita', rom: 'ita',
-  opo: 'por', ale: 'por', mor: 'boh', svk: 'hun', tra: 'hun', ega: 'apl', boh: 'aut', hun: 'aut', ill: 'aut', buk: 'apl',
+  opo: 'por', ale: 'por', mor: 'boh', svk: 'hun', tra: 'hun', ega: 'apl', boh: 'aut', hun: 'aut', tir: 'aut', slz: 'aut', ill: 'aut', buk: 'apl',
   bul: 'bal', gre: 'bal', ser: 'bal', bos: 'bal', alb: 'bal', wal: 'bal', mol: 'bal',
   mes: 'ott', ana: 'ott', arm: 'ott', and: 'spa', cat: 'spa', ara: 'spa', gal: 'spa', ocs: 'spa', ext: 'spa', val: 'ara',
   nor: 'den', ber: 'nor', tro: 'nor', ice: 'den', got: 'swe', sve: 'swe', nrl: 'swe', fin: 'swe', sav: 'fin', oul: 'fin',

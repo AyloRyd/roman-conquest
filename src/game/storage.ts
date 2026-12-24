@@ -1,5 +1,5 @@
 import { migrate } from './engine';
-import type { GameState, ScenarioId } from './types';
+import type { FactionId, GameState, ScenarioId } from './types';
 
 // v2: 29 земель, союзы и Египетский поход — старые сохранения не подходят
 const SAVE_KEY = 'roman_save_v2';
@@ -32,6 +32,13 @@ const SNOW_KEY = 'roman_snow';
 export const loadSnow = () => attempt(() => localStorage.getItem(SNOW_KEY) !== 'still', true);
 export const saveSnow = (moving: boolean) => attempt(() => localStorage.setItem(SNOW_KEY, moving ? 'moving' : 'still'), undefined);
 
-export const loadBest = (scenario: ScenarioId) => attempt(() => Number(localStorage.getItem(BEST_KEY[scenario])) || null, null);
-export const saveBest = (scenario: ScenarioId, turn: number) =>
-  attempt(() => localStorage.setItem(BEST_KEY[scenario], String(turn)), undefined);
+/** Рекорд у каждой державы свой; у Романа — под прежним ключом. */
+const bestKey = (scenario: ScenarioId, f: FactionId) => BEST_KEY[scenario] + (f === 'R' ? '' : `_${f}`);
+export const loadBest = (scenario: ScenarioId, f: FactionId = 'R') => attempt(() => Number(localStorage.getItem(bestKey(scenario, f))) || null, null);
+export const saveBest = (scenario: ScenarioId, f: FactionId, turn: number) =>
+  attempt(() => localStorage.setItem(bestKey(scenario, f), String(turn)), undefined);
+
+/** Какие боковые панели игрок спрятал. */
+const SIDES_KEY = 'roman_hidden_sides';
+export const loadHidden = (): string[] => attempt(() => (localStorage.getItem(SIDES_KEY) ?? '').split(','), []);
+export const saveHidden = (sides: string[]) => attempt(() => localStorage.setItem(SIDES_KEY, sides.join(',')), undefined);

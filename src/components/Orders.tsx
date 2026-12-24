@@ -4,7 +4,7 @@ import { canMarch, frozen, marchSize, me, ownedBy, unionOf } from '../game/engin
 import { canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, menShort, people } from '../game/men';
 import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId } from '../game/types';
-import { Assault, Deeds } from './Diplomacy';
+import { Assault, Deeds, Loan } from './Diplomacy';
 import { Icon, type IconName } from './Icon';
 import { Border } from './Staff';
 
@@ -54,6 +54,11 @@ function LandCard({ game, viewer, id, children }: { game: GameState; viewer: Fac
         {heir !== side && (
           <Tag icon="flag">по закону {heir === viewer ? 'твоя' : STATES[STATE_OF[id]].home === 'NEU' ? STATES[heir].name : FACTIONS[heir as FactionId].name}</Tag>
         )}
+        {game.lent?.[id] && (
+          <Tag icon="rings" kind="ally">
+            на время от союзника: {FACTIONS[game.lent[id]!.from].name}
+          </Tag>
+        )}
         {union && <Tag icon="eagle" kind={game.unions.includes(union) ? 'gold' : ''}>{UNIONS[union].name}</Tag>}
         {frozen(game, id) && <Tag icon="snow">зима: при атаке −35% армии</Tag>}
         {guests.length > 0 && (
@@ -69,7 +74,7 @@ function LandCard({ game, viewer, id, children }: { game: GameState; viewer: Fac
 
 /** Записка вместо карточки: что делать сейчас. */
 const Note = ({ title, icon, children }: { title: ReactNode; icon: IconName; children: ReactNode }) => (
-  <article className="paper note">
+  <article className="paper note hint">
     <Icon name={icon} />
     <div>
       <h2>{title}</h2>
@@ -117,9 +122,11 @@ function Info({ game, viewer, waiting }: { game: GameState; viewer: FactionId | 
 }
 
 const STEPS: DeployStep[] = [1, 5, 'all'];
-const SHARES: MarchShare[] = ['half', 'all'];
-/** Порядок, в котором их перебирает движок. */
-const SHARE_ORDER: MarchShare[] = ['all', 'half'];
+const SHARES: [MarchShare, string, string][] = [
+  ['third', '1/3', 'Треть армии'],
+  ['half', '1/2', 'Половина армии'],
+  ['all', 'Все', 'Вся армия'],
+];
 
 interface Props {
   game: GameState;
@@ -157,6 +164,7 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
           </section>
         )}
         {!off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
+        {!off && viewer && viewer === me(game) && <Loan game={game} viewer={viewer} dispatch={dispatch} />}
         {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       </div>
       <div className="controls">
@@ -170,9 +178,9 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
         </div>
         <div className="seg amount" role="group" aria-label="Сколько войск">
           {march
-            ? SHARES.map((share) => (
-                <button key={share} disabled={off} aria-pressed={game.share === share} onClick={() => choose(SHARE_ORDER, game.share, share)}>
-                  {share === 'all' ? 'Все' : 'Половина'}
+            ? SHARES.map(([share, text, label]) => (
+                <button key={share} disabled={off} aria-pressed={game.share === share} aria-label={label} title={label} onClick={() => dispatch({ type: 'share', share })}>
+                  {text}
                 </button>
               ))
             : STEPS.map((step) => (

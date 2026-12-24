@@ -3,8 +3,8 @@ import { troopsOf } from '../game/diplomacy';
 import { goalsTaken, income, lands, me, ownedBy, scenario, season, turnsLeft, year } from '../game/engine';
 import { menShort } from '../game/men';
 import type { FactionId, GameState } from '../game/types';
+import { Face } from './Flag';
 import { Icon, type IconName } from './Icon';
-import { Portrait } from './Portrait';
 
 const SEASON: IconName[] = ['spring', 'summer', 'autumn', 'snow'];
 
@@ -29,11 +29,11 @@ interface Props {
 export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
   const f = viewer ?? me(game);
   const egypt = game.scenario === 'egypt' && f === 'R';
-  const title = game.players.length > 1 ? FACTIONS[f].name : egypt ? 'Роман в Египте' : 'Император Роман';
+  const title = game.players.length > 1 || f !== 'R' ? FACTIONS[f].name : egypt ? 'Роман в Египте' : 'Император Роман';
   return (
     <header className="topbar">
       <div className="who">
-        {f === 'R' ? <Portrait /> : <i className="arms" style={{ background: FACTIONS[f].color }} />}
+        <Face side={f} />
         <div>
           <h1>{title}</h1>
           <p>

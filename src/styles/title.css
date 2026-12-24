@@ -291,3 +291,43 @@
     font-size: 15px;
   }
 }
+
+/* выбор державы */
+.powers-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.powers-pick .pick {
+  text-align: left;
+}
+.powers-pick .pick:first-child {
+  grid-column: 1 / -1;
+}
+.powers-pick .pick .flag,
+.powers-pick .pick .portrait {
+  --size: 42px;
+  grid-row: 1 / 4;
+}
+.powers-pick small .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+.powers-pick .best {
+  color: #f0cc7c;
+}
+@media (hover: hover) {
+  .powers-pick .pick:hover {
+    box-shadow: inset 0 0 0 2px var(--brass);
+  }
+}
+@media (max-width: 400px) {
+  .powers-pick .pick {
+    padding: 6px 8px;
+    column-gap: 9px;
+  }
+  .powers-pick .pick .flag {
+    --size: 32px;
+  }
+}

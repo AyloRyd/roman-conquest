@@ -1,4 +1,4 @@
-import { BALANCE as B, CAPITALS, FACTIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_OF, STATES } from './data';
+import { BALANCE as B, CAPITALS, FACTIONS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_OF, STATES } from './data';
 import { men } from './men';
 import type { FactionId, GameState, OfferKind, RegionId, Relation, Side } from './types';
 
@@ -132,6 +132,50 @@ export function peaceAnswer(s: GameState, ai: Side, from: Side): Answer {
   const [ours, theirs] = [might(s, ai, from), might(s, from, ai)];
   if (theirs >= ours * B.peaceStrength) return { yes: true, why: 'силы неравны' };
   return { yes: false, why: `мы ещё не проигрываем (с союзниками у нас ${men(ours)} солдат, у вас ${men(theirs)})` };
+}
+
+/** Сколько земель сверх занятых компьютер уступит ради мира: чем безнадёжнее война, тем больше. */
+export function concessions(s: GameState, ai: Side, from: Side): number {
+  if (!peaceAnswer(s, ai, from).yes) return 0;
+  const strength = might(s, from, ai) / Math.max(1, might(s, ai, from));
+  const capital = CAPITALS[ai as FactionId];
+  const fallen = !!capital && sideOf(s, capital) !== ai;
+  return Math.min(B.demandMax, 1 + B.demandStrength.filter((x) => strength >= x).length + (fallen ? 1 : 0));
+}
+/** Что можно потребовать: всё, чем сторона владеет. Последнюю землю отнять миром нельзя. */
+export const validDemand = (s: GameState, side: Side, demand: RegionId[]) => {
+  const own = landsOf(s, side);
+  return new Set(demand).size === demand.length && demand.every((id) => own.includes(id)) && (!demand.length || demand.length < own.length);
+};
+/** Мир с требованиями: сначала — нужен ли он вообще, потом — не слишком ли много просят. */
+export function termsAnswer(s: GameState, ai: Side, from: Side, demand: RegionId[]): Answer {
+  const peace = peaceAnswer(s, ai, from);
+  if (!peace.yes || !demand.length) return peace;
+  if (demand.includes(CAPITALS[ai as FactionId]!)) return { yes: false, why: 'столицу мы не отдадим' };
+  // земля должна примыкать к владениям того, кто просит, или к другой уступленной
+  const got = new Set(landsOf(s, from));
+  let rest = demand;
+  for (let near = rest; near.length; ) {
+    near = rest.filter((id) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => got.has(n)));
+    near.forEach((id) => got.add(id));
+    rest = rest.filter((id) => !got.has(id));
+  }
+  if (rest.length) return { yes: false, why: `«${REGIONS[rest[0]].name}» далеко от ваших границ` };
+  // чужое законное возвращают без торга
+  const extra = demand.filter((id) => lawful(id) !== from).length;
+  const limit = concessions(s, ai, from);
+  if (extra > limit) return { yes: false, why: `это слишком много, согласны отдать земель: ${limit}` };
+  return peace;
+}
+
+/** Почему землю нельзя отдать союзнику на время; null — можно. */
+export function lendBar(s: GameState, f: FactionId, id: RegionId, to: Side): string | null {
+  if (s.scenario === 'egypt') return 'В Египетском походе земли не передают';
+  if (s.regions[id].owner !== f) return 'Это не твоя земля';
+  if (CAPITALS[f] === id) return 'Столицу отдать нельзя';
+  if (s.lent?.[id]) return 'Эта земля сама отдана тебе на время';
+  if (!isPower(to) || !allied(s, f, to) || !landsOf(s, to).length) return 'Отдать землю можно только союзной державе';
+  return null;
 }
 
 const borders = (s: GameState, a: Side, b: Side) =>

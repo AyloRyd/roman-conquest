@@ -1,4 +1,6 @@
 import json, os, sys
+import split_austria
+from malta import MALTA
 import numpy as np
 from shapely.geometry import shape, mapping, box, LineString, MultiLineString, Polygon, MultiPolygon, Point
 from shapely.ops import linemerge, nearest_points, unary_union, transform
@@ -532,6 +534,10 @@ take('swe', C('Sweden').buffer(0.05).intersection(NORTH), 'den')
 take('nor', NORTH.intersection(box(4, 57.95, 26, 72)), 'den')
 # Bornholm is missing from the source borders and belongs to Denmark
 out['den'] = out['den'].union(land.intersection(box(14.6, 54.9, 15.3, 55.4)))
+# Malta is British since 1800
+out['mlt'] = MALTA
+# Tyrol and Salzburg: separate provinces of Austria
+out['aut'], out['tir'], out['slz'], _ = split_austria.split(out['aut'])
 take('rus', box(24.6, 59.9, 33, 72), 'swe', 'den')
 # the lines inside Ukraine and White Russia follow the rivers; where there is none, a line is bent at random (the same every time)
 def ragged(pts, seed, n=3, amp=0.16):
@@ -759,7 +765,7 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
  'por':{'Lisbon':(-9.13,38.78),'Santarem':(-8.68,39.24),'Setubal':(-8.85,38.55)},'opo':{'Porto':(-8.55,41.17),'Braga':(-8.42,41.55),'Coimbra':(-8.42,40.2)},'ale':{'Evora':(-7.9,38.57),'Beja':(-7.86,38.0),'Faro':(-7.95,37.1)},
  'tra':{'Cluj':(23.6,46.77),'Deva':(22.9,45.88),'Sibiu':(24.15,45.8)},'apl':{'Tarnow':(20.99,50.01),'Rzeszow':(22.0,50.04),'Przemysl':(22.77,49.78),'Bochnia':(20.43,49.93)},
  'buk':{'Chernivtsi':(25.94,48.29),'Suceava':(26.2,47.65)},
- 'aut':{'Vienna':(16.37,48.21),'Innsbruck':(11.4,47.26),'Linz':(14.29,48.31)},'boh':{'Prague':(14.42,50.08)},
+ 'aut':{'Vienna':(16.37,48.21),'Linz':(14.29,48.31),'Klagenfurt':(14.31,46.72)},'tir':{'Innsbruck':(11.4,47.26),'Trento':(11.12,46.07),'Lienz':(12.75,46.83)},'slz':{'Salzburg':(13.05,47.75),'Zell':(12.8,47.32)},'boh':{'Prague':(14.42,50.08)},
  'hun':{'Budapest':(19.04,47.5),'Komarno':(18.12,47.8),'Oradea':(21.93,47.06),'Arad':(21.32,46.18),'Timisoara':(21.23,45.75),'Baia Mare':(23.57,47.66),'Novi Sad':(19.8,45.35),'Uzhhorod':(22.35,48.6),'Debrecen':(21.63,47.53)},'ill':{'Osijek':(18.69,45.54),'Varazdin':(16.34,46.29),'Ljubljana':(14.5,46.05),'Zagreb':(15.98,45.81)},
  'bel':{'Grodno':(23.86,53.68),'Brest':(23.75,52.1),'Minsk':(27.56,53.9)},'lit':{'Vilnius':(25.28,54.69),'Kaunas':(23.95,54.92),'Taurage':(22.29,55.25)},
  'ukr':{'Kamianets':(26.6,48.68),'Kyiv':(30.45,50.45),'Mohyliv':(27.85,48.52),'Lutsk':(25.33,50.75)},'nov':{'Odessa':(30.70,46.55),'Tiraspol':(29.64,46.86),'Simferopol':(34.1,44.95),'Ekaterinoslav':(35.0,48.4)},'lev':{'Poltava':(34.5,49.6),'Chernigov':(31.3,51.5)},'slo':{'Kharkov':(36.23,50.0)},'vit':{'Vitebsk':(30.2,55.19),'Mogilev':(30.33,53.9)},

@@ -43,9 +43,6 @@
 .note .quiet {
   margin-top: 10px;
 }
-.note .arms {
-  border-color: var(--ink);
-}
 .land-card {
   border-left: 8px solid var(--flag);
   padding: 12px 14px;
@@ -176,6 +173,42 @@
   background: #d9e4f6;
   color: #1c376c;
   text-decoration: none;
+}
+/* условия мира в письме */
+.terms h3 {
+  margin-bottom: 2px;
+}
+.app .terms .sources {
+  flex-wrap: wrap;
+  max-height: 34dvh;
+  margin: 10px 0 0;
+  padding: 1px;
+  overflow: hidden auto;
+}
+.terms .sources button {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px #93a59b;
+  text-decoration: none;
+}
+.terms .sources button.on {
+  background: #1c376c;
+  color: #fff;
+  box-shadow: none;
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.verdict.yes {
+  color: #1c6b3c;
+}
+.verdict.no {
+  color: #a32420;
+}
+.deeds .flag {
+  --size: 22px;
 }
 .strike {
   display: flex;

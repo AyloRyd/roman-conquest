@@ -8,6 +8,7 @@ import type { ClientMsg, PublicRoom, Status } from '../net/online';
 import { ChatBox } from './ChatBox';
 import { Offers } from './Diplomacy';
 import { Field, useDesk } from './Field';
+import { Flag } from './Flag';
 import { Icon } from './Icon';
 import { Modal, type ModalProps } from './Modal';
 import { SnowToggle } from './SnowToggle';
@@ -102,7 +103,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
   const turnSeat = seatOf(turnOf);
   const waiting = myTurn ? undefined : (
     <>
-      <i className="arms" style={{ background: FACTIONS[turnOf].color }} />
+      <Flag side={turnOf} />
       <div>
       <h2>
         Ходит {turnSeat?.name}
@@ -136,7 +137,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
           ? { title: `Победа: ${FACTIONS[w].name}`, text: `Победил игрок ${seatOf(w)?.name ?? ''}, ходов: ${game.turn}.` }
           : DIALOGS.defeat(game);
     modal = { ...base, button: 'В главное меню', onOk: onLeave };
-  } else if (intro) modal = { ...DIALOGS.intro(game), onOk: () => setIntro(false) };
+  } else if (intro) modal = { ...DIALOGS.intro(game, null, mine ?? 'R'), onOk: () => setIntro(false) };
   else if (story)
     modal = {
       ...story,
@@ -168,7 +169,7 @@ export function OnlineGame({ room, you, status, error, send, onLeave }: Props) {
           <Icon name="wifi" /> Связь пропала, переподключаемся…
         </div>
       )}
-      {modal && <Modal {...modal} />}
+      {modal && <Modal face={mine ?? 'R'} {...modal} />}
       {menu && (
         <Modal
           title={`Комната ${room.code}`}
