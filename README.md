@@ -4,8 +4,6 @@
 
 ![The game on a computer](docs/game.jpg)
 
-![The map at the start of a new game](docs/map.png)
-
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
 The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone

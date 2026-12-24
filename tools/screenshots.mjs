@@ -1,4 +1,4 @@
-// Скриншоты для README: node tools/screenshots.mjs [адрес игры]. По умолчанию — живой сайт. Нужен Chrome (CHROME=путь).
+// Скриншот для README: node tools/screenshots.mjs [адрес игры]. По умолчанию — живой сайт. Нужен Chrome (CHROME=путь).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,13 +47,6 @@ try {
   await run(`document.querySelector('.powers-pick .pick').click()`);
   await run(`document.querySelector('.letter .brass').click()`);
   await shot('game.jpg', 'jpeg', 88);
-  // карта крупно: без панелей и кнопок
-  await size(1200, 750, 2);
-  await sleep(500);
-  await run(`document.querySelector('.handle').click()`);
-  await run(`document.querySelector('.zoom button:nth-child(3)').click()`);
-  await run(`document.head.insertAdjacentHTML('beforeend', '<style>.side, .handle, .zoom, .toast { display: none !important }</style>')`);
-  await shot('map.png', 'png');
   socket.close();
 } finally {
   const gone = new Promise((done) => chrome.once('exit', done));
