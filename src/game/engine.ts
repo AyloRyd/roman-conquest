@@ -1121,29 +1121,41 @@ function closeRanks(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>
   }
 }
 
-/** Компьютер шлёт тыловую армию к союзнику, которому угрожает враг, и забирает её, когда враг ушёл. */
+/** Компьютер шлёт тыловую армию к союзнику, которому угрожает враг (далеко — за несколько ходов через союзные земли), и забирает её, когда враг ушёл. */
 function helpAllies(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>, landed: Set<RegionId>) {
   if (s.classic || s.scenario === 'egypt') return;
   const foesNear = (id: RegionId) => neighbors(s, id).filter((n) => atWar(s, f, sideOf(s, n)));
+  const all = (id: RegionId) => guestsIn(s, id).reduce((sum, [, n]) => sum + n, s.regions[id].troops);
+  const ally = (id: RegionId) => allied(s, f, sideOf(s, id));
+  const inDanger = (id: RegionId) => ally(id) && all(id) < B.supplyLimit && foesNear(id).some((x) => s.regions[x].troops > all(id));
+  // сколько шагов по своим и союзным землям до той, где нужна помощь
+  const steps = new Map(lands(s).filter(inDanger).map((id) => [id, 0]));
+  for (const id of steps.keys())
+    for (const n of neighbors(s, id)) if (steps.get(id)! < B.helpSteps && !steps.has(n) && (ally(n) || s.regions[n].owner === f)) steps.set(n, steps.get(id)! + 1);
+  /** Союзная земля на пути к опасному месту: само это место или шаг в его сторону. */
+  const onward = (from: RegionId, ways: RegionId[]) =>
+    ways.filter((id) => ally(id) && steps.has(id) && steps.get(id)! < (steps.get(from) ?? 0) && all(id) < B.supplyLimit).sort((a, b) => steps.get(a)! - steps.get(b)! || all(a) - all(b))[0];
   for (const id of Object.keys(s.guests) as RegionId[]) {
     const n = s.guests[id]?.[f];
     if (!n || landed.has(id) || foesNear(id).length) continue;
-    const back = [...routes(s, id, f).keys()].find((x) => s.regions[x].owner === f);
-    if (!back) continue;
-    reinforce(s, f, id, -n);
-    reinforce(s, f, back, n);
+    const ways = [...routes(s, id, f).keys()];
+    const next = onward(id, ways) ?? ways.find((x) => s.regions[x].owner === f);
+    if (!next) continue;
+    const go = s.regions[next].owner === f ? n : Math.min(n, B.supplyLimit - all(next));
+    reinforce(s, f, id, -go);
+    reinforce(s, f, next, go);
   }
-  const all = (id: RegionId) => guestsIn(s, id).reduce((sum, [, n]) => sum + n, s.regions[id].troops);
+  const abroad = Object.values(s.guests).reduce((sum, g) => sum + (g[f] ?? 0), 0);
   const rear = ownedBy(s, f)
     .filter((id) => !landed.has(id) && s.regions[id].troops >= B.helpTroops && !(reach.get(id) ?? []).some((x) => atWar(s, f, sideOf(s, x))))
     .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
   for (const from of rear) {
-    // самая слабая из союзных земель, где враг рядом сильнее обороны
-    const to = (reach.get(from) ?? [])
-      .filter((id) => allied(s, f, sideOf(s, id)) && all(id) < B.supplyLimit && foesNear(id).some((x) => s.regions[x].troops > all(id)))
-      .sort((a, b) => all(a) - all(b))[0];
+    const to = onward(from, reach.get(from) ?? []);
     if (!to) continue;
-    const n = Math.min(s.regions[from].troops, B.supplyLimit - all(to));
+    // издалека, из-за границы, идёт только небольшой корпус: остальная армия остаётся дома
+    const spare = steps.get(from)! > B.nearSteps ? B.farCorps - abroad : Infinity;
+    const n = Math.min(s.regions[from].troops, B.supplyLimit - all(to), spare);
+    if (n <= 0) continue;
     reinforce(s, f, from, -n);
     reinforce(s, f, to, n);
     return proclaim(s, `🛡️ ${sideName(f)}: армия (${men(n)}) пришла на помощь союзнику, в «${REGIONS[to].name}».`, [sideOf(s, to)], 'plain');
@@ -1428,9 +1440,46 @@ const PARENT: Record<string, string> = {
   ueg: 'egy', lib: 'egy', sin: 'egy', cro: 'ill', slv: 'ill', pfz: 'rhl', hes: 'wes', osw: 'wur', brm: 'han', aug: 'bav', obp: 'bav',
   gsc: 'gui', tls: 'lan', rou: 'lan', rge: 'lan', shm: 'lor', enk: 'brb', luz: 'sax', bol: 'ita', oen: 'aut', prg: 'boh', sch: 'jut',
   // раздел 210 земель на 236: Украина по областям, Скандинавия, середина России
-  chk: 'ukr', riv: 'vln', zhi: 'vln', vin: 'pod', sum: 'chg', bgd: 'slo', dnc: 'ekt', zap: 'ekt', nik: 'nov', hrs: 'nov', kir: 'nov', ter: 'ega', sta: 'ega',
+  chk: 'ukr', zhi: 'vln', vin: 'pod', sum: 'chg', bgd: 'slo', zap: 'ekt', nik: 'nov', hrs: 'nov', ter: 'ega', sta: 'ega',
   suc: 'buk', uzh: 'zat', tve: 'yar', ryz: 'tam', vgd: 'don', sma: 'got', skn: 'got', jmt: 'nrl', nbt: 'nrl', tav: 'fin', vas: 'oul', lap: 'oul', nno: 'tro',
+  // Австрийская Польша и Румелия поделены, Петербург — только город
+  lub: 'apo', sof: 'rum', thr: 'rum', ing: 'spb',
 };
+/** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
+const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };
+
+/** Партия, где эти провинции ещё были отдельными: их войска и приказы переходят в объединённую землю. */
+function withoutMerged(old: GameState): GameState {
+  const gone = Object.keys(MERGED).filter((id) => id in old.regions && MERGED[id] in old.regions) as RegionId[];
+  if (!gone.length) return old;
+  const s = structuredClone(old);
+  const at = (id: RegionId) => (gone.includes(id) ? MERGED[id] : id);
+  const list = (ids: RegionId[]) => [...new Set(ids.map(at))];
+  const armies = gone.flatMap((id) => {
+    const { owner, troops } = s.regions[id];
+    const all = [[owner, troops], ...Object.entries(s.guests?.[id] ?? {})] as [FactionId, number][];
+    return all.map(([side, count]) => ({ side, count, to: MERGED[id], hosted: owner === s.regions[MERGED[id]].owner }));
+  });
+  for (const id of gone)
+    for (const map of [s.regions, s.guests, s.lent, s.stand, s.drafted, s.tired]) if (map) delete (map as Partial<Record<RegionId, unknown>>)[id];
+  for (const { side, count, to, hosted } of armies) {
+    const own = REGION_IDS.filter((id) => s.regions[id]?.owner === side);
+    // хозяева были разные: чужая армия уходит к себе домой
+    const home = own.includes(to) ? to : (own.find((id) => id === CAPITALS[side]) ?? own[0]);
+    if (home !== to && hosted) {
+      const guests = (s.guests[to] ??= {});
+      guests[side] = (guests[side] ?? 0) + count;
+    } else if (home) s.regions[home].troops += count;
+  }
+  if (Array.isArray(s.arrived)) s.arrived = list(s.arrived);
+  if (s.aside) s.aside = list(s.aside);
+  if (s.party) s.party = list(s.party);
+  for (const offer of s.offers ?? []) {
+    if (offer.demand) offer.demand = list(offer.demand);
+    if (offer.give) offer.give = list(offer.give);
+  }
+  return s;
+}
 
 /** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */
 const REV = 1;
@@ -1444,7 +1493,7 @@ function freeNewPowers(s: GameState): GameState {
   return { ...s, regions, rev: REV };
 }
 export function migrate(old: GameState): GameState {
-  let s = withNewLands(old);
+  let s = withNewLands(withoutMerged(old));
   if ((s.rev ?? 0) < REV) s = freeNewPowers(s);
   // партии первых дней дипломатии: права прохода ещё не было
   return s.relations ? { ...s, guests: s.guests ?? {}, passages: s.passages ?? [], aside: s.aside ?? [] } : withDiplomacy(s);

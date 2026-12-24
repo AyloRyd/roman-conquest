@@ -47,6 +47,8 @@ const pale = (color: string) => {
 const LAKES: Op = { paths: ['lakes'], fill: '#a9cbe0', stroke: '#4a3a1a', width: 0.8 };
 /** Пунктир между провинциями одного государства. */
 const inner = (state: string): Op => ({ paths: ['in:' + state], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
+/** Граница государства. */
+const border = (state: string): Op => ({ paths: ['st:' + state], stroke: INK, width: 2.2 });
 
 function brushes(game: GameState, diplomacy: Side | null) {
   const active = new Set(lands(game));
@@ -80,7 +82,7 @@ export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
     ...REGION_IDS.flatMap(hatch),
     // пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются
     ...Object.keys(MAP.inner).map(inner),
-    ...Object.keys(STATES).map((state): Op => ({ paths: ['st:' + state], stroke: INK, width: 2.2 })),
+    ...Object.keys(STATES).map(border),
     // объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри
     ...game.unions.flatMap((union): Op[] => {
       const { parts } = UNIONS[union];
@@ -118,6 +120,10 @@ export function litOps(game: GameState): Op[] {
 export function countryOps(game: GameState, diplomacy: Side, side: Side): Op[] {
   const { land, hatch } = brushes(game, diplomacy);
   const own = landsOf(game, side);
-  const states = Object.keys(STATES).filter((state) => MAP.inner[state] && STATES[state].parts.some((id) => own.includes(id)));
-  return [{ paths: own, stroke: '#14204a', width: 10 }, ...own.map((id) => land(id)), ...own.flatMap(hatch), ...states.map(inner), LAKES];
+  const states = Object.keys(STATES).filter((state) => STATES[state].parts.some((id) => own.includes(id)));
+  return [
+    { paths: own, stroke: '#14204a', width: 10 }, ...own.map((id) => land(id)), ...own.flatMap(hatch), ...states.filter((state) => MAP.inner[state]).map(inner),
+    // заливка закрыла границы между занятыми государствами, например между Пьемонтом и Миланом
+    ...states.map(border), LAKES,
+  ];
 }

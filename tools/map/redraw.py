@@ -17,7 +17,9 @@ RUSSIA = {
     'ryz': {RU: ["Ryazan'"]},
     'yar': {RU: ["Yaroslavl'", 'Vladimir', 'Ivanovo', 'Kostroma']},
     'tve': {RU: ["Tver'"]},
-    'spb': {RU: ['Leningrad', 'City of St. Petersburg']},
+    # the capital is only the city inside today's limits
+    'spb': {RU: ['City of St. Petersburg']},
+    'ing': {RU: ['Leningrad']},
     'psk': {RU: ['Pskov']},
     'nvg': {RU: ['Novgorod']},
     'olo': {RU: ['Karelia']},
@@ -38,34 +40,24 @@ RUSSIA = {
                  'Chita', 'Sakha (Yakutia)', 'Amur', 'Khabarovsk', "Primor'ye", 'Yevrey', 'Maga Buryatdan', 'Chukchi Autonomous Okrug', 'Kamchatka', 'Sakhalin'],
             'Kazakhstan': ['North Kazakhstan', 'Aqmola', 'Pavlodar', 'East Kazakhstan']},
     'bgd': {RU: ['Belgorod']},
-    # Ukraine by its oblasts, the Austrian ones too; Bessarabia is today's Moldova
+    # Ukraine by its oblasts, some of them in pairs. Only the Russian part: Austrian Galicia, Bukovina and Ottoman Bessarabia
+    # keep the state borders of 1803, so pieces of today's Ternopil and Chernivtsi oblasts and Transnistria are Russian
     'ukr': {UA: ['Kiev', 'Kiev City']},
-    'chk': {UA: ['Cherkasy']},
-    'vln': {UA: ['Volyn']},
-    'riv': {UA: ['Rivne']},
+    'chk': {UA: ['Cherkasy', 'Kirovohrad']},
+    'vln': {UA: ['Volyn', 'Rivne']},
     'zhi': {UA: ['Zhytomyr']},
-    'pod': {UA: ["Khmel'nyts'kyy"]},
+    'pod': {UA: ["Khmel'nyts'kyy", "Ternopil'"]},
     'vin': {UA: ['Vinnytsya']},
     'lev': {UA: ['Poltava']},
     'chg': {UA: ['Chernihiv']},
     'sum': {UA: ['Sumy']},
     'slo': {UA: ['Kharkiv']},
-    'stb': {UA: ["Luhans'k"]},
-    'dnc': {UA: ["Donets'k"]},
+    'stb': {UA: ["Luhans'k", "Donets'k"]},
     'ekt': {UA: ["Dnipropetrovs'k"]},
     'zap': {UA: ['Zaporizhzhya']},
-    'kir': {UA: ['Kirovohrad']},
     'nik': {UA: ['Mykolayiv']},
     'hrs': {UA: ['Kherson']},
-    'nov': {UA: ['Odessa']},
-    'ega': {UA: ["L'viv"]},
-    'ter': {UA: ["Ternopil'"]},
-    'sta': {UA: ["Ivano-Frankivs'k"]},
-    'buk': {UA: ['Chernivtsi']},
-    'suc': {'Romania': ['Suceava']},
-    'uzh': {UA: ['Transcarpathia']},
-    'zat': {'Hungary': None, 'Slovakia': None, 'Romania': None},
-    'bes': {'Moldova': None},
+    'nov': {UA: ['Odessa'], 'Moldova': None},
     'kry': {RU: ['Crimea', 'Sevastopol'], UA: ['Crimea', 'Sevastopol']},
     'bel': {'Belarus': ['Minsk', 'City of Minsk']},
     'grd': {'Belarus': ['Grodno']},
@@ -74,6 +66,18 @@ RUSSIA = {
     'mog': {'Belarus': ['Mogilev', 'Gomel']},
     'lit': {'Lithuania': ['Vilniaus', 'Utenos', 'Panevezio', 'Kauno', 'Alytaus', 'Marijampoles']},
     'zmu': {'Lithuania': ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']},
+}
+# the Austrian side of the same border: Galicia, Bukovina and the land beyond the Tisza inside their borders of 1803
+AUSTRIA = {
+    'ega': {UA: ["L'viv"]},
+    'ter': {UA: ["Ternopil'"]},
+    'sta': {UA: ["Ivano-Frankivs'k"]},
+    'buk': {UA: ['Chernivtsi']},
+    'suc': {'Romania': ['Suceava']},
+    'uzh': {UA: ['Transcarpathia']},
+    'zat': {'Hungary': None, 'Romania': None},
+    # the tail between Slovakia and Transcarpathia: joins svk below
+    'tail': {'Slovakia': None},
 }
 NORTH = {
     'swe': {SE: ['Stockholm', 'Uppsala', 'Södermanland']},
@@ -148,7 +152,8 @@ def share(geo, group, regions):
             if p.area < 0.25 or k == 'krm' and p.bounds[3] < 35.9:
                 # islands and enclaves stay whole; they leave their province only for the new one they lie in
                 fresh = [j for j in group if j not in geo and units[j].intersection(p).area > p.area / 2]
-                parts[fresh[0] if fresh else k].append(p)
+                # Petersburg is the city alone: the islands of the Finnish lakes belong to the land around it
+                parts[fresh[0] if fresh else 'ing' if k == 'spb' else k].append(p)
             else:
                 big.append(p)
     for whole in polygons(unary_union([p.buffer(0.004, join_style=2) for p in big])):
@@ -191,6 +196,9 @@ def redraw(geo, folder):
         p = f['properties']
         if f['geometry']:
             regions.setdefault((p['admin'], p['name']), []).append(shape(f['geometry']).buffer(0))
-    for group in (RUSSIA, NORTH, NORWAY, EAST):
+    for group in (RUSSIA, AUSTRIA, NORTH, NORWAY, EAST):
         geo = {**geo, **share(geo, group, regions)}
+    tail = geo.pop('tail').buffer(0.004, join_style=2)
+    others = unary_union([g for k, g in geo.items() if k != 'svk' and g.distance(tail) < 0.1])
+    geo['svk'] = MultiPolygon([orient(Polygon(p.exterior), -1.0) for p in polygons(unary_union([geo['svk'], tail.difference(others)]))])
     return geo

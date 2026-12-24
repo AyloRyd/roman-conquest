@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.4.0**
+**Version 2.5.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. A region split betwe
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-236 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+237 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Florence, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
@@ -143,8 +143,8 @@ and Lebanon west of the desert, plus Hatay (old Antioch). Mecca and Medina are t
 and Al Bahah provinces. No Ottoman lands in Africa besides Egypt.
 Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
 Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
-border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.
+border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, halved along the Vistula into Cracow and Lublin, Galicia with Bukovina to the south.
 The Moon Sound islands (Saaremaa, Hiiumaa, Muhu) belong to Estland (Эстляндия). Where data sources disagree, a land
 gets small crumbs inside its neighbours; the script hands each one to the neighbour it shares the longest border with.
-The lines between lands inside Russia are modern. The smaller provinces follow rivers and old regional borders where they can;
+The lines between lands inside Russia are modern, but its border with Austria and the Ottomans is the one of 1803. Petersburg is the city inside today's limits. The smaller provinces follow rivers and old regional borders where they can;
 the rest are drawn by eye. Posen is cut from Prussian Poland along the German Empire's border, Holland is cut along the Rhine and past Amsterdam.

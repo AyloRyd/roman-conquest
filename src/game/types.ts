@@ -2,7 +2,10 @@ export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'S
 
 export type RegionId =
   | 'chk'
-  | 'riv'
+  | 'lub'
+  | 'sof'
+  | 'thr'
+  | 'ing'
   | 'zhi'
   | 'vin'
   | 'ter'
@@ -10,11 +13,9 @@ export type RegionId =
   | 'suc'
   | 'uzh'
   | 'sum'
-  | 'kir'
   | 'nik'
   | 'hrs'
   | 'zap'
-  | 'dnc'
   | 'bgd'
   | 'ryz'
   | 'tve'

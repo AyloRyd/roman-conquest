@@ -5,7 +5,7 @@ import { armyText, groupPosts, postKey, posts, stack } from './armies';
 import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
 import { GROUPS } from './groups';
 import { type Rect, Spread } from './labels';
-import { groundOps } from './scene';
+import { countryOps, groundOps } from './scene';
 import { STANCE } from '../components/Diplomacy';
 import type { RegionId, Side } from '../game/types';
 
@@ -208,4 +208,10 @@ it('карта отношений смотрит глазами выбранно
   const fill = (as: Side, id: RegionId) => groundOps(s, as).findLast((op) => op.paths[0] === id && op.fill && op.fill !== 'hatch')!.fill;
   expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('R', id))).toEqual([STANCE.me, STANCE.war, STANCE.war, STANCE.peace]);
   expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('AUT', id))).toEqual([STANCE.war, STANCE.me, STANCE.ally, STANCE.peace]);
+});
+
+it('у выбранной Франции остаётся граница между Пьемонтом и Миланом', () => {
+  const ops = countryOps(newGame(1), 'R', 'R');
+  const last = (path: string) => ops.findLastIndex((op) => op.paths.includes(path));
+  expect(last('st:CIS')).toBeGreaterThan(Math.max(last('pie'), last('ita')));
 });

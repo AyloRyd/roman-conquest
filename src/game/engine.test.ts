@@ -430,6 +430,28 @@ describe('провинции и государства', () => {
     expect(() => play(after, { type: 'endTurn' }, { type: 'endTurn' })).not.toThrow();
   });
 
+  it('партия, где Ровно, Елисаветград и Бахмут были отдельными: войска и приказы переходят в объединённую землю', () => {
+    const old = structuredClone(newGame(1));
+    const regions = old.regions as Record<string, GameState['regions'][RegionId]>;
+    for (const id of ['lub', 'sof', 'thr', 'ing']) delete regions[id];
+    regions.apo.owner = 'R';
+    const troops = { ...old.regions };
+    regions.riv = { owner: 'RUS', troops: 5 };
+    // Бахмут занят, а Донбасс нет: армия возвращается домой
+    regions.dnc = { owner: 'R', troops: 7 };
+    regions.kir = { owner: 'RUS', troops: 0 };
+    Object.assign(old, { arrived: ['riv', 'vln'], aside: ['kir'], guests: { riv: { AUT: 3 } }, stand: { dnc: 'R' }, tired: { riv: 2 } });
+    const after = migrate(old);
+    expect(Object.keys(after.regions).sort()).toEqual([...REGION_IDS].sort());
+    expect(after.regions.vln).toEqual({ owner: 'RUS', troops: troops.vln.troops + 5 });
+    expect(after.guests).toEqual({ vln: { AUT: 3 } });
+    expect(after.regions.fra.troops).toBe(troops.fra.troops + 7);
+    expect(after.regions.stb).toEqual(troops.stb);
+    expect([after.arrived, after.aside, after.stand, after.tired]).toEqual([['vln'], ['chk'], {}, {}]);
+    expect((['lub', 'sof', 'ing'] as const).map((id) => after.regions[id].owner)).toEqual(['R', 'OTT', 'RUS']);
+    expect(() => play(after, { type: 'endTurn' }, { type: 'endTurn' })).not.toThrow();
+  });
+
   it('очень старая партия: Моравия наследует Богемии, а та — Австрии', () => {
     const old = structuredClone(newGame(1));
     old.regions.aut = { owner: 'R', troops: 9 };
