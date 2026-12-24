@@ -25,11 +25,6 @@
   display: flex;
   flex-direction: column;
 }
-.left {
-  grid-area: left;
-  min-height: 0;
-  background: var(--leather);
-}
 .app.tablet {
   grid-template-rows: auto minmax(0, 1fr) clamp(320px, 36%, 420px);
 }
@@ -49,27 +44,14 @@
   grid-template-areas: 'top top' 'stage side';
 }
 .app.wide {
-  grid-template: auto minmax(0, 1fr) / clamp(290px, 20%, 350px) minmax(0, 1fr) clamp(360px, 25%, 430px);
-  grid-template-areas: 'top top top' 'left stage side';
-}
-.app.wide .left {
-  display: grid;
-  /* держав мало (Египет) — летопись поднимается выше */
-  grid-template-rows: fit-content(56%) minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(380px, 27%, 460px);
+  grid-template-areas: 'top top' 'stage side';
 }
 .app.strip {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
   grid-template-areas: 'top side' 'stage side';
 }
-.app.wide.no-left {
-  grid-template-columns: 0 minmax(0, 1fr) clamp(360px, 25%, 430px);
-}
-.app.wide.no-right {
-  grid-template-columns: clamp(290px, 20%, 350px) minmax(0, 1fr) 0;
-}
-.app.wide.no-left.no-right {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
-}
+.app.wide.no-right,
 .app.desktop.no-right,
 .app.strip.no-right {
   grid-template-columns: minmax(0, 1fr) 0;

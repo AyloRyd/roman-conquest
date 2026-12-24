@@ -257,7 +257,7 @@
   }
 }
 
-/* ручки боковых панелей */
+/* ручка боковой панели: спрятать и показать */
 .handle {
   position: absolute;
   z-index: 5;
@@ -269,6 +269,8 @@
   place-items: center;
   background: var(--leather);
   color: var(--brass);
+  right: 0;
+  border-radius: 8px 0 0 8px;
   box-shadow: 0 0 0 1px var(--brass-dark), 0 4px 12px rgba(10, 25, 20, 0.4);
 }
 .handle::before {
@@ -281,14 +283,6 @@
   width: 18px;
   height: 18px;
 }
-.handle.at-left {
-  left: 0;
-  border-radius: 0 8px 8px 0;
-}
-.handle.at-right {
-  right: 0;
-  border-radius: 8px 0 0 8px;
-}
 .handle .badge {
   position: absolute;
   top: -8px;
@@ -299,7 +293,7 @@
     background: var(--leather-lift);
   }
 }
-.app.tablet .handle.at-right {
+.app.tablet .handle {
   top: auto;
   bottom: 0;
   right: 24px;
@@ -307,6 +301,6 @@
   height: 30px;
   border-radius: 8px 8px 0 0;
 }
-.app.tablet .handle.at-right .icon {
+.app.tablet .handle .icon {
   transform: rotate(90deg);
 }

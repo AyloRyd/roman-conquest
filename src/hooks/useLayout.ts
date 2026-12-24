@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
  * strip  — телефон боком: приказы справа узкой колонкой
  * tablet — под картой стол из двух колонок
  * desktop — справа боковая панель
- * wide   — панели с обеих сторон карты
+ * wide   — то же, но панель шире
  */
 export type Layout = 'phone' | 'strip' | 'tablet' | 'desktop' | 'wide';
 

@@ -208,6 +208,11 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
     // малое государство живо, пока его столица за ним самим
     return { seat: side, held: !!side && sideOf(game, id) === side };
   };
+  /** Столицы рисуем поверх соседей: сначала малые, потом державы, выше всех Роман. */
+  const height = (id: RegionId) => {
+    const side = seat(id).seat;
+    return !side ? 0 : side === 'R' ? 3 : side in FACTIONS ? 2 : 1;
+  };
   const news = game.log.find((entry) => entry.kind !== 'turn');
 
   return (
@@ -230,7 +235,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
                 strokeWidth={3.5 * k}
               />
             ))}
-            {lands(game).map((id) => (
+            {[...lands(game)].sort((x, y) => height(x) - height(y)).map((id) => (
               <Marker
                 key={id}
                 id={id}

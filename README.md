@@ -9,7 +9,7 @@
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
 The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
-on its side, tablet, computer and wide screen, where powers, chronicle, orders and headquarters are all open at once.
+on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button hides it.
 The game itself is in Russian.
 
 116 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra

@@ -38,7 +38,7 @@ export const loadBest = (scenario: ScenarioId, f: FactionId = 'R') => attempt(()
 export const saveBest = (scenario: ScenarioId, f: FactionId, turn: number) =>
   attempt(() => localStorage.setItem(bestKey(scenario, f), String(turn)), undefined);
 
-/** Какие боковые панели игрок спрятал. */
-const SIDES_KEY = 'roman_hidden_sides';
-export const loadHidden = (): string[] => attempt(() => (localStorage.getItem(SIDES_KEY) ?? '').split(','), []);
-export const saveHidden = (sides: string[]) => attempt(() => localStorage.setItem(SIDES_KEY, sides.join(',')), undefined);
+/** Спрятал ли игрок боковую панель. */
+const PANEL_KEY = 'roman_panel_hidden';
+export const loadHidden = () => attempt(() => localStorage.getItem(PANEL_KEY) === '1', false);
+export const saveHidden = (hidden: boolean) => attempt(() => localStorage.setItem(PANEL_KEY, hidden ? '1' : ''), undefined);

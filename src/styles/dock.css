@@ -6,7 +6,6 @@
   min-height: 0;
   border-top: 1px solid var(--seam);
 }
-.left .dock:first-child,
 .tablet .dock,
 .sheet .dock {
   border-top: 0;
