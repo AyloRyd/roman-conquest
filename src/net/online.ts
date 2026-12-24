@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Action, FactionId, GameState, ScenarioId } from '../game/types';
+import type { Reaction } from './emoji';
 
 /** Адрес сервера задаётся при сборке; без него игры по сети нет. */
 export const SERVER: string | undefined = import.meta.env.VITE_SERVER_URL?.replace(/\/$/, '') || undefined;
@@ -9,7 +10,7 @@ export interface PublicRoom {
   scenario: ScenarioId;
   seats: { name: string; faction: FactionId | null; online: boolean; host: boolean }[];
   game: GameState | null;
-  chat: { id: number; seat: number; text: string; at: number }[];
+  chat: { id: number; seat: number; text: string; at: number; /** Кто поставил каждую реакцию: номера мест. */ reactions?: Partial<Record<Reaction, number[]>> }[];
 }
 
 export type ClientMsg =
@@ -20,7 +21,9 @@ export type ClientMsg =
   /** Ответ на предложение мира или союза: можно и не в свой ход. */
   | { t: 'answer'; offer: number; accept: boolean }
   | { t: 'skip' }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** Поставить реакцию или снять свою. */
+  | { t: 'react'; line: number; emoji: Reaction };
 
 type ServerMsg = { t: 'state'; room: PublicRoom; you: number } | { t: 'error'; text: string };
 

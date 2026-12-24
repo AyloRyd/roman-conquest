@@ -3,6 +3,7 @@ import { FACTIONS, PLAYABLE, REGION_IDS } from '../../src/game/data';
 import { forbidden, livingSides, validDemand } from '../../src/game/diplomacy';
 import { me, newGame, reduce } from '../../src/game/engine';
 import type { Action, FactionId, GameState, RegionId, ScenarioId } from '../../src/game/types';
+import { type Reaction, REACTIONS } from '../../src/net/emoji';
 
 export interface Seat {
   /** Секрет игрока: хранится в его браузере, другим не показываем. */
@@ -28,6 +29,8 @@ export interface ChatLine {
   seat: number;
   text: string;
   at: number;
+  /** Реакции: какие места поставили каждую; без реакций поля нет. */
+  reactions?: Partial<Record<Reaction, number[]>>;
 }
 
 export type ClientMsg =
@@ -37,7 +40,8 @@ export type ClientMsg =
   | { t: 'act'; action: Action }
   | { t: 'answer'; offer: number; accept: boolean }
   | { t: 'skip' }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  | { t: 'react'; line: number; emoji: Reaction };
 
 export interface PublicRoom {
   code: string;
@@ -104,7 +108,7 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
 
   if (msg.t === 'chat') {
     // пишут все, кто в комнате, и до игры, и во время, и зрители
-    const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX) : '';
+    const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX).replace(/[\uD800-\uDBFF]$/, '') : ''; // эмодзи на границе не режем пополам
     if (!text) return 'Пустое сообщение';
     const chat = room.chat ?? [];
     const index = room.seats.indexOf(seat);
@@ -112,6 +116,19 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     if (last && now - last.at < CHAT_GAP) return 'Не так быстро';
     const line = { id: (chat.at(-1)?.id ?? 0) + 1, seat: index, text, at: now };
     return { ...room, chat: [...chat, line].slice(-CHAT_KEEP) };
+  }
+
+  if (msg.t === 'react') {
+    // второе нажатие снимает реакцию
+    const chat = room.chat ?? [];
+    const line = chat.find((l) => l.id === msg.line);
+    if (!line) return 'Этого сообщения уже нет';
+    if (!REACTIONS.includes(msg.emoji)) return 'Такой реакции нет';
+    const index = room.seats.indexOf(seat);
+    const { [msg.emoji]: who = [], ...others } = line.reactions ?? {};
+    const next = who.includes(index) ? who.filter((n) => n !== index) : [...who, index];
+    const reactions = next.length ? { ...line.reactions, [msg.emoji]: next } : others;
+    return { ...room, chat: chat.map((l) => (l === line ? { ...l, reactions } : l)) };
   }
 
   if (msg.t === 'pick') {

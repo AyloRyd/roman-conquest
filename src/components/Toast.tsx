@@ -14,7 +14,8 @@ export const Toast = ({ notice }: { notice: { id: number; text: string | null } 
         return (
           <p key={i}>
             {icon && <Icon name={icon} />}
-            <span>{plain(text)}</span>
+            {/* в чате эмодзи — часть сообщения */}
+            <span>{icon === 'chat' ? text : plain(text)}</span>
           </p>
         );
       })}

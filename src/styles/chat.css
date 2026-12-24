@@ -42,15 +42,23 @@
   -webkit-user-select: text;
   user-select: text;
 }
+/* сообщение, рядом кнопка реакции, под ними сами реакции */
+.chat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.chat-row.mine {
+  flex-direction: row-reverse;
+}
 .chat-line {
-  max-width: 88%;
-  align-self: flex-start;
+  max-width: calc(100% - 40px);
   padding: 8px 12px;
   border-radius: 2px 10px 10px 10px;
   background: var(--leather-lift);
 }
 .chat-line.mine {
-  align-self: flex-end;
   border-radius: 10px 2px 10px 10px;
   background: var(--canvas);
   color: var(--ink);
@@ -80,6 +88,113 @@
 .chat-line p {
   overflow-wrap: anywhere;
 }
+/* одни эмодзи — крупно */
+.chat-line p.big {
+  font-size: 34px;
+  line-height: 1.25;
+}
+.react {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--on-soft);
+  opacity: 0.7;
+}
+.react .icon {
+  width: 20px;
+  height: 20px;
+}
+.react[aria-expanded='true'] {
+  opacity: 1;
+  color: var(--brass);
+}
+.react-bar,
+.reactions {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* каждый ряд с новой строки */
+.chat-row::after {
+  content: '';
+  order: 1;
+  width: 100%;
+}
+.react-bar {
+  order: 2;
+  padding: 3px;
+  border-radius: 22px;
+  background: var(--leather-deep);
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+.reactions {
+  order: 3;
+}
+.react-bar + .reactions {
+  flex-basis: 100%;
+}
+.mine .react-bar,
+.mine .reactions {
+  justify-content: flex-end;
+}
+.react-bar button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 21px;
+  line-height: 1;
+}
+.react-bar button[aria-pressed='true'] {
+  background: var(--brass);
+}
+.reactions button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 15px;
+  background: var(--leather-deep);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  font-size: 15px;
+}
+.reactions b {
+  font-size: 13px;
+}
+.reactions button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+.emoji {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  max-height: 176px;
+  overflow-y: auto;
+  margin: 0 16px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--leather-deep);
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+.emoji button {
+  height: 42px;
+  border-radius: 6px;
+  font-size: 24px;
+  line-height: 1;
+}
+@media (hover: hover) {
+  .react:hover {
+    opacity: 1;
+  }
+  .emoji button:hover,
+  .react-bar button:not([aria-pressed='true']):hover {
+    background: var(--leather-lift);
+  }
+}
 .chat-empty {
   margin: auto;
   max-width: 230px;
@@ -97,6 +212,17 @@
   gap: 8px;
   flex: none;
   padding: 10px 16px 14px;
+}
+.chat-form .smile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 6px;
+  color: var(--on-soft);
+}
+.chat-form .smile[aria-expanded='true'] {
+  color: var(--brass);
 }
 .chat-form .brass {
   width: 48px;

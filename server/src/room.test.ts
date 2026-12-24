@@ -76,6 +76,35 @@ describe('чат', () => {
   });
 });
 
+describe('реакции', () => {
+  const none = new Set<string>();
+  const react = (r: Room, id: string, line: unknown, emoji: unknown) => handle(r, id, { t: 'react', line, emoji } as never, none, 1);
+
+  it('ставят и снимают все в комнате, каждый только за себя', () => {
+    let r = ok(handle(lobby(), A, { t: 'chat', text: 'привет 👋' }, none, 1, 1000));
+    r = ok(react(r, B, 1, '👍'));
+    r = ok(react(r, A, 1, '👍'));
+    r = ok(react(r, A, 1, '🔥'));
+    expect(publicRoom(r, none).chat[0].reactions).toEqual({ '👍': [1, 0], '🔥': [0] });
+    r = ok(react(r, A, 1, '🔥'));
+    r = ok(react(r, B, 1, '👍'));
+    expect(r.chat![0].reactions).toEqual({ '👍': [0] });
+    expect(r.chat![0].text).toBe('привет 👋');
+  });
+
+  it('чужое и выдуманное не проходит', () => {
+    const r = ok(handle(lobby(), A, { t: 'chat', text: 'привет' }, none, 1, 1000));
+    expect(react(r, 'x'.repeat(20), 1, '👍')).toBe('Сначала представься');
+    expect(react(r, A, 7, '👍')).toBe('Этого сообщения уже нет');
+    for (const emoji of ['🍕', '__proto__', 'constructor', '', null, 5, ['👍']]) expect(react(r, A, 1, emoji)).toBe('Такой реакции нет');
+  });
+
+  it('эмодзи на границе длины не режется пополам', () => {
+    const r = ok(handle(lobby(), A, { t: 'chat', text: 'x'.repeat(299) + '😀' }, none, 1, 1000));
+    expect(r.chat![0].text).toBe('x'.repeat(299));
+  });
+});
+
 describe('дипломатия', () => {
   const none = new Set<string>();
   const game = () => {
