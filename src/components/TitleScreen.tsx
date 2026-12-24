@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { version } from '../../package.json';
 import { goalsTaken, lands, ownedBy, scenario, season, year } from '../game/engine';
 import { FACTIONS, PLAYABLE, REGION_IDS, startingRegions } from '../game/data';
 import { menShort } from '../game/men';
@@ -84,6 +85,7 @@ export function TitleScreen({ saved, onResume, onNew, onRules, onOnline }: Props
         <Portrait />
         <h1>Роман</h1>
         <p>Завоевание Европы</p>
+        <small className="version">Версия {version}</small>
       </div>
       <nav className="folder" aria-label="Главное меню">
         {saved && (

@@ -1,5 +1,7 @@
 # Roman: The Conquest of Europe
 
+**Version 2.1.0**
+
 **Play:** https://roman-conquest.pages.dev
 
 ![The game on a computer](docs/game.jpg)

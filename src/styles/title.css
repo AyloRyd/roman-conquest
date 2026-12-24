@@ -39,6 +39,15 @@
   background: var(--leather-deep);
   font: 900 clamp(18px, 2vw, 26px) / 1.1 var(--display);
 }
+/* по версии видно, новая ли сборка открылась */
+.version {
+  margin-top: 8px;
+  padding: 3px 12px 4px;
+  border-radius: 4px;
+  background: var(--leather-deep);
+  font-size: 15px;
+  font-weight: 600;
+}
 .folder {
   position: relative;
   z-index: 3;
