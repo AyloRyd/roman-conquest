@@ -5,7 +5,7 @@
   "TUS": { "name": "Королевство Этрурия", "home": "NEU", "parts": ["flo"] },
   "PAP": { "name": "Папская область", "home": "NEU", "parts": ["rom", "anc"] },
   "NAP": { "name": "Неаполитанское королевство", "home": "NEU", "parts": ["nap", "apu", "cal", "sic"] },
-  "AUT": { "name": "Австрия", "home": "AUT", "parts": ["aut", "sty", "tir", "slz", "boh", "mor", "hun", "zad", "zat", "ban", "svk", "tra", "ill", "ven", "apo", "apl", "ega", "buk"] },
+  "AUT": { "name": "Австрия", "home": "AUT", "parts": ["aut", "sty", "tir", "slz", "boh", "mor", "hun", "zad", "zat", "ban", "svk", "tra", "ill", "cro", "slv", "ven", "apo", "apl", "ega", "buk"] },
   "PRU": { "name": "Пруссия", "home": "PRU", "parts": ["pru", "brb", "pom", "sil", "wpr", "epr", "ppl", "poz", "bia"] },
   "RUS": { "name": "Россия", "home": "RUS", "parts": ["rus", "smo", "yar", "krs", "tam", "ost", "kur", "est", "lit", "zmu", "bel", "grd", "pol", "vit", "mog", "ukr", "vln", "pod", "lev", "chg", "slo", "stb", "nov", "kry", "ekt", "spb", "psk", "nvg", "olo", "arh", "kol", "vlg", "vol", "niz", "srt", "ast", "don", "kub", "gru", "ura", "orb", "sib"] },
   "OTT": { "name": "Османская империя", "home": "OTT", "parts": ["ott", "brs", "izm", "ana", "krm", "trb", "arm", "diy", "mes", "mos", "bsr", "has", "bul", "rum", "dob", "gre", "ser", "kos", "mac", "bos", "hrz", "alb", "mng", "wal", "olt", "mol", "bes", "egy", "meg", "ueg", "pal", "syr", "hej"] },

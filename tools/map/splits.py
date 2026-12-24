@@ -62,6 +62,10 @@ def cuts(folder):
     cut('hun', zad=area(DANUBE, [(18.7, 45.2), (15.5, 45.2), (15.5, 48.6), (17.0, 48.3)]),
         zat=area([(21.95, 49.3), (21.85, 48.6), (21.5, 48.2)], TISZA, BANAT_N, [(25.5, 46.2), (25.5, 49.3)]),
         ban=area(B([(18.3, 46.05), (19.2, 46.1), (19.7, 46.15), (20.15, 46.3)], 119), BANAT_N, [(23, 44), (18.3, 44)]))
+    # Slovenia by its own border, but Istria with Koper stays in Illyria; Croatia with Slavonia ends at the Kapela mountains, the coast is Illyria
+    slovenia = next(shape(f['geometry']) for f in json.load(open(f'{folder}/countries50.geojson'))['features'] if f['properties']['name'] == 'Slovenia')
+    cut('ill', slv=slovenia.buffer(0.03).difference(area(B([(13.4, 45.72), (13.75, 45.68), (13.98, 45.62), (14.2, 45.5), (14.35, 45.42)], 165, 0.1), [(14.35, 45), (13.2, 45)])),
+        cro=area(B([(14.3, 45.55), (14.65, 45.45), (14.95, 45.28), (15.2, 45.1), (15.45, 44.98), (15.7, 44.85), (16.1, 44.7)], 166, 0.1), [(20, 44.7), (20, 47), (14.3, 47)]))
     # Berlin with the Mittelmark reaches down to Saxony; Brandenburg goes round it, with Magdeburg and the western enclaves
     cut('pru', brb=box(5, 48, 18, 55).difference(area(B([(12.5, 51.3), (12.7, 52.0), (12.75, 52.4), (12.95, 52.75), (13.4, 52.95), (13.9, 52.85), (14.1, 52.5), (14.0, 52.15), (13.8, 51.9), (13.75, 51.3)], 120))))
     # Posen as in the German Empire of 1871: the Drweca, the plains west of Konin, the Prosna by Kalisz; Bialystok beyond the Narew
@@ -229,6 +233,7 @@ CITIES = {
     'fin': {'Turku': (22.27, 60.45), 'Tampere': (23.76, 61.5)}, 'hel': {'Helsinki': (24.94, 60.25)}, 'rom': {'Rome': (12.5, 41.9)}, 'anc': {'Ancona': (13.4, 43.55)},
     'aut': {'Vienna': (16.37, 48.21), 'Linz': (14.29, 48.31)}, 'sty': {'Graz': (15.44, 47.07), 'Klagenfurt': (14.31, 46.72)}, 'hun': {'Pest': (19.1, 47.5)}, 'zad': {'Pecs': (18.23, 46.07), 'Veszprem': (17.91, 47.09)},
     'zat': {'Debrecen': (21.63, 47.53), 'Oradea': (21.93, 47.06), 'Uzhhorod': (22.35, 48.6)}, 'ban': {'Timisoara': (21.23, 45.75), 'Novi Sad': (19.8, 45.35)},
+    'ill': {'Pula': (13.88, 44.9), 'Rijeka': (14.44, 45.36), 'Gospic': (15.37, 44.55), 'Knin': (16.2, 44.04)}, 'slv': {'Ljubljana': (14.5, 46.05), 'Maribor': (15.65, 46.53)}, 'cro': {'Zagreb': (15.98, 45.81), 'Karlovac': (15.55, 45.49), 'Osijek': (18.67, 45.53)},
     'pru': {'Berlin': (13.4, 52.52), 'Potsdam': (13.06, 52.4)}, 'brb': {'Magdeburg': (11.7, 52.1), 'Kustrin': (14.9, 52.6), 'Dortmund': (7.46, 51.51), 'Ansbach': (10.57, 49.3)},
     'ppl': {'Warsaw': (20.98, 52.23), 'Plock': (19.7, 52.55), 'Czestochowa': (19.12, 50.8)}, 'poz': {'Poznan': (16.93, 52.41), 'Bydgoszcz': (18.0, 53.12), 'Torun': (18.6, 53.01)}, 'bia': {'Bialystok': (23.1, 53.13), 'Suwalki': (22.93, 54.1)},
     'bul': {'Pleven': (24.61, 43.41), 'Ruse': (25.97, 43.83)}, 'rum': {'Sofia': (23.32, 42.7), 'Plovdiv': (24.75, 42.15)}, 'dob': {'Varna': (27.85, 43.21), 'Constanta': (28.55, 44.18)},

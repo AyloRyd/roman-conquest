@@ -1200,14 +1200,14 @@ const PARENT: Record<string, string> = {
   apu: 'nap', cal: 'nap', sic: 'nap',
   pom: 'pru', sil: 'pru', wpr: 'pru', epr: 'pru', spb: 'rus', arh: 'spb', vol: 'rus', don: 'rus', ura: 'rus', lev: 'ukr', slo: 'ukr', nov: 'ukr', vit: 'bel',
   wes: 'rhe', thu: 'rhe', bad: 'rhe', wur: 'rhe', mec: 'han', frk: 'bav',
-  // раздел 116 земель на 189
+  // раздел 116 земель на 191
   lim: 'orl', poi: 'loi', dau: 'lyo', lux: 'blg', lor: 'als', frc: 'bur', man: 'spa', leo: 'ocs', nav: 'ocs', grn: 'and', asu: 'gal', ean: 'mid',
   yrk: 'nen', abe: 'sco', hig: 'sco', fri: 'ned', anc: 'rom', jut: 'den', opl: 'nor', hel: 'fin', brb: 'pru', poz: 'ppl', bia: 'ppl', sty: 'aut',
   zad: 'hun', zat: 'hun', ban: 'hun', kur: 'ost', est: 'ost', zmu: 'lit', grd: 'bel', pol: 'bel', mog: 'vit', vln: 'ukr', pod: 'ukr', chg: 'lev',
   stb: 'slo', kry: 'nov', ekt: 'nov', smo: 'rus', yar: 'rus', krs: 'rus', tam: 'rus', psk: 'spb', nvg: 'spb', olo: 'spb', kol: 'arh', vlg: 'arh',
   niz: 'vol', srt: 'vol', ast: 'vol', kub: 'don', gru: 'don', orb: 'ura', sib: 'ura', rum: 'bul', dob: 'bul', kos: 'ser', mac: 'ser', hrz: 'bos',
   mng: 'alb', olt: 'wal', bes: 'mol', brs: 'ott', izm: 'ott', krm: 'ana', trb: 'ana', diy: 'arm', mos: 'mes', bsr: 'mes', has: 'mes', meg: 'egy',
-  ueg: 'egy',
+  ueg: 'egy', cro: 'ill', slv: 'ill',
 };
 
 /** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */

@@ -338,7 +338,7 @@ describe('провинции и государства', () => {
 
   it('партия на 116 землях: новые провинции достаются хозяину старой земли, десант в море доплывает', () => {
     const old = structuredClone(newGame(1));
-    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'] };
+    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'], ill: ['cro', 'slv'] };
     for (const [parent, parts] of Object.entries(split) as [RegionId, RegionId[]][]) {
       old.regions[parent] = { owner: 'R', troops: 7 };
       for (const id of parts) delete (old.regions as Partial<GameState['regions']>)[id];
