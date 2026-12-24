@@ -72,3 +72,5 @@ export const penOf = (scale: number, size: Size) => clamp(overviewScale(size), 0
 export const overviewLabel = (size: Size) => clamp(0.46 + 0.7 * overviewScale(size), 0.68, 1);
 /** Размер ярлыков войск: чем ближе карта, тем они меньше. */
 export const labelScale = (scale: number, size: Size) => overviewLabel(size) * (1 - 0.18 * closeness(scale, size));
+/** До этого масштаба вместо провинций видны целые края. С обзорной карты к провинциям ведёт одно нажатие на «плюс». */
+export const groupScale = (size: Size) => Math.max(overviewScale(size) * 1.35, 0.75);

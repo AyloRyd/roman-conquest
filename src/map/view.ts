@@ -1,7 +1,9 @@
+import { REGIONS } from '../game/data';
 import type { RegionId } from '../game/types';
 import type { Post } from './armies';
-import { between, type Box, clampView, fitBox, labelScale, maxWidth, MIN_WIDTH, moveView, clamp, overviewLabel, overviewScale, penOf, type Point, type Size, type View, wheelFactor, WORLD } from './camera';
+import { between, type Box, clampView, fitBox, groupScale, labelScale, maxWidth, MIN_WIDTH, moveView, clamp, overviewLabel, overviewScale, penOf, type Point, type Size, type View, wheelFactor, WORLD } from './camera';
 import { type Line, Pins } from './pins';
+import type { Look } from './sheet';
 import { type Op, OUTLINES } from './scene';
 import { Snow } from './snow';
 import { getStudio } from './studio';
@@ -11,14 +13,20 @@ import { type Frame, Tiles } from './tiles';
 export interface Scene {
   ground: Op[];
   lit: Op[];
-  /** null — чистая карта, без войск и линий. */
+  /** Ярлыки провинций; null — чистая карта, без войск и линий. */
   posts: Post[] | null;
+  /** Метки целых краёв: их видно издалека. */
+  groups: Post[];
+  /** Нажатие на метку края выбирает страну, а не приближает. */
+  pick: boolean;
   routes: Line[];
   orders: Line[];
   snow: boolean;
   /** Земли, на которые можно нажать. */
   active: RegionId[];
 }
+/** На что навели или нажали: земля или, если есть `lands`, метка целого края. */
+type Target = Pick<Post, 'id' | 'lands'>;
 /** Сколько пикселей карты закрыто панелью справа и снизу. */
 export interface Inset {
   right: number;
@@ -38,6 +46,11 @@ const FLING_MAX = 4;
 export const GLIDE = 300;
 /** Уже этого подписываем земли, в единицах карты. */
 const NAMES = 560;
+/** Метки краёв крупнее ярлыков провинций: их мало. */
+const GROUP_SIZE = 1.25;
+/** Край приближаем с запасом вокруг и сразу настолько, чтобы он раскрылся. */
+const MARGIN = 45;
+const CLOSER = 1.15;
 
 const smooth = (t: number) => 1 - (1 - t) ** 3;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -86,6 +99,8 @@ export class MapView {
   private hover: RegionId | null = null;
   private observer: ResizeObserver;
   private off = new AbortController();
+  /** Издалека видны целые края, а не провинции. */
+  private far = true;
   /** Карту ещё никто не видел: ширина панели становится известна чуть позже самой карты. */
   private unseen = true;
 
@@ -124,7 +139,7 @@ export class MapView {
     this.scene = scene;
     this.ground.setOps(scene.ground);
     this.lit.setOps(scene.lit);
-    this.pins.set(scene.posts ?? []);
+    this.pins.set(scene.posts ?? [], scene.posts ? scene.groups : []);
     if (this.hover && !scene.active.includes(this.hover)) this.hover = null;
     if (this.view) this.paint(performance.now());
     else this.measure();
@@ -263,6 +278,17 @@ export class MapView {
   // толщина линий и ярлыки считаются от всего холста: спрятали панель — они не меняются
   private sizeAt = (scale: number) => labelScale(scale, this.full);
 
+  /** Ярлыки краёв и провинций в этом кадре. */
+  private looks({ scale }: Frame): { far: boolean; groups: Look; lands: Look } {
+    const base = { nameSize: overviewLabel(this.full), still: this.still };
+    const large = (at: number) => this.sizeAt(at) * GROUP_SIZE;
+    return {
+      far: this.far,
+      groups: { ...base, size: large(scale), sizeAt: large, names: true },
+      lands: { ...base, size: this.sizeAt(scale), sizeAt: this.sizeAt, names: this.view!.w < NAMES },
+    };
+  }
+
   private paint(now: number) {
     const { scene } = this;
     if (!scene || !this.view) return;
@@ -274,7 +300,12 @@ export class MapView {
     this.lit.show(frame, this.still, overview);
     this.pump();
     const calm = this.still && !this.busy;
-    this.pins.draw(frame, this.sizeAt(frame.scale), overviewLabel(this.full), this.sizeAt, this.still, this.view.w < NAMES, scene.routes, scene.orders, calm && this.hover ? shapeOf(this.hover) : null);
+    // раскрылись чуть позже, чем сворачиваемся: на самой границе метки не мигают
+    const split = groupScale(this.full);
+    this.far = frame.scale < split * (this.far ? 1 : 0.94);
+    const hover = calm && this.hover ? shapeOf(this.hover) : null;
+    const { routes, orders } = scene;
+    if (this.pins.draw(frame, now, { ...this.looks(frame), split, routes, orders, hover, jump: reduced.matches })) this.redraw();
     this.snowfall(now, frame);
   }
 
@@ -354,7 +385,7 @@ export class MapView {
     const prev = this.pointers.get(e.pointerId);
     const g = this.gesture;
     if (!prev || !g || !this.view) {
-      if (e.pointerType === 'mouse' && !e.buttons) this.setHover(this.landAt(this.at(e), 0));
+      if (e.pointerType === 'mouse' && !e.buttons) this.setHover(this.under(this.at(e), 0));
       return;
     }
     const cur = { x: e.clientX, y: e.clientY };
@@ -384,7 +415,7 @@ export class MapView {
     this.gesture = null;
     if (!g) return;
     if (g.moved) this.throwMap(e.timeStamp);
-    else if (e.type === 'pointerup') this.onTap(this.landAt(this.at(e), e.pointerType === 'mouse' ? 3 : 8));
+    else if (e.type === 'pointerup') this.tap(this.under(this.at(e), e.pointerType === 'mouse' ? 3 : 8));
     this.redraw();
   };
 
@@ -400,20 +431,38 @@ export class MapView {
     this.fling = { x: v.x * k, y: v.y * k };
   }
 
-  private setHover(id: RegionId | null) {
-    this.box.style.cursor = id ? 'pointer' : '';
+  /** Нажали на землю или на метку края: край приближаем, и он раскрывается на провинции. */
+  private tap(target: Target | null) {
+    if (target?.lands && !this.scene?.pick) this.closeUp(target.lands);
+    else this.onTap(target?.id ?? null);
+  }
+  private closeUp(lands: RegionId[]) {
+    const { open } = this;
+    const spots = lands.map((id) => REGIONS[id].pos);
+    const [xs, ys] = [0, 1].map((axis) => spots.map((pos) => pos[axis]));
+    const [x, y] = [Math.min(...xs) - MARGIN, Math.min(...ys) - MARGIN];
+    const to = fitBox(open, { x, y, w: Math.max(...xs) + MARGIN - x, h: Math.max(...ys) + MARGIN - y });
+    // большой край целиком не раскроется: показываем его середину
+    const w = Math.min(to.w, open.w / (groupScale(this.full) * CLOSER));
+    const h = (w * open.h) / open.w;
+    this.goTo(clampView({ x: to.x + (to.w - w) / 2, y: to.y + ((to.w * open.h) / open.w - h) / 2, w }, open));
+  }
+
+  private setHover(target: Target | null) {
+    this.box.style.cursor = target ? 'pointer' : '';
+    const id = target && !target.lands ? target.id : null;
     if (this.hover === id) return;
     this.hover = id;
     this.redraw();
   }
 
-  /** Земля в этой точке окна: сначала ярлык, потом сама земля, потом ярлык рядом. */
-  private landAt(p: Point, slack: number): RegionId | null {
+  /** Что в этой точке окна: сначала ярлык, потом сама земля, потом ярлык рядом. В метку края попасть легче: она одна на всю страну. */
+  private under(p: Point, slack: number): Target | null {
     const { scene } = this;
     if (!scene?.posts || !this.view) return null;
     const frame = this.frame();
-    const size = this.sizeAt(frame.scale);
-    const label = this.pins.hit(p.x, p.y, frame, size, 0);
+    const looks = this.looks(frame);
+    const label = this.pins.hit(p.x, p.y, frame, looks, looks.far ? slack : 0);
     if (label) return label;
     const [x, y] = [(p.x + frame.left) / frame.scale, (p.y + frame.top) / frame.scale];
     probe ??= document.createElement('canvas').getContext('2d')!;
@@ -421,8 +470,8 @@ export class MapView {
     for (const id of scene.active) {
       const b = bounds?.[id];
       if (b && (x < b[0] || y < b[1] || x > b[2] || y > b[3])) continue;
-      if (probe.isPointInPath(shapeOf(id), x, y)) return id;
+      if (probe.isPointInPath(shapeOf(id), x, y)) return { id };
     }
-    return slack ? this.pins.hit(p.x, p.y, frame, size, slack) : null;
+    return slack ? this.pins.hit(p.x, p.y, frame, looks, slack) : null;
   }
 }

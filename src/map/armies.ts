@@ -3,6 +3,7 @@ import { guestsIn, sideOf } from '../game/diplomacy';
 import { canMarch, frozen, home, lands, me } from '../game/engine';
 import { menShort } from '../game/men';
 import type { FactionId, GameState, Landing, RegionId, Side } from '../game/types';
+import { type Group, GROUPS } from './groups';
 
 /** Одна армия на карте: чей флаг и сколько людей. */
 export interface Army {
@@ -12,9 +13,12 @@ export interface Army {
   /** Не гарнизон, а десант в море. */
   landing?: boolean;
 }
-/** Всё, что стоит на земле: армии столбиком, столица, снег. */
+/** Всё, что стоит на земле или в целом краю: армии столбиком, столица, снег. */
 export interface Post {
+  /** Земля; у края — та, где стоит его главная армия. */
   id: RegionId;
+  /** Все земли края; нет — это метка одной земли. */
+  lands?: RegionId[];
   name: string;
   x: number;
   y: number;
@@ -25,7 +29,7 @@ export interface Post {
   snow: boolean;
   /** Эта армия уже ходила. */
   dim: boolean;
-  /** Кто поверх: столицы выше соседей, выше всех Роман. */
+  /** Чем больше, тем выше лежит и тем меньше уступает место соседям. */
   rank: number;
 }
 
@@ -56,15 +60,45 @@ const fleets = (game: GameState): Post[] =>
     return { id: l.to, name: '', x, y, armies: [{ side: l.owner, color: FACTIONS[l.owner].dark, troops: l.troops, landing: true }], seat: null, snow: false, dim: false, rank: 4 };
   });
 
+/** Кто поверх: столицы выше соседей, выше всех Роман. */
+const rankOf = (seat: Post['seat']) => (!seat ? 0 : seat.side === 'R' ? 3 : seat.power ? 2 : 1);
+
 export function posts(game: GameState, diplo: boolean): Post[] {
   const tired = (id: RegionId, f: FactionId) => !diplo && game.mode === 'march' && game.regions[id].owner === f && !canMarch(game, id);
   return lands(game)
     .map((id): Post => {
       const seat = seatOf(game, id);
       const [x, y] = REGIONS[id].pos;
-      const rank = !seat ? 0 : seat.side === 'R' ? 3 : seat.power ? 2 : 1;
-      return { id, name: REGIONS[id].name, x, y, armies: stack(game, id), seat, snow: frozen(game, id), dim: tired(id, me(game)), rank };
+      return { id, name: REGIONS[id].name, x, y, armies: stack(game, id), seat, snow: frozen(game, id), dim: tired(id, me(game)), rank: rankOf(seat) };
     })
+    .sort((a, b) => a.rank - b.rank)
+    .concat(fleets(game));
+}
+
+/** Общая метка края: сколько в нём войск у каждой стороны. null — показывать издалека нечего. */
+function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group): Post | null {
+  const sums = new Map<Side, Army>();
+  for (const id of lands)
+    for (const army of stack(game, id)) {
+      const sum = sums.get(army.side);
+      if (sum) sum.troops += army.troops;
+      else if (!minor || (army.side in FACTIONS && army.side !== 'NEU')) sums.set(army.side, { ...army });
+    }
+  const all = [...sums.values()].sort((a, b) => b.troops - a.troops);
+  if (!all.length) return null;
+  const armies = all.filter((army) => army.troops > 0);
+  // столицы мелких государств издалека не видны, как и их армии
+  const seat = minor ? null : (lands.map((id) => seatOf(game, id)).find(Boolean) ?? null);
+  const main = lands.filter((id) => sideOf(game, id) === all[0].side);
+  const id = main.find((x) => SEATS[x]) ?? main[0] ?? lands[0];
+  const snow = lands.filter((x) => frozen(game, x)).length * 2 > lands.length;
+  return { id, lands: lands.length > 1 ? lands : undefined, name, x, y, armies: armies.length ? armies : [all[0]], seat, snow, dim: false, rank: rankOf(seat) };
+}
+/** Ярлыки издалека: по одному на край. В Египетском походе земель мало, там края не нужны. */
+export function groupPosts(game: GameState): Post[] {
+  if (game.scenario === 'egypt') return [];
+  return GROUPS.map((group) => groupPost(game, group))
+    .filter((post) => post !== null)
     .sort((a, b) => a.rank - b.rank)
     .concat(fleets(game));
 }

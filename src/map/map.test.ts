@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../game/engine';
-import { armyText, posts, stack } from './armies';
-import { between, clampView, fitBox, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
+import { REGION_IDS } from '../game/data';
+import { armyText, groupPosts, posts, stack } from './armies';
+import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
+import { GROUPS } from './groups';
 import { type Rect, Spread } from './labels';
 import { groundOps } from './scene';
 
@@ -66,6 +68,50 @@ describe('масштаб карты', () => {
     expect(between(a, b, 0)).toEqual(a);
     expect(between(a, b, 1)).toEqual(b);
     expect(between(a, b, 0.5).w).toBeCloseTo(Math.sqrt(a.w * b.w));
+  });
+});
+
+describe('большие края', () => {
+  const label = (s: ReturnType<typeof game>, name: string) => groupPosts(s).find((post) => post.name === name);
+
+  it('каждая земля входит ровно в один край', () => {
+    expect(GROUPS.flatMap(({ lands }) => lands).sort()).toEqual([...REGION_IDS].sort());
+  });
+
+  it('у каждой державы сумма по краям равна сумме по землям', () => {
+    const s = game();
+    // свои гости в чужом краю тоже считаются
+    s.guests = { bav: { R: 4 }, swi: { AUT: 2 } };
+    const count = (list: ReturnType<typeof posts>) => {
+      const sums: Record<string, number> = {};
+      for (const { side, troops } of list.flatMap((post) => post.armies)) sums[side] = (sums[side] ?? 0) + troops;
+      return sums;
+    };
+    const [near, far] = [count(posts(s, false)), count(groupPosts(s))];
+    for (const power of ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR']) expect([power, far[power]]).toEqual([power, near[power]]);
+  });
+
+  it('армии мелких немцев и итальянцев издалека не видны, а войска держав там видны', () => {
+    const s = game();
+    expect(label(s, 'Германия')).toBeUndefined();
+    expect(label(s, 'Италия')!.armies.map((a) => a.side)).toEqual(['R']);
+    s.guests = { bav: { R: 4 }, sax: { AUT: 6 } };
+    expect(label(s, 'Германия')!.armies.map((a) => [a.side, a.troops])).toEqual([['AUT', 6], ['R', 4]]);
+  });
+
+  it('столица видна и на метке края', () => {
+    expect(label(game(), 'Франция')).toMatchObject({ id: 'fra', seat: { side: 'R', held: true } });
+    expect(label(game(), 'Турция')).toMatchObject({ id: 'ott', seat: { side: 'OTT', held: true } });
+    expect(label(game(), 'Балканы')!.seat).toBeNull();
+  });
+
+  it('в Египетском походе земель мало: края не нужны', () => {
+    expect(groupPosts(newGame(1, 'egypt'))).toEqual([]);
+  });
+
+  it('вся карта — края, а одно нажатие на «плюс» на компьютере раскрывает провинции', () => {
+    for (const size of [DESKTOP, PHONE]) expect(overviewScale(size)).toBeLessThan(groupScale(size));
+    expect(overviewScale(DESKTOP) * 1.4).toBeGreaterThan(groupScale(DESKTOP));
   });
 });
 

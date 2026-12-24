@@ -9,7 +9,8 @@ React + TypeScript + Vite, the map is drawn on canvas in background threads, so 
 The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
 on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
-Where labels do not fit on a zoomed-out map, only the flag is left; zoom in to see the number.
+On a zoomed-out map the armies are added up into one label per large region (`src/map/groups.ts`: France, Austria, the Balkans, Turkey…), like clusters on a property search map;
+zoom in or tap the label and it flies apart into provinces. The small German, Italian and Swiss armies show up only close by.
 The game itself is in Russian.
 
 191 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,

@@ -4,7 +4,7 @@ import { assault, isWinter, lands, me, routes, scenario, seaRoutes } from '../ga
 import { atWar, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
-import { atSea, posts } from '../map/armies';
+import { atSea, groupPosts, posts } from '../map/armies';
 import type { Line } from '../map/pins';
 import { ATTACK, countryOps, friendly, groundOps, litOps, MOVE } from '../map/scene';
 import type { Inset, Scene } from '../map/view';
@@ -34,6 +34,8 @@ function sceneOf(game: GameState, bare: boolean, diplomacy: FactionId | null, co
     ground: groundOps(game, diplomacy),
     lit: !diplomacy ? litOps(game) : country ? countryOps(game, diplomacy, country) : [],
     posts: bare ? null : posts(game, !!diplomacy),
+    groups: bare ? [] : groupPosts(game),
+    pick: !!diplomacy,
     routes: bare ? [] : seaRoutes(game).map(([a, b]) => ({ points: [REGIONS[a].pos, REGIONS[b].pos] })),
     orders: bare || diplomacy ? [] : [...wakes(game), ...orders(game)],
     snow: isWinter(game) && lands(game).some((id) => WINTER_LANDS.includes(id)),
