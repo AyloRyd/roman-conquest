@@ -78,6 +78,18 @@ describe('ярлыки войск', () => {
     expect(land).toBeGreaterThan(capital * 2);
   });
 
+  it('где тесно, от ярлыка остаётся флаг, но столицы видны целиком, а вблизи — все', () => {
+    const list = posts(game(), false);
+    const dot = { left: -7, right: 7, top: -7, bottom: 7 };
+    const spread = new Spread(list, rects(list), (s) => labelScale(s, PHONE), list.map((p) => (p.rank ? undefined : dot)));
+    const folded = (scale: number) => list.filter((_, i) => spread.folded(i, scale));
+    const far = folded(overviewScale(PHONE));
+    expect(far.length).toBeGreaterThan(0);
+    expect(far.length).toBeLessThan(list.length / 3);
+    expect(far.every((p) => !p.seat)).toBe(true);
+    expect(folded(scaleOf({ x: 0, y: 0, w: MIN_WIDTH }, PHONE))).toEqual([]);
+  });
+
   it('армии стоят столбиком: самая большая снизу', () => {
     const s = game();
     s.regions.fra.troops = 6;

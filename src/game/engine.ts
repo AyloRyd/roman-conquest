@@ -5,6 +5,16 @@ import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAns
 import type { Deed } from './diplomacy';
 import type { Action, FactionId, GameState, Landing, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
+/** Копия партии, которую можно менять. Земель почти двести, поэтому их копируем напрямую: structuredClone втрое медленнее. */
+function copy({ regions, ...rest }: GameState): GameState {
+  const lands = {} as GameState['regions'];
+  for (const id of REGION_IDS) {
+    const { owner, troops } = regions[id];
+    lands[id] = { owner, troops };
+  }
+  return { ...structuredClone(rest), regions: lands };
+}
+
 /* ---------- чтение состояния ---------- */
 
 export const scenario = (s: GameState) => SCENARIOS[s.scenario];
@@ -49,19 +59,28 @@ export function neighbors(s: GameState, id: RegionId): RegionId[] {
 export function routes(s: GameState, from: RegionId, f: FactionId = s.regions[from].owner): Map<RegionId, RegionId[]> {
   const found = new Map<RegionId, RegionId[]>(neighbors(s, from).map((id) => [id, []]));
   if (s.scenario === 'egypt') return found;
-  let wave = [...found.keys()].filter((id) => canPass(s, f, sideOf(s, id))).map((id) => [id]);
+  // земель много, а сторон мало: отношения с каждой смотрим один раз
+  const known = new Map<Side, { pass: boolean; ally: boolean; open: boolean }>();
+  const look = (id: RegionId) => {
+    const side = sideOf(s, id);
+    let host = known.get(side);
+    if (!host) known.set(side, (host = { pass: canPass(s, f, side), ally: allied(s, f, side), open: side === f || atWar(s, f, side) }));
+    return host;
+  };
+  let wave = [...found.keys()].filter((id) => look(id).pass).map((id) => [id]);
+  if (!wave.length) return found;
   const crossed = new Set<RegionId>([from, ...wave.flat()]);
   for (let step = 0; step < B.passageSteps && wave.length; step++) {
     const next: RegionId[][] = [];
     for (const path of wave)
       for (const id of neighbors(s, path[path.length - 1])) {
         if (crossed.has(id)) continue;
-        const side = sideOf(s, id);
-        if (canPass(s, f, side)) {
+        const host = look(id);
+        if (host.pass) {
           crossed.add(id);
-          if (!found.has(id) && allied(s, f, side)) found.set(id, path);
+          if (!found.has(id) && host.ally) found.set(id, path);
           next.push([...path, id]);
-        } else if (!found.has(id) && (side === f || atWar(s, f, side))) found.set(id, path);
+        } else if (!found.has(id) && host.open) found.set(id, path);
       }
     wave = next;
   }
@@ -90,8 +109,8 @@ export const landingReady = (s: GameState, l: Landing) => l.owner === me(s) && l
 /** Морские пути, которые сейчас открыты. */
 export const seaRoutes = (s: GameState) => scenario(s).sea.filter(([a, b]) => neighbors(s, a).includes(b));
 
-/** Рекруты в ход: пока столица потеряна — только часть. */
-export const income = (s: GameState, f: FactionId = me(s)) => Math.ceil(fullIncome(s, f) * (capitalLost(s, f) ? B.capitalIncome : 1));
+/** Рекруты в ход: пока столица потеряна — только часть. Малые земли дают доли отряда, поэтому считаем четвертями. */
+export const income = (s: GameState, f: FactionId = me(s)) => Math.ceil(fullIncome(s, f) * (capitalLost(s, f) ? B.capitalIncome : 1) * 4) / 4;
 function fullIncome(s: GameState, f: FactionId) {
   const mine = ownedBy(s, f);
   // другие державы людей: обычный набор с земель, без союзов Романа
@@ -121,7 +140,7 @@ export const conquered = (s: GameState, f: FactionId) =>
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
 /** Сколько войск земли ещё может пойти в этом ходу: если сюда пришли войска — никто; отступившие отдыхают; один отряд всегда остаётся. */
 export const ready = (s: GameState, id: RegionId) => {
-  if (s.arrived.includes(id)) return 0;
+  if ((s.regions[id].owner !== me(s) && !s.guests[id]) || s.arrived.includes(id)) return 0;
   const rested = force(s, me(s), id) - (s.tired[id] ?? 0);
   // из гостей можно уйти всем: землю держит хозяин
   return Math.max(0, s.regions[id].owner === me(s) ? Math.min(rested, s.regions[id].troops - 1) : rested);
@@ -184,12 +203,15 @@ function scene(s: GameState, flag: keyof typeof STORY, extra = '') {
 }
 
 function startTurn(s: GameState, first = false) {
+  // в поход идут целые отряды, а неполный ждёт следующего хода
   const recruits = income(s);
+  const ready = recruits + (s.carry?.[me(s)] ?? 0);
+  s.carry = { ...s.carry, [me(s)]: ready % 1 };
   // сюжет и события — раз за ход, у первого оставшегося игрока
   const round = s.current === s.players.findIndex((p) => !s.out.includes(p));
   // круг прошёл: без ответа предложения сгорают
   s.offers = s.offers.filter((o) => o.from !== me(s));
-  Object.assign(s, { reserve: s.reserve + recruits, arrived: [], tired: {}, selected: null, viewed: null, mode: 'deploy' });
+  Object.assign(s, { reserve: s.reserve + Math.floor(ready), arrived: [], tired: {}, selected: null, viewed: null, mode: 'deploy' });
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
   log(s, `Ход ${s.turn} · ${season(s)}${whose} · рекруты +${men(recruits)}`, 'turn');
   if (!round) return;
@@ -424,9 +446,9 @@ function egyptTurnStory(s: GameState) {
     egy.troops = result.left;
     if (result.won) {
       egy.owner = 'OTT';
-      scene(s, 'landing', '\n\nДесант взял Египет. Отбей его!');
+      scene(s, 'landing', '\n\nДесант взял Каир. Отбей его!');
     } else {
-      scene(s, 'landing', `\n\nДесант сброшен в море. В Египте осталось солдат: ${men(egy.troops)}.`);
+      scene(s, 'landing', `\n\nДесант сброшен в море. В Каире осталось солдат: ${men(egy.troops)}.`);
     }
   }
 }
@@ -844,7 +866,9 @@ function enemiesTurn(s: GameState) {
     const foe = (id: RegionId) => atWar(s, faction, sideOf(s, id));
     const reach = new Map(mine.map((id) => [id, [...routes(s, id).keys()]]));
     const border = mine.filter((id) => reach.get(id)!.some(foe));
-    const pool = border.length ? border : [...mine];
+    // войны рядом нет — рекруты встают у границ, а не в глубине страны
+    const edge = mine.filter((id) => reach.get(id)!.some((n) => sideOf(s, n) !== faction));
+    const pool = border.length ? border : edge.length ? edge : [...mine];
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
     if (coalition.includes(faction)) for (const id of [...pool].sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) at(id).troops += B.coalitionTroops;
 
@@ -1066,7 +1090,7 @@ export function joinBar(s: GameState, f: FactionId): string | null {
 /** Человек садится за державу компьютера: всё, что у неё есть, остаётся при ней. Ходит в общем порядке; если её очередь уже прошла — со следующего круга. */
 export function join(state: GameState, f: FactionId): GameState {
   if (joinBar(state, f)) return state;
-  const s = structuredClone(state);
+  const s = copy(state);
   const now = me(s);
   s.players = PLAYABLE[s.scenario].filter((p) => p === f || s.players.includes(p));
   s.current = s.players.indexOf(now);
@@ -1081,7 +1105,7 @@ export function reduce(state: GameState, action: Action): GameState {
   if (state.over && action.type !== 'closeDialog') return state;
   // записи летописи не меняются: копируем только список, иначе на них уходит почти всё время
   const { log: entries, ...rest } = state;
-  const s: GameState = { ...structuredClone(rest), log: [...entries] };
+  const s: GameState = { ...copy(rest as GameState), log: [...entries] };
   if (s.notice) s.notice.old = true;
   switch (action.type) {
     case 'tap':
@@ -1176,6 +1200,14 @@ const PARENT: Record<string, string> = {
   apu: 'nap', cal: 'nap', sic: 'nap',
   pom: 'pru', sil: 'pru', wpr: 'pru', epr: 'pru', spb: 'rus', arh: 'spb', vol: 'rus', don: 'rus', ura: 'rus', lev: 'ukr', slo: 'ukr', nov: 'ukr', vit: 'bel',
   wes: 'rhe', thu: 'rhe', bad: 'rhe', wur: 'rhe', mec: 'han', frk: 'bav',
+  // раздел 116 земель на 189
+  lim: 'orl', poi: 'loi', dau: 'lyo', lux: 'blg', lor: 'als', frc: 'bur', man: 'spa', leo: 'ocs', nav: 'ocs', grn: 'and', asu: 'gal', ean: 'mid',
+  yrk: 'nen', abe: 'sco', hig: 'sco', fri: 'ned', anc: 'rom', jut: 'den', opl: 'nor', hel: 'fin', brb: 'pru', poz: 'ppl', bia: 'ppl', sty: 'aut',
+  zad: 'hun', zat: 'hun', ban: 'hun', kur: 'ost', est: 'ost', zmu: 'lit', grd: 'bel', pol: 'bel', mog: 'vit', vln: 'ukr', pod: 'ukr', chg: 'lev',
+  stb: 'slo', kry: 'nov', ekt: 'nov', smo: 'rus', yar: 'rus', krs: 'rus', tam: 'rus', psk: 'spb', nvg: 'spb', olo: 'spb', kol: 'arh', vlg: 'arh',
+  niz: 'vol', srt: 'vol', ast: 'vol', kub: 'don', gru: 'don', orb: 'ura', sib: 'ura', rum: 'bul', dob: 'bul', kos: 'ser', mac: 'ser', hrz: 'bos',
+  mng: 'alb', olt: 'wal', bes: 'mol', brs: 'ott', izm: 'ott', krm: 'ana', trb: 'ana', diy: 'arm', mos: 'mes', bsr: 'mes', has: 'mes', meg: 'egy',
+  ueg: 'egy',
 };
 
 /** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */

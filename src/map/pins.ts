@@ -14,6 +14,8 @@ const PILL = 14;
 const FLAG = 6;
 const GOLD = '#d4ad55';
 const NAME = 11;
+/** Ярлык, от которого остался один флаг. */
+const DOT: Rect = { left: -FLAG - 1, right: FLAG + 1, top: -FLAG - 1, bottom: FLAG + 1 };
 /** Строки столбика не слипаются. */
 const GAP = 1.5;
 
@@ -61,6 +63,8 @@ interface Pin {
   /** Полширины названия земли. */
   half: number;
   label?: Sprite;
+  /** Один флаг, если для числа нет места. */
+  dot?: Sprite;
   name?: Sprite;
   /** Прежняя картинка: новая ляжет на её место. */
   old?: Sprite;
@@ -141,7 +145,7 @@ export class Pins {
       const look = JSON.stringify([post.name, post.armies, post.seat, post.snow]);
       const old = was.get(post.id);
       if (old?.look === look) return Object.assign(old, { post, index });
-      return { ...this.layout(post), index, look, name: old?.name, old: old?.label ?? old?.old };
+      return { ...this.layout(post), index, look, name: old?.name, dot: old?.dot, old: old?.label ?? old?.old };
     });
     // соседей разводим заново, только если у ярлыков поменялись размеры
     const shape = this.pins.map(({ post, rect }) => [post.id, rect.left, rect.top, rect.right, rect.bottom].join()).join(';');
@@ -190,6 +194,9 @@ export class Pins {
     const hat = rows.some((row) => row.portrait) ? 16 : 2;
     return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (post.snow ? 15 : 3), top: rect.top - (post.snow ? Math.max(hat, 6) : hat), bottom: rect.bottom + 3 }, k, old);
   }
+  /** Сворачиваются только простые ярлыки: столицы, столбики и десанты видны всегда. */
+  private folds = ({ rows, post }: Pin) => rows.length === 1 && !post.rank;
+  private rectOf = (pin: Pin, scale: number) => (this.spread!.folded(pin.index, scale) ? DOT : pin.rect);
   private get bottom() {
     return this.free.y + this.free.tall + 1;
   }
@@ -203,6 +210,7 @@ export class Pins {
     this.free = { x: 0, y: 0, tall: 0 };
     for (const pin of this.pins) {
       pin.label = this.cutLabel(pin, k);
+      pin.dot = this.cut({ left: DOT.left - 1, right: DOT.right + 1, top: DOT.top - 1, bottom: DOT.bottom + 3 }, k);
       pin.name = this.cut({ left: -pin.half - 3, right: pin.half + 3, top: 0, bottom: NAME * 1.5 }, n);
     }
     // запас внизу — для ярлыков, которые вырастут
@@ -211,6 +219,7 @@ export class Pins {
     for (const pin of this.pins) {
       const { label, name, post } = pin;
       this.drawLabel(g, pin, label!, k);
+      this.drawDot(g, pin, k);
       g.setTransform(n, 0, 0, n, name!.sx + name!.ox, name!.sy + name!.oy);
       g.font = font(NAME);
       g.textAlign = 'center';
@@ -236,8 +245,24 @@ export class Pins {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(cell.sx, cell.sy, cell.w, cell.h);
       this.drawLabel(g, pin, cell, k);
+      const dot = pin.dot!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(dot.sx, dot.sy, dot.w, dot.h);
+      this.drawDot(g, pin, k);
       pin.label = cell;
     }
+  }
+
+  private drawDot(g: CanvasRenderingContext2D, { rows: [row], dot }: Pin, k: number) {
+    const { sx, sy, ox, oy } = dot!;
+    g.setTransform(k, 0, 0, k, sx + ox, sy + oy);
+    for (const [y, color] of [[1, 'rgba(0,0,0,.25)'], [0, '#fff']] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(0, y, FLAG + 1, 0, Math.PI * 2);
+      g.fill();
+    }
+    this.drawFace(g, { ...row, y: 0, radius: FLAG, portrait: false });
   }
 
   private drawLabel(g: CanvasRenderingContext2D, { rows, rect, post }: Pin, { sx, sy, ox, oy }: Sprite, k: number) {
@@ -353,13 +378,13 @@ export class Pins {
     if (this.named.scale === frame.scale) return this.named.ids;
     const n = this.nameSize;
     const box = (pin: Pin) => ({ ...this.spot(pin, frame), pin });
-    const labels = this.pins.map(box).map(({ x, y, pin: { rect } }) => [x + rect.left * size, y + rect.top * size, x + rect.right * size, y + rect.bottom * size]);
+    const labels = this.pins.map(box).map(({ x, y, pin }) => ({ x, y, rect: this.rectOf(pin, frame.scale) })).map(({ x, y, rect }) => [x + rect.left * size, y + rect.top * size, x + rect.right * size, y + rect.bottom * size]);
     const ids = new Set<RegionId>();
     // пара пикселей внахлёст чтению не мешает
     const clash = (a: number[], b: number[]) => a[0] + 3 < b[2] && b[0] + 3 < a[2] && a[1] + 3 < b[3] && b[1] + 3 < a[3];
     for (const pin of [...this.pins].reverse()) {
       const { x, y } = this.spot(pin, frame);
-      const top = y + (pin.rect.bottom + 1) * size;
+      const top = y + (this.rectOf(pin, frame.scale).bottom + 1) * size;
       const name = [x - pin.half * n, top, x + pin.half * n, top + NAME * 1.25 * n];
       if (labels.some((other) => clash(name, other))) continue;
       labels.push(name);
@@ -407,7 +432,7 @@ export class Pins {
     if (!this.spread || (still && key !== this.spreadKey)) {
       this.spreadKey = key;
       this.named.scale = 0;
-      this.spread = new Spread(this.pins.map((pin) => pin.post), this.pins.map((pin) => pin.rect), sizeAt);
+      this.spread = new Spread(this.pins.map((pin) => pin.post), this.pins.map((pin) => pin.rect), sizeAt, this.pins.map((pin) => (this.folds(pin) ? DOT : undefined)));
     }
     // пока масштаб меняется, хватает прежнего списка
     const readable = !names ? null : still || !this.named.scale ? this.fitting(frame, size) : this.named.ids;
@@ -424,8 +449,8 @@ export class Pins {
     for (const pin of this.pins) {
       const { x, y } = this.spot(pin, frame);
       ctx.globalAlpha = pin.post.dim ? 0.55 : 1;
-      if (readable?.has(pin.post.id)) put(pin.name!, x, y + (pin.rect.bottom + 1) * size, 1);
-      put(pin.label!, x, y, q);
+      if (readable?.has(pin.post.id)) put(pin.name!, x, y + (this.rectOf(pin, scale).bottom + 1) * size, 1);
+      put(this.spread.folded(pin.index, scale) ? pin.dot! : pin.label!, x, y, q);
     }
     ctx.globalAlpha = 1;
   }
@@ -435,7 +460,7 @@ export class Pins {
     if (!this.spread) return null;
     for (const pin of [...this.pins].reverse()) {
       const at = this.spot(pin, frame);
-      const { left, right, top, bottom } = pin.rect;
+      const { left, right, top, bottom } = this.rectOf(pin, frame.scale);
       if (x > at.x + left * size - slack && x < at.x + right * size + slack && y > at.y + top * size - slack && y < at.y + bottom * size + slack) return pin.post.id;
     }
     return null;

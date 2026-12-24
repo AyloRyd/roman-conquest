@@ -9,9 +9,10 @@ React + TypeScript + Vite, the map is drawn on canvas in background threads, so 
 The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
 on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
+Where labels do not fit on a zoomed-out map, only the flag is left; zoom in to see the number.
 The game itself is in Russian.
 
-116 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+189 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
@@ -107,6 +108,9 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
+The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
+To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes seconds instead of minutes.
+`<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
 and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_europe`, `ne_10m_admin_1_states_provinces`.
 
@@ -126,6 +130,7 @@ and Al Bahah provinces. No Ottoman lands in Africa besides Egypt.
 Bavaria follows today's Bayern; Hanover is today's Lower Saxony without Oldenburg, Brunswick and Schaumburg-Lippe.
 Prussian Poland is drawn by hand after the Duchy of Warsaw of 1807. Austria's Polish lands are split along the 1809–1815
 border (the Vistula, the San, then east to the Bug): Austrian Poland to the north, Galicia with Bukovina to the south.
-The Moon Sound islands (Saaremaa, Hiiumaa, Muhu) belong to the Ostsee province. Where data sources disagree, a land
+The Moon Sound islands (Saaremaa, Hiiumaa, Muhu) belong to Estland (Эстляндия). Where data sources disagree, a land
 gets small crumbs inside its neighbours; the script hands each one to the neighbour it shares the longest border with.
-The lines between lands inside Russia are modern.
+The lines between lands inside Russia are modern. The smaller provinces follow rivers and old regional borders where they can;
+the rest are drawn by eye. Posen is cut from Prussian Poland along the German Empire's border, Holland is cut along the Rhine and past Amsterdam.

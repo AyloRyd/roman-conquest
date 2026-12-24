@@ -1,5 +1,6 @@
 import json, os, sys
-import split_austria
+import split_austria, splits
+from lines import ragged, smooth
 from malta import MALTA
 import numpy as np
 from shapely.geometry import shape, mapping, box, LineString, MultiLineString, Polygon, MultiPolygon, Point
@@ -7,14 +8,6 @@ from shapely.ops import linemerge, nearest_points, unary_union, transform
 from shapely.geometry.polygon import orient
 
 H = sys.argv[1]
-def smooth(pts, n=3):
-    """a hand-drawn line without its corners (Chaikin); the ends stay where they are"""
-    for _ in range(n):
-        out = [pts[0]]
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            out += [(.75 * x0 + .25 * x1, .75 * y0 + .25 * y1), (.25 * x0 + .75 * x1, .25 * y0 + .75 * y1)]
-        pts = out + [pts[-1]]
-    return pts
 # the whole world east to Chukotka: the Ottoman and Russian empires are kept whole, not cut at the map's edge
 WIN = box(-80, -5, 200, 85)
 
@@ -116,7 +109,7 @@ for k, g in order:
 
 
 # ---------- hand-corrected 1800 borders, following real rivers ----------
-import heapq, random
+import heapq
 from collections import defaultdict
 def _rivers(B=box(3,43,33,57)):
     adj=defaultdict(list); ends=[]
@@ -540,15 +533,6 @@ out['mlt'] = MALTA
 out['aut'], out['tir'], out['slz'], _ = split_austria.split(out['aut'])
 take('rus', box(24.6, 59.9, 33, 72), 'swe', 'den')
 # the lines inside Ukraine and White Russia follow the rivers; where there is none, a line is bent at random (the same every time)
-def ragged(pts, seed, n=3, amp=0.16):
-    rnd = random.Random(seed)
-    for _ in range(n):
-        out = [pts[0]]
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            d = rnd.uniform(-amp, amp)
-            out += [((x0 + x1) / 2 - (y1 - y0) * d, (y0 + y1) / 2 + (x1 - x0) * d), (x1, y1)]
-        pts = out
-    return pts
 ADJ_, NODES, ARR = _rivers(box(24, 43, 44, 58))
 def stream(a, b):
     return list(LineString(river(a, b)).simplify(0.035).coords)
@@ -711,43 +695,20 @@ for k, polys in final.items():
     b = MultiPolygon(polys).bounds
     print(k, len(polys), round(sum(p.area for p in polys), 1), [round(x) for x in b], 'holes', sum(len(p.interiors) for p in polys), file=sys.stderr)
     res.append({'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
-# states: one outline per state, drawn thicker than the province borders inside it
-STATES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'game', 'states.json')))
-ids = {f['id'] for f in res}
+whole = {f['id']: shape(f['geometry']) for f in res}
+# the big provinces are cut into smaller ones, then the states are outlined
+fin = splits.split(whole, H)
+STATES = splits.states()
 for st, info in STATES.items():
-    missing = [x for x in info['parts'] if x not in ids]
+    missing = [x for x in info['parts'] if x not in fin]
     assert not missing, (st, missing)
-for k in ids:
+for k in fin:
     assert sum(k in info['parts'] for info in STATES.values()) == 1, ('province in no state or in two', k)
-geo = {f['id']: shape(f['geometry']) for f in res}
-def lines(g):
-    return [x for x in getattr(g, 'geoms', [g]) if x.geom_type == 'LineString' and x.length > 0]
-for st, info in STATES.items():
-    # close the seams between the provinces, so that a gap between two data sources is not drawn as a thick dot
-    g = unary_union([geo[k].buffer(0.03, join_style=2) for k in info['parts']]).buffer(-0.03, join_style=2)
-    alien = unary_union([geo[k] for k in geo if k not in info['parts']])
-    polys = []
-    for p in getattr(g, 'geoms', [g]):
-        if isinstance(p, Polygon) and p.area > 0.002:
-            holes = [h for h in p.interiors if Polygon(h).intersection(alien).area > 0.02 or Polygon(h).area > 0.3]
-            polys.append(orient(Polygon(p.exterior, holes), sign=-1.0))
-    res.append({'type': 'Feature', 'id': 'state:' + st, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
-    # the borders between its provinces, each drawn once
-    inner = []
-    for i, a in enumerate(info['parts']):
-        for b in info['parts'][i + 1:]:
-            near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
-            if near_b.is_empty:
-                continue
-            merged = linemerge(lines(near_b)) if len(lines(near_b)) > 1 else near_b
-            inner += [x for x in lines(merged) if x.length > 0.12]
-    if inner:
-        res.append({'type': 'Feature', 'id': 'inner:' + st, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
+res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in fin.items()] + splits.borders(fin, STATES)
 res.append({'type': 'Feature', 'id': 'lakes', 'properties': {}, 'geometry': mapping(MultiPolygon(lakes))})
 json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w'))
 
-# sanity: who owns key cities
-fin = {f['id']: shape(f['geometry']) for f in res if f['id'] != 'lakes' and not f['id'].startswith(('state:', 'inner:'))}
+# sanity: who owns key cities, before the big provinces are cut
 exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)},'orl':{'Orleans':(1.9,47.9),'Bourges':(2.4,47.08),'Limoges':(1.26,45.83)},'pic':{'Lille':(3.06,50.63),'Amiens':(2.3,49.89)},'loi':{'Nantes':(-1.5,47.25),'Poitiers':(0.34,46.58),'Angers':(-0.55,47.47)},
  'lan':{'Toulouse':(1.44,43.6),'Montpellier':(3.85,43.65)},'prv':{'Aix':(5.45,43.53),'Nice':(7.22,43.75),'Corte':(9.15,42.31)},'lyo':{'Lyon':(4.83,45.76),'Clermont':(3.08,45.78),'Grenoble':(5.72,45.19),'Chambery':(5.92,45.57)},
  'blg':{'Antwerp':(4.4,51.2),'Brussels':(4.35,50.85),'Maastricht':(5.69,50.85),'Venlo':(6.15,51.37),'Roermond':(6,51.19),'Terneuzen':(3.83,51.29),'Luxembourg':(6.13,49.61)},
@@ -799,15 +760,7 @@ exp = {'fra':{'Paris':(2.35,48.86),'Versailles':(2.13,48.8),'Melun':(2.66,48.54)
 bad=0
 for k,cs in exp.items():
     for n,pt in cs.items():
-        o=[a for a,g in fin.items() if g.contains(Point(pt))]
+        o=[a for a,g in whole.items() if g.contains(Point(pt))]
         if o!=[k]: bad+=1; print('WRONG',n,'want',k,'got',o,file=sys.stderr)
 print('wrong cities',bad,file=sys.stderr)
-ks=list(fin)
-# which lands share a land border (to check LAND_EDGES in src/game/data.ts)
-for i,a in enumerate(ks):
-    for b in ks[i+1:]:
-        if fin[a].buffer(0.03).intersection(fin[b].buffer(0.03)).area>0.002: print('TOUCH',a,b,file=sys.stderr)
-for i,a in enumerate(ks):
-    for b in ks[i+1:]:
-        ar=fin[a].buffer(0).intersection(fin[b].buffer(0)).area
-        if ar>.08: print('OVERLAP',a,b,round(ar,2),file=sys.stderr)
+splits.check(fin)

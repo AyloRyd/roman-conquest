@@ -1,0 +1,283 @@
+"""Splits of the big provinces into smaller ones, and the outlines of the states made of them.
+build_regions.py calls split() and borders(); run on its own, it splits an already built map:
+python3 tools/map/splits.py <data folder> <old regions.geojson> <new regions.geojson>"""
+import json, os, sys
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, box, mapping, shape
+from shapely.geometry.polygon import orient
+from shapely.ops import linemerge, unary_union
+from lines import Rivers, bends, smooth
+
+
+def area(*parts):
+    return Polygon([p for part in parts for p in part]).buffer(0)
+
+
+def cuts(folder):
+    """[(old province, {new province: its area})]: the old one keeps what is left"""
+    west = Rivers(folder, box(3, 43, 31, 58))
+    B = bends
+    out = []
+
+    def cut(old, **new):
+        out.append((old, new))
+
+    # ---------- France, the Low Countries ----------
+    # Dauphine with Savoy lies east of the Rhone
+    cut('lyo', dau=area(west.stream((6.05, 46.15), (4.65, 44.1)), [(4.65, 43.5), (8, 43.5), (8, 46.6), (6.25, 46.45)]))
+    cut('bur', frc=area(B([(5.9, 48.7), (5.85, 48.0), (5.55, 47.65), (5.35, 47.3), (5.3, 46.95), (5.35, 46.6), (5.3, 46.0)], 101), [(8, 46), (8, 48.7)]))
+    # Lorraine with Champagne: everything west of the Vosges
+    cut('als', lor=area(B([(7.75, 50.3), (7.68, 49.05), (7.45, 48.9), (7.3, 48.7), (7.22, 48.45), (7.08, 48.25), (7.0, 48.0), (6.9, 47.8), (6.95, 47.6), (7.0, 47.2)], 102), [(3, 47.2), (3, 50.3)]))
+    cut('blg', lux=area(B([(6.8, 50.22), (6.2, 50.2), (5.95, 50.33), (5.7, 50.32), (5.35, 50.2), (5.0, 50.03), (4.6, 49.97), (4.4, 49.6)], 103), [(4.4, 49.2), (6.8, 49.2)]))
+    cut('loi', poi=area(B([(-2.9, 47.0), (-2.0, 46.95), (-1.4, 47.05), (-0.7, 47.02), (0.0, 47.05), (0.4, 46.95), (1.6, 46.9)], 104), [(1.6, 45), (-2.9, 45)]))
+    cut('orl', lim=area(B([(-0.4, 46.9), (0.4, 46.95), (1.0, 47.0), (1.5, 47.1), (2.0, 47.2), (2.5, 47.35), (3.0, 47.45), (3.5, 47.5)], 105), [(3.5, 44.5), (-0.4, 44.5)]))
+    # Holland with Zeeland and Brabant hangs on French Belgium: up the Rhine, then past Amsterdam to the Wadden Sea
+    cut('ned', fri=area(smooth([(7.4, 51.80), (6.3, 51.87), (5.95, 51.95), (5.6, 51.96), (5.3, 51.95), (5.1, 52.05), (5.03, 52.2), (5.12, 52.35), (5.3, 52.6), (5.3, 53.0), (4.95, 53.12), (4.6, 53.35)], 2),
+                        [(4.6, 54), (7.4, 54)]))
+    # ---------- Spain, Britain ----------
+    cut('spa', man=box(-82, 15, 1, 42).difference(area(B([(-4.45, 41.4), (-4.55, 40.5), (-4.45, 40.2), (-4.1, 40.05), (-3.6, 40.0), (-3.15, 40.12), (-3.05, 40.45), (-3.25, 40.9), (-3.3, 41.4)], 106))))
+    cut('ocs', leo=area(B([(-4.7, 43.8), (-4.85, 43.1), (-5.1, 42.6), (-5.0, 42.1), (-4.85, 41.6), (-4.95, 41.1), (-5.1, 40.6), (-4.95, 39.9)], 107), [(-7.5, 39.9), (-7.5, 43.8)]),
+        nav=area(B([(-3.45, 43.8), (-3.35, 43.2), (-3.05, 42.95), (-2.95, 42.65), (-3.1, 42.35), (-2.95, 42.05), (-2.5, 41.97), (-1.9, 41.9), (-1.2, 41.75), (-0.4, 41.7)], 108), [(-0.4, 43.8)]))
+    cut('and', grn=area(B([(-3.3, 39.2), (-3.5, 38.3), (-3.75, 37.9), (-4.1, 37.5), (-4.2, 37.1), (-4.35, 36.8), (-4.5, 36.0)], 109), [(0, 36), (0, 39.2)]))
+    cut('gal', asu=area(B([(-7.05, 44.1), (-7.05, 43.4), (-6.85, 43.0), (-6.8, 42.4), (-6.9, 41.8)], 110), [(-4, 41.8), (-4, 44.1)]))
+    cut('mid', ean=area(B([(-0.5, 54.1), (-0.75, 53.4), (-0.75, 52.9), (-0.5, 52.5), (-0.6, 52.1), (-0.45, 51.3)], 111), [(2.2, 51.3), (2.2, 54.1)]))
+    cut('nen', yrk=area(B([(-5.2, 54.5), (-3.8, 54.3), (-3.2, 54.32), (-2.6, 54.32), (-2.0, 54.45), (-1.4, 54.48), (-0.9, 54.62), (-0.3, 54.75)], 112), [(0.6, 53), (-5.2, 53)]))
+    # Scotland: the Highlands beyond the Great Glen, Edinburgh with the Lowlands south of the Forth and the Clyde
+    GLEN = smooth([(-8.5, 56.2), (-6.3, 56.25), (-5.65, 56.45), (-5.1, 56.82), (-4.45, 57.25), (-4.1, 57.55), (-3.6, 57.8), (-2.4, 58.4), (-0.3, 59.0)], 2)
+    FORTH = B([(-5.32, 54.9), (-5.3, 55.6), (-5.1, 55.85), (-4.85, 55.98), (-4.5, 56.02), (-4.1, 56.12), (-3.8, 56.08), (-3.3, 56.0), (-2.7, 56.08), (-1.4, 56.2)], 113, 0.08)
+    cut('sco', hig=area(GLEN, [(-0.3, 61.5), (-8.5, 61.5)]), abe=area(FORTH, [(0, 56.2), (0, 60), (-9, 60), (-9, 54.9)]))
+    # ---------- Scandinavia ----------
+    # Copenhagen has Zealand, Lolland, Falster and Bornholm; Jutland the rest
+    ZEALAND = Polygon([(11.0, 54.4), (10.97, 55.0), (10.93, 55.35), (10.85, 55.7), (10.95, 55.95), (11.4, 56.2), (12.5, 56.2), (12.9, 55.5), (12.7, 54.3)]).union(box(14.5, 54.8, 15.4, 55.5))
+    cut('den', jut=box(-80, 50, 40, 85).difference(ZEALAND))
+    cut('nor', opl=box(4, 57, 14, 63).difference(area(B([(9.95, 58.5), (9.7, 59.1), (9.75, 59.6), (10.1, 60.0), (10.3, 60.4), (10.9, 60.55), (11.4, 60.45), (11.9, 60.35), (12.9, 60.3)], 114), [(12.9, 58.5)])))
+    cut('fin', hel=area(B([(23.2, 59.5), (23.45, 60.05), (23.9, 60.35), (24.3, 60.62), (25.0, 60.8), (25.8, 60.85), (26.9, 60.9)], 115), [(26.9, 59.5)]))
+    # ---------- Italy, Austria, Prussia ----------
+    cut('rom', anc=area(B([(11.7, 44.3), (12.25, 43.8), (12.5, 43.45), (12.85, 43.15), (13.1, 42.85), (13.25, 42.6), (13.5, 42.2)], 116), [(15, 42.2), (15, 44.3)]))
+    # Inner Austria: Styria and Carinthia, over the mountains from the Danube
+    cut('aut', sty=area(B([(12.6, 47.45), (13.3, 47.5), (13.8, 47.55), (14.3, 47.65), (14.8, 47.65), (15.3, 47.75), (15.8, 47.6), (16.1, 47.4), (16.5, 47.3), (17.4, 47.2)], 117), [(17.4, 46), (12.6, 46)]))
+    # Hungary by its rivers: Transdanubia, the lands beyond the Tisza, the Banat with Backa; Buda with Pest keeps the middle
+    DANUBE = west.stream((17.25, 48.0), (18.80, 45.90))
+    TISZA = west.stream((21.40, 48.12), (20.15, 46.30))
+    BANAT_N = B([(20.2, 46.3), (20.7, 46.36), (21.4, 46.34), (22.0, 46.27), (23.0, 46.2)], 118)
+    cut('hun', zad=area(DANUBE, [(18.7, 45.2), (15.5, 45.2), (15.5, 48.6), (17.0, 48.3)]),
+        zat=area([(21.95, 49.3), (21.85, 48.6), (21.5, 48.2)], TISZA, BANAT_N, [(25.5, 46.2), (25.5, 49.3)]),
+        ban=area(B([(18.3, 46.05), (19.2, 46.1), (19.7, 46.15), (20.15, 46.3)], 119), BANAT_N, [(23, 44), (18.3, 44)]))
+    # Berlin with the Mittelmark reaches down to Saxony; Brandenburg goes round it, with Magdeburg and the western enclaves
+    cut('pru', brb=box(5, 48, 18, 55).difference(area(B([(12.5, 51.3), (12.7, 52.0), (12.75, 52.4), (12.95, 52.75), (13.4, 52.95), (13.9, 52.85), (14.1, 52.5), (14.0, 52.15), (13.8, 51.9), (13.75, 51.3)], 120))))
+    # Posen as in the German Empire of 1871: the Drweca, the plains west of Konin, the Prosna by Kalisz; Bialystok beyond the Narew
+    cut('ppl', poz=area(B([(19.95, 53.9), (19.65, 53.3), (19.35, 53.12), (19.0, 53.05), (18.72, 52.93), (18.5, 52.8), (18.32, 52.6), (18.2, 52.45), (17.95, 52.3), (17.72, 52.12), (17.83, 51.95), (17.97, 51.8), (18.05, 51.6), (18.16, 51.4), (18.1, 51.2), (17.9, 50.9)], 121, 0.1),
+                         [(15, 50.9), (15, 53.9)]),
+        bia=area(B([(21.35, 54.0), (21.65, 53.45), (21.75, 53.1), (22.0, 52.85), (22.35, 52.7), (22.7, 52.3)], 122), [(25, 52), (25, 55.6), (21.35, 55.6)]))
+    # ---------- the Balkans ----------
+    # Rumelia south of the Balkan mountains, Dobruja with Varna on the coast
+    cut('bul', rum=area(B([(22.0, 43.2), (22.8, 43.18), (23.4, 43.05), (24.5, 42.78), (25.5, 42.75), (26.5, 42.85), (27.3, 42.75), (28.6, 42.7)], 123, 0.1), [(28.6, 40), (22, 40)]),
+        dob=area(B([(27.0, 42.4), (27.05, 43.1), (26.8, 43.6), (26.9, 44.0), (27.1, 44.6)], 124), [(27.1, 46), (31, 46), (31, 42.4)]))
+    cut('ser', mac=area(B([(19.7, 42.1), (20.55, 42.05), (20.9, 42.12), (21.3, 42.2), (21.7, 42.3), (22.4, 42.35), (23.4, 42.3)], 125, 0.1), [(23.4, 40), (19.7, 40)]),
+        kos=area(B([(18.8, 43.45), (19.6, 43.5), (20.3, 43.55), (21.0, 43.6), (21.6, 43.65), (22.2, 43.6), (23.4, 43.7)], 126), [(23.4, 41.9), (18.8, 41.9)]))
+    cut('bos', hrz=area(B([(15.4, 44.15), (16.2, 44.1), (16.9, 43.95), (17.4, 43.85), (17.9, 43.65), (18.4, 43.5), (18.8, 43.3), (19.8, 43.2)], 127), [(19.8, 42), (15.4, 42)]))
+    cut('alb', mng=area(smooth([(18.7, 41.7), (19.33, 41.85), (19.38, 42.1), (19.28, 42.2), (19.48, 42.5), (19.8, 42.5), (20.1, 42.55), (20.6, 42.8)], 2), [(20.6, 44), (18, 44), (18, 41.7)]))
+    cut('wal', olt=area(B([(25.25, 46.2), (25.1, 45.4), (25.2, 44.9), (25.0, 44.4), (25.15, 43.9), (25.1, 43.2)], 128), [(21.5, 43.2), (21.5, 46.2)]))
+    # Bessarabia begins at the Prut
+    cut('mol', bes=area([(25.5, 48.25)], west.stream((26.35, 48.20), (28.20, 45.46)), [(28.3, 45.2), (31.5, 44.8), (31.5, 49), (25.5, 49)]))
+    # ---------- Russia, the west ----------
+    # Courland south of the Dvina, Estonia, Riga between them
+    cut('ost', kur=area(west.stream((24.02, 57.06), (28.0, 55.80)), [(28.4, 55), (20.5, 55), (20.5, 57.82), (23.2, 57.82), (23.8, 57.2)]),
+        est=area([(20.5, 57.82), (23.4, 57.82)], B([(24.3, 57.87), (24.9, 58.0), (25.4, 58.05), (26.0, 57.85), (26.5, 57.58), (27.4, 57.5), (28.5, 57.4)], 129, 0.1), [(28.8, 60), (20.5, 60)]))
+    cut('lit', zmu=area(B([(24.35, 56.8), (24.3, 56.1), (24.1, 55.6), (24.3, 55.2), (24.25, 54.8), (24.0, 54.3)], 130), [(20.5, 54.3), (20.5, 56.8)]))
+    cut('bel', grd=area(B([(24.4, 54.75), (25.3, 54.6), (25.95, 54.35), (25.9, 53.9), (26.1, 53.4), (25.8, 52.9), (25.4, 52.4), (25.3, 51.9), (25.4, 51.1)], 131), [(22.8, 51.1), (22.8, 54.75)]),
+        pol=area(B([(25.0, 52.62), (26.2, 52.7), (27.0, 52.75), (27.8, 52.7), (28.6, 52.85), (29.4, 52.75), (31, 52.7)], 132), [(31, 51), (25, 51)]))
+    cut('vit', mog=area(B([(27.8, 54.55), (29.0, 54.5), (29.8, 54.6), (30.6, 54.55), (31.5, 54.65), (33, 54.6)], 133), [(33, 51), (27.8, 51)]))
+    KIEV_W = B([(28.9, 52.4), (28.75, 51.6), (29.05, 51.0), (28.9, 50.4), (29.1, 49.9), (29.0, 49.3), (29.4, 48.7), (29.3, 48.2), (29.6, 47.4)], 134)
+    cut('ukr', vln=area(KIEV_W, [(23, 47.4), (23, 52.4)]).difference(area(B([(24.5, 49.95), (25.9, 49.85), (26.6, 49.8), (27.4, 49.85), (28.1, 49.8), (30, 49.75)], 135), [(30, 47), (24.5, 47)])),
+        pod=area(KIEV_W, [(23, 47.4), (23, 52.4)]))
+    cut('lev', chg=area(B([(30.0, 50.75), (31.0, 50.7), (31.9, 50.75), (32.7, 50.6), (33.4, 50.7), (34.2, 50.6), (35.3, 50.7)], 136), [(35.3, 53), (30, 53)]))
+    cut('slo', stb=area(B([(37.3, 51.6), (37.2, 50.6), (37.45, 50.1), (37.25, 49.5), (37.5, 49.0), (37.4, 48.3)], 137), [(41, 48.3), (41, 51.6)]))
+    # the Crimea ends at Perekop and the Sivash; Ekaterinoslav has the Dnieper bend and the steppe by the Azov Sea
+    cut('nov', kry=Polygon([(31.8, 44.0), (31.8, 45.85), (33.2, 46.08), (33.7, 46.13), (34.2, 46.02), (34.6, 45.95), (35.0, 45.75), (35.4, 45.45), (36.9, 45.55), (36.9, 44.0)]),
+        ekt=area(B([(33.9, 49.8), (34.0, 48.9), (33.9, 48.4), (34.1, 47.9), (33.9, 47.4), (33.6, 46.95), (33.1, 46.68), (32.5, 46.53), (31.5, 46.5), (30.9, 46.2)], 138, 0.1), [(30.9, 45), (41, 45), (41, 49.8)]))
+    # ---------- Russia proper ----------
+    MOSCOW = area(B([(35.4, 55.2), (35.5, 55.9), (36.2, 56.45), (37.2, 56.75), (38.3, 56.5), (39.3, 56.2), (39.8, 55.6), (39.3, 55.0), (38.6, 54.5), (37.4, 54.35), (36.2, 54.6), (35.4, 55.2)], 139))
+    SMOLENSK = area(B([(29, 56.1), (31, 55.95), (32.3, 56.0), (33.6, 56.1), (34.6, 56.05), (35.4, 56.0)], 140), [(36, 55.9), (36, 55.1)],
+                    B([(35.4, 55.0), (35.0, 54.0), (34.8, 53.4), (34.9, 52.7), (34.5, 52.1), (34.3, 51.2)], 141), [(29, 51.2)])
+    SOUTH = area(B([(34.9, 54.9), (36.2, 54.7), (37.6, 54.8), (39.2, 54.95), (40.5, 55.2), (41.5, 55.15), (42.4, 55.3), (44.5, 55.2)], 142), [(47, 55.2), (47, 49), (34, 49), (34, 54.9)])
+    TAMBOV = area(B([(38.35, 55.3), (38.2, 54.0), (38.5, 53.2), (38.2, 52.4), (38.5, 51.6), (38.3, 50.8), (38.6, 49.3)], 143), [(47, 49.3), (47, 55.3)])
+    cut('rus', smo=SMOLENSK.difference(MOSCOW), tam=SOUTH.intersection(TAMBOV).difference(MOSCOW), krs=SOUTH.difference(MOSCOW), yar=box(28, 49, 50, 61).difference(MOSCOW))
+    # Petersburg has Ingria and Vyborg
+    PETERSBURG = area(B([(25.5, 59.0), (27.9, 58.95), (28.8, 58.9), (29.8, 58.85), (30.8, 58.95), (31.6, 59.2), (32.4, 59.5), (32.6, 60.0), (32.3, 60.7), (31.4, 61.3), (30.9, 61.75), (30.2, 61.95), (29.5, 62.4)], 144), [(25.5, 62.4)])
+    cut('spb', psk=area(B([(30.95, 59.4), (30.7, 58.4), (30.9, 57.8), (31.2, 57.2), (31.0, 56.6), (31.5, 56.0), (32.3, 55.3)], 145), [(26, 55.3), (26, 59.4)]).difference(PETERSBURG),
+        olo=area(B([(32.0, 60.0), (33.5, 59.72), (34.4, 59.9), (35.3, 59.6), (36.2, 59.75), (37.0, 59.4), (38.0, 59.5), (40, 59.3)], 146), [(40, 64), (28, 64), (28, 61.5)]).difference(PETERSBURG),
+        nvg=box(25, 55, 41, 61).difference(PETERSBURG))
+    cut('arh', kol=area(B([(27, 65.9), (30, 66.0), (31.5, 66.3), (33, 66.5), (34.5, 66.4)], 147), [(38, 66.0), (41.6, 66.6), (42, 70.5), (27, 70.5)]),
+        vlg=area(B([(35, 61.7), (38.5, 61.5), (40, 61.7), (42, 61.4), (44, 61.7), (46, 61.9), (48, 62.3), (50, 62.7), (52.5, 63.0), (55, 63.4), (58, 63.7), (63, 64)], 148), [(63, 58), (35, 58)]))
+    VOLGA_N = B([(41, 54.35), (43, 54.4), (44.5, 54.55), (46, 54.4), (47.5, 54.6), (49, 54.5), (50.5, 54.7), (52, 54.6), (55, 54.7)], 149)
+    cut('vol', ast=area(B([(42, 50.15), (44.5, 50.2), (45.5, 50.35), (46.5, 50.1), (47.5, 50.3), (49, 50.1), (53, 50.2)], 150), [(53, 44), (42, 44)]),
+        srt=area(VOLGA_N, [(55, 48), (41, 48)]),
+        niz=area(B([(43.5, 58.75), (44.7, 58.6), (45.7, 58.3), (46.4, 58.0), (46.8, 57.5), (46.4, 56.6), (46.6, 55.6), (46.3, 54.0)], 151), [(41, 54), (41, 58.75)]))
+    # Georgia lies behind the main ridge of the Caucasus
+    cut('don', gru=area(B([(38.5, 43.6), (40.3, 43.55), (41.8, 43.25), (43.0, 43.0), (44.2, 42.75), (45.2, 42.65), (46.2, 42.0), (46.7, 41.5)], 152), [(46.7, 40), (38.5, 40)]),
+        kub=area(B([(36, 46.4), (38.5, 46.75), (39.5, 46.7), (40.5, 46.5), (41.5, 46.6), (42.5, 46.2), (43.5, 46.35), (44.5, 46.0), (45.5, 46.1), (49, 45.7)], 153), [(49, 41), (36, 41)]))
+    cut('ura', sib=area(B([(69, 74), (67, 69.5), (66, 68), (62.5, 66), (60.3, 64), (59.6, 62), (59.8, 60), (60.5, 58.5), (61.5, 57.5), (62.5, 56.3), (62.3, 54.8), (62.2, 53)], 154), [(62.2, 40), (181, 40), (181, 82), (69, 82)]),
+        orb=area(B([(50, 55.95), (53.5, 56.0), (55, 56.1), (56.5, 55.9), (58, 56.0), (59.5, 55.8), (61, 56.0), (64, 55.9)], 155), [(64, 43), (50, 43)]))
+    # ---------- the Ottoman east ----------
+    # Constantinople has Thrace and both shores of the Bosporus
+    STAMBUL = area(smooth([(25.6, 42.6), (25.6, 40.0), (26.15, 39.98), (26.45, 40.25), (27.2, 40.55), (28.2, 40.72), (28.9, 40.74), (29.4, 40.62), (30.0, 40.55), (30.5, 40.7), (30.65, 41.0), (30.6, 41.7), (29, 42.6)], 1))
+    cut('ott', brs=area(B([(25.8, 39.42), (26.8, 39.3), (27.6, 39.35), (28.5, 39.2), (29.3, 39.3), (30.2, 39.15), (31.0, 39.25), (33, 39.1)], 156), [(33, 42.5), (25.8, 42.5)]).difference(STAMBUL), izm=box(20, 10, 45, 40).difference(STAMBUL))
+    cut('ana', trb=area(B([(35.9, 43), (35.8, 41.6), (36.0, 40.9), (35.6, 40.2), (35.9, 39.5), (36.2, 39.0), (36.8, 38.6), (38.5, 38.4)], 157), [(43, 38.4), (43, 43)]),
+        krm=area(B([(30.5, 38.6), (32.0, 38.75), (33.0, 38.6), (34.0, 38.75), (35.0, 38.55), (36.2, 38.7), (38.5, 38.6)], 158), [(38.5, 34), (30.5, 34)]))
+    cut('arm', diy=area(B([(36, 39.0), (38.4, 38.92), (39.5, 38.95), (40.5, 38.75), (41.5, 38.8), (42.3, 38.5), (43.2, 38.55), (46, 38.3)], 159), [(46, 36), (36, 36)]))
+    cut('mes', mos=area(B([(37, 34.6), (39.5, 34.9), (41, 34.8), (42.5, 34.95), (43.8, 34.9), (45, 35.05), (47.5, 35.1)], 160), [(47.5, 38), (37, 38)]),
+        has=area(B([(45, 29.05), (46.5, 28.9), (47.5, 28.72), (48.6, 28.62), (50, 28.7)], 161), [(53, 28.7), (53, 23), (45, 23)]),
+        bsr=area(B([(41, 31.85), (43, 31.9), (44.5, 31.95), (45.5, 32.1), (46.5, 32.3), (49, 32.35)], 162), [(49, 28), (41, 28)]))
+    # Egypt up the Nile; the Sinai goes with Cairo, across the gulf of Suez
+    cut('egy', ueg=area(B([(24, 26.4), (27, 26.3), (30, 26.45), (32, 26.3), (33.5, 26.4), (36, 26.3)], 163), [(38, 26.3), (38, 21), (24, 21)]),
+        meg=area(B([(24, 29.15), (27, 29.1), (29, 29.25), (30.5, 29.2), (31.5, 29.3), (32.4, 29.45)], 164), [(32.75, 29.0), (33.4, 28.2), (34.2, 27.4), (36, 26.8), (36, 26), (24, 26)]))
+    return out
+
+
+def polygons(g):
+    return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1e-5]
+
+
+def split(geo, folder):
+    """{province: geometry} -> the same with the new provinces, each right after the one it was cut from"""
+    res = {}
+    todo = dict(cuts(folder))
+    for old, g in geo.items():
+        if old not in todo:
+            res[old] = g
+            continue
+        parts = {old: []}
+        parts.update({k: [] for k in todo[old]})
+        # every island is cut on its own: a scrap cut off by a line goes back to the bigger piece it hangs on
+        for whole in polygons(g):
+            pieces, rest = [], whole
+            if whole.area < 0.25:
+                # a small island or an enclave stays in one piece
+                areas = {k: whole.intersection(a).area for k, a in todo[old].items()}
+                best = max(areas, key=areas.get)
+                parts[best if areas[best] > whole.area / 2 else old].append(whole)
+                continue
+            for k, a in todo[old].items():
+                pieces += [(k, p) for p in polygons(rest.intersection(a))]
+                rest = rest.difference(a)
+            pieces += [(old, p) for p in polygons(rest)]
+            pieces.sort(key=lambda q: -q[1].area)
+            keep = []
+            for k, p in pieces:
+                host = max(keep, key=lambda q: q[1].boundary.intersection(p.buffer(0.002)).length, default=None)
+                main = max((q.area for j, q in keep if j == k), default=0)
+                if host and p.area < 0.15 and (p.area < 0.1 * whole.area) and (main > p.area or p.area < 0.03):
+                    host[1] = host[1].union(p.buffer(0.0005, join_style=2)).intersection(whole)
+                else:
+                    keep.append([k, p])
+            for k, p in keep:
+                parts[k].append(p)
+        for k, ps in parts.items():
+            assert ps, ('nothing left', k)
+            mine = unary_union(ps)
+            others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
+            res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
+    return res
+
+
+def lines(g):
+    return [x for x in getattr(g, 'geoms', [g]) if x.geom_type == 'LineString' and x.length > 0]
+
+
+def borders(geo, states):
+    """features state:X (one outline per state, drawn thicker) and inner:X (the borders between its provinces, each drawn once)"""
+    res = []
+    for st, info in states.items():
+        # close the seams between the provinces, so that a gap between two data sources is not drawn as a thick dot
+        g = unary_union([geo[k].buffer(0.03, join_style=2) for k in info['parts']]).buffer(-0.03, join_style=2)
+        alien = unary_union([geo[k] for k in geo if k not in info['parts']])
+        polys = []
+        for p in getattr(g, 'geoms', [g]):
+            if isinstance(p, Polygon) and p.area > 0.002:
+                holes = [h for h in p.interiors if Polygon(h).intersection(alien).area > 0.02 or Polygon(h).area > 0.3]
+                polys.append(orient(Polygon(p.exterior, holes), sign=-1.0))
+        res.append({'type': 'Feature', 'id': 'state:' + st, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
+        inner = []
+        for i, a in enumerate(info['parts']):
+            for b in info['parts'][i + 1:]:
+                if not box(*geo[a].bounds).buffer(0.1).intersects(box(*geo[b].bounds)):
+                    continue
+                near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
+                if near_b.is_empty:
+                    continue
+                merged = linemerge(lines(near_b)) if len(lines(near_b)) > 1 else near_b
+                inner += [x for x in lines(merged) if x.length > 0.12]
+        if inner:
+            res.append({'type': 'Feature', 'id': 'inner:' + st, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
+    return res
+
+
+# key cities of the provinces that were split: each must lie in its own province
+CITIES = {
+    'orl': {'Orleans': (1.9, 47.9), 'Tours': (0.69, 47.39)}, 'lim': {'Limoges': (1.26, 45.83), 'Chateauroux': (1.69, 46.81)}, 'loi': {'Nantes': (-1.5, 47.25), 'Angers': (-0.55, 47.47)},
+    'poi': {'Poitiers': (0.34, 46.58), 'La Rochelle': (-1.1, 46.17)}, 'lyo': {'Lyon': (4.8, 45.76), 'Clermont': (3.08, 45.78)}, 'dau': {'Grenoble': (5.72, 45.19), 'Chambery': (5.92, 45.57)},
+    'als': {'Strasbourg': (7.70, 48.58), 'Colmar': (7.36, 48.08)}, 'lor': {'Nancy': (6.18, 48.69), 'Metz': (6.18, 49.12), 'Reims': (4.03, 49.26)}, 'bur': {'Dijon': (5.04, 47.32)}, 'frc': {'Besancon': (6.02, 47.24)},
+    'blg': {'Antwerp': (4.4, 51.2), 'Brussels': (4.35, 50.85), 'Liege': (5.57, 50.63)}, 'lux': {'Luxembourg': (6.13, 49.61), 'Bastogne': (5.72, 50.0)},
+    'ned': {'Amsterdam': (4.88, 52.35), 'Rotterdam': (4.6, 51.92), 'Eindhoven': (5.47, 51.44), 'Breda': (4.78, 51.59), 'Middelburg': (3.61, 51.5), 'Nijmegen': (5.86, 51.84)},
+    'fri': {'Utrecht': (5.12, 52.09), 'Groningen': (6.56, 53.2), 'Arnhem': (5.9, 51.99), 'Leeuwarden': (5.8, 53.2)},
+    'spa': {'Madrid': (-3.7, 40.42)}, 'man': {'Toledo': (-4.02, 39.87), 'Cuenca': (-2.14, 40.07), 'Ciudad Real': (-3.93, 38.99)}, 'ocs': {'Burgos': (-3.7, 42.34), 'Valladolid': (-4.72, 41.65)},
+    'leo': {'Leon': (-5.57, 42.6), 'Salamanca': (-5.66, 40.97)}, 'nav': {'Bilbao': (-2.93, 43.2), 'Pamplona': (-1.64, 42.82)}, 'and': {'Seville': (-5.98, 37.39), 'Cordoba': (-4.78, 37.88)},
+    'grn': {'Granada': (-3.6, 37.18), 'Murcia': (-1.13, 37.99)}, 'gal': {'Santiago': (-8.54, 42.88)}, 'asu': {'Oviedo': (-5.85, 43.36)},
+    'mid': {'Birmingham': (-1.9, 52.48), 'Oxford': (-1.26, 51.78)}, 'ean': {'Norwich': (1.29, 52.63), 'Cambridge': (0.12, 52.2)}, 'nen': {'Newcastle': (-1.61, 54.97), 'Durham': (-1.6, 54.78)},
+    'yrk': {'York': (-1.08, 53.96), 'Manchester': (-2.24, 53.55)}, 'sco': {'Edinburgh': (-3.2, 55.9), 'Glasgow': (-4.25, 55.86)}, 'abe': {'Aberdeen': (-2.2, 57.15), 'Perth': (-3.43, 56.4)}, 'hig': {'Skye': (-6.2, 57.3), 'Ullapool': (-5.1, 57.9)},
+    'den': {'Roskilde': (12.08, 55.64), 'Maribo': (11.5, 54.77)}, 'jut': {'Aarhus': (10.1, 56.15), 'Odense': (10.39, 55.4), 'Kiel': (10.13, 54.32)}, 'nor': {'Oslo': (10.75, 59.95)}, 'opl': {'Kristiansand': (8.0, 58.2), 'Lillehammer': (10.46, 61.11)},
+    'fin': {'Turku': (22.27, 60.45), 'Tampere': (23.76, 61.5)}, 'hel': {'Helsinki': (24.94, 60.25)}, 'rom': {'Rome': (12.5, 41.9)}, 'anc': {'Ancona': (13.4, 43.55)},
+    'aut': {'Vienna': (16.37, 48.21), 'Linz': (14.29, 48.31)}, 'sty': {'Graz': (15.44, 47.07), 'Klagenfurt': (14.31, 46.72)}, 'hun': {'Pest': (19.1, 47.5)}, 'zad': {'Pecs': (18.23, 46.07), 'Veszprem': (17.91, 47.09)},
+    'zat': {'Debrecen': (21.63, 47.53), 'Oradea': (21.93, 47.06), 'Uzhhorod': (22.35, 48.6)}, 'ban': {'Timisoara': (21.23, 45.75), 'Novi Sad': (19.8, 45.35)},
+    'pru': {'Berlin': (13.4, 52.52), 'Potsdam': (13.06, 52.4)}, 'brb': {'Magdeburg': (11.7, 52.1), 'Kustrin': (14.9, 52.6), 'Dortmund': (7.46, 51.51), 'Ansbach': (10.57, 49.3)},
+    'ppl': {'Warsaw': (20.98, 52.23), 'Plock': (19.7, 52.55), 'Czestochowa': (19.12, 50.8)}, 'poz': {'Poznan': (16.93, 52.41), 'Bydgoszcz': (18.0, 53.12), 'Torun': (18.6, 53.01)}, 'bia': {'Bialystok': (23.1, 53.13), 'Suwalki': (22.93, 54.1)},
+    'bul': {'Pleven': (24.61, 43.41), 'Ruse': (25.97, 43.83)}, 'rum': {'Sofia': (23.32, 42.7), 'Plovdiv': (24.75, 42.15)}, 'dob': {'Varna': (27.85, 43.21), 'Constanta': (28.55, 44.18)},
+    'ser': {'Belgrade': (20.5, 44.75), 'Kragujevac': (20.92, 44.01)}, 'kos': {'Nis': (21.9, 43.32), 'Pristina': (21.17, 42.66)}, 'mac': {'Skopje': (21.43, 42.0), 'Bitola': (21.33, 41.03)},
+    'bos': {'Sarajevo': (18.41, 43.86), 'Banja Luka': (17.19, 44.77)}, 'hrz': {'Mostar': (17.81, 43.34)}, 'alb': {'Tirana': (19.82, 41.33)}, 'mng': {'Cetinje': (18.95, 42.4)},
+    'wal': {'Bucharest': (26.1, 44.43)}, 'olt': {'Craiova': (23.8, 44.32)}, 'mol': {'Iasi': (27.5, 47.16)}, 'bes': {'Chisinau': (28.86, 47.0), 'Akkerman': (30.33, 46.18), 'Khotyn': (26.48, 48.48)},
+    'ost': {'Riga': (24.3, 57.0), 'Wenden': (25.27, 57.31)}, 'kur': {'Mitau': (23.7, 56.65), 'Libau': (21.05, 56.5)}, 'est': {'Reval': (24.75, 59.4), 'Dorpat': (26.72, 58.38), 'Arensburg': (22.6, 58.4)}, 'lit': {'Vilnius': (25.28, 54.69)}, 'zmu': {'Taurage': (22.4, 55.25), 'Siauliai': (23.3, 55.93)},
+    'bel': {'Minsk': (27.56, 53.9), 'Polotsk-W': (27.9, 55.3)}, 'grd': {'Grodno': (23.9, 53.68), 'Brest': (23.8, 52.1)}, 'pol': {'Pinsk': (26.1, 52.12), 'Mozyr': (29.2, 52.05)}, 'vit': {'Vitebsk': (30.2, 55.19)}, 'mog': {'Mogilev': (30.33, 53.9), 'Gomel': (31.0, 52.45)},
+    'ukr': {'Kyiv': (30.45, 50.45), 'Uman': (30.2, 48.75)}, 'vln': {'Lutsk': (25.33, 50.75), 'Zhytomyr': (28.66, 50.25)}, 'pod': {'Kamianets': (26.6, 48.75), 'Vinnytsia': (28.47, 49.23)}, 'lev': {'Poltava': (34.5, 49.6)}, 'chg': {'Chernigov': (31.3, 51.5), 'Konotop': (33.2, 51.24)},
+    'slo': {'Kharkov': (36.23, 50.0)}, 'stb': {'Starobelsk': (38.9, 49.28)}, 'nov': {'Odessa': (30.70, 46.55), 'Nikolaev': (32.0, 47.1)}, 'kry': {'Simferopol': (34.1, 44.95), 'Kerch': (36.35, 45.33)}, 'ekt': {'Ekaterinoslav': (35.0, 48.4), 'Melitopol': (35.37, 46.85)},
+    'rus': {'Moscow': (37.6, 55.75)}, 'smo': {'Smolensk': (32.3, 54.78), 'Bryansk': (34.37, 53.25)}, 'yar': {'Tver': (35.9, 56.9), 'Yaroslavl': (39.9, 57.62), 'Vladimir': (40.4, 56.13)}, 'krs': {'Kursk': (36.2, 51.73), 'Tula': (37.62, 54.19)}, 'tam': {'Tambov': (41.4, 52.7), 'Ryazan': (39.74, 54.6)},
+    'spb': {'Petersburg': (30.5, 59.8), 'Vyborg': (28.75, 60.75)}, 'psk': {'Pskov': (28.6, 57.75), 'Velikie Luki': (30.52, 56.34)}, 'nvg': {'Novgorod': (31.3, 58.45), 'Cherepovets': (37.9, 59.12)}, 'olo': {'Petrozavodsk': (34.0, 61.85)},
+    'arh': {'Archangel': (41.0, 64.3)}, 'kol': {'Kola': (33.5, 68.5)}, 'vlg': {'Vologda': (39.9, 59.25), 'Ustyug': (46.3, 60.76)}, 'vol': {'Kazan': (49.1, 55.7), 'Vyatka': (49.6, 58.6)}, 'niz': {'Nizhny': (44.0, 56.2)}, 'srt': {'Saratov': (45.8, 51.6), 'Samara': (50.3, 53.2)}, 'ast': {'Astrakhan': (47.9, 46.5)},
+    'don': {'Cherkassk': (40.0, 47.4)}, 'kub': {'Stavropol': (42.0, 45.0), 'Ekaterinodar': (39.0, 45.03)}, 'gru': {'Kutaisi': (42.7, 42.27)}, 'ura': {'Perm': (56.2, 57.9)}, 'orb': {'Orenburg': (55.1, 51.8), 'Ufa': (55.97, 54.74)}, 'sib': {'Tobolsk': (68.25, 58.2), 'Irkutsk': (104.3, 52.3), 'Okhotsk': (143.0, 59.5)},
+    'ott': {'Istanbul': (28.9, 41.1), 'Istanbul-Asia': (29.15, 40.98)}, 'brs': {'Bursa': (29.06, 40.19)}, 'izm': {'Smyrna': (27.25, 38.4), 'Antalya': (30.7, 36.95)}, 'ana': {'Ankara': (32.85, 39.93)}, 'krm': {'Konya': (32.48, 37.87), 'Adana': (35.2, 37.05), 'Nicosia': (33.36, 35.17)}, 'trb': {'Trabzon': (39.7, 40.9), 'Sivas': (37.02, 39.75)},
+    'arm': {'Erzurum': (41.27, 39.9)}, 'diy': {'Diyarbakir': (40.2, 37.92)}, 'mes': {'Baghdad': (44.4, 33.3)}, 'mos': {'Mosul': (43.13, 36.34)}, 'bsr': {'Basra': (47.78, 30.51), 'Kuwait': (47.8, 29.3)}, 'has': {'Hofuf': (49.6, 25.4)},
+    'egy': {'Cairo': (31.24, 30.04), 'Alexandria': (29.92, 31.2), 'El Arish': (33.8, 31.1)}, 'meg': {'Minya': (30.75, 28.1), 'Asyut': (31.18, 27.18)}, 'ueg': {'Luxor': (32.64, 25.7), 'Aswan': (32.9, 24.09)},
+}
+
+
+def check(geo):
+    """wrong cities, overlaps, and which lands share a border (to check LAND_EDGES in src/game/data.ts)"""
+    bad = 0
+    for k, cities in CITIES.items():
+        for n, at in cities.items():
+            where = [a for a, g in geo.items() if g.contains(Point(at))]
+            if where != [k]:
+                bad += 1
+                print('WRONG', n, 'want', k, 'got', where, file=sys.stderr)
+    print('wrong cities', bad, file=sys.stderr)
+    ids, wide = list(geo), {k: g.buffer(0.03) for k, g in geo.items()}
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if not box(*wide[a].bounds).intersects(box(*wide[b].bounds)):
+                continue
+            if wide[a].intersection(wide[b]).area > 0.002:
+                print('TOUCH', a, b, file=sys.stderr)
+            if (over := geo[a].buffer(0).intersection(geo[b].buffer(0)).area) > 0.08:
+                print('OVERLAP', a, b, round(over, 2), file=sys.stderr)
+
+
+def states():
+    return json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'game', 'states.json')))
+
+
+if __name__ == '__main__':
+    folder, src, dst = sys.argv[1:]
+    old = {f['id']: f for f in json.load(open(src))['features']}
+    geo = split({k: shape(f['geometry']) for k, f in old.items() if k != 'lakes' and ':' not in k}, folder)
+    res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in geo.items()]
+    json.dump({'type': 'FeatureCollection', 'features': res + borders(geo, states()) + [old['lakes']]}, open(dst, 'w'))
+    check(geo)

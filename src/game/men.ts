@@ -4,7 +4,9 @@
  */
 export const SOLDIERS_PER_UNIT = 10_000;
 
-const num = (x: number, digits = 2) => x.toLocaleString('ru-RU', { maximumFractionDigits: digits });
+// форматтер один на всю игру: toLocaleString создаёт его заново каждый раз
+const FORMATS = [0, 1, 2].map((maximumFractionDigits) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits }));
+const num = (x: number, digits = 2) => FORMATS[digits].format(x);
 
 /** 6 → «60 тыс.», 130 → «1,3 млн». */
 export function men(units: number) {

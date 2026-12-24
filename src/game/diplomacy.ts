@@ -1,4 +1,4 @@
-import { BALANCE as B, CAPITALS, FACTIONS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_OF, STATES } from './data';
+import { BALANCE as B, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_OF, STATES } from './data';
 import { men } from './men';
 import type { FactionId, GameState, OfferKind, RegionId, Relation, Side } from './types';
 
@@ -7,10 +7,13 @@ import type { FactionId, GameState, OfferKind, RegionId, Relation, Side } from '
 const isPower = (side: Side): side is FactionId => side in FACTIONS && side !== 'NEU';
 /** Ничья земля бывшей державы («~AUT»): сама держава может быть ещё жива, путать их нельзя. */
 const STRAY = '~';
-const neutralSide = (id: RegionId): Side => (isPower(STATE_OF[id]) ? STRAY + STATE_OF[id] : STATE_OF[id]);
+const NEUTRAL_SIDE = Object.fromEntries(REGION_IDS.map((id) => [id, isPower(STATE_OF[id]) ? STRAY + STATE_OF[id] : STATE_OF[id]])) as Record<RegionId, Side>;
 
 /** Кому принадлежит земля: держава или отдельное малое государство. */
-export const sideOf = (s: GameState, id: RegionId): Side => (s.regions[id].owner === 'NEU' ? neutralSide(id) : s.regions[id].owner);
+export const sideOf = (s: GameState, id: RegionId): Side => {
+  const { owner } = s.regions[id];
+  return owner === 'NEU' ? NEUTRAL_SIDE[id] : owner;
+};
 /** Законный хозяин земли. */
 export const lawful = (id: RegionId): Side => {
   const { home } = STATES[STATE_OF[id]];
@@ -39,7 +42,9 @@ const isHumanSide = (s: GameState, side: Side) => s.players.includes(side as Fac
 
 /* ---------- отношения ---------- */
 
-export const pair = (a: Side, b: Side) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+/** Ключ пары сторон, порядок не важен. Сторон немного, а спрашивают их постоянно, поэтому готовые ключи храним. */
+const PAIRS: Record<Side, Record<Side, string>> = {};
+export const pair = (a: Side, b: Side) => ((PAIRS[a] ??= {})[b] ??= a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /** В Египте дипломатии нет: там всегда война. Чего нет в таблице — мир. */
 export function relation(s: GameState, a: Side, b: Side): Relation {

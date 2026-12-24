@@ -60,13 +60,13 @@ describe('столицы', () => {
     s.regions.boh.troops = 200;
     s.regions.wpr.troops = 101;
     const full = income(s, 'PRU');
-    s = play(s, { type: 'mode', mode: 'march' }, tap('boh'), tap('sil'));
-    expect(s.regions.sil.owner).toBe('AUT');
+    s = play(s, { type: 'mode', mode: 'march' }, tap('boh'), tap('brb'));
+    expect(s.regions.brb.owner).toBe('AUT');
     expect(s.regions.wpr.troops).toBe(101);
-    s.regions.sil.troops = 150;
+    s.regions.brb.troops = 150;
     s.tired = {};
     s.arrived = [];
-    s = play(s, tap('sil'), tap('pru'));
+    s = play(s, tap('brb'), tap('pru'));
     expect(s.regions.pru.owner).toBe('AUT');
     expect(s.regions.wpr.troops).toBe(101 - Math.floor(101 * BALANCE.capitalPanic));
     expect(capitalLost(s, 'PRU')).toBe(true);
