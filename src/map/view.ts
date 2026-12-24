@@ -44,8 +44,6 @@ const FLING_MIN = 0.08;
 const FLING_MAX = 4;
 /** Переход к другому окну: «Вся карта», спрятали панель. Столько же едет сама панель (field.css). */
 export const GLIDE = 300;
-/** Уже этого подписываем земли, в единицах карты. */
-const NAMES = 560;
 /** Метки краёв крупнее ярлыков провинций: их мало. */
 const GROUP_SIZE = 1.25;
 /** Край приближаем с запасом вокруг и сразу настолько, чтобы он раскрылся. */
@@ -284,8 +282,8 @@ export class MapView {
     const large = (at: number) => this.sizeAt(at) * GROUP_SIZE;
     return {
       far: this.far,
-      groups: { ...base, size: large(scale), sizeAt: large, names: true },
-      lands: { ...base, size: this.sizeAt(scale), sizeAt: this.sizeAt, names: this.view!.w < NAMES },
+      groups: { ...base, size: large(scale), sizeAt: large },
+      lands: { ...base, size: this.sizeAt(scale), sizeAt: this.sizeAt },
     };
   }
 

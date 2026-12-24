@@ -54,7 +54,7 @@ interface Pin {
   rows: Row[];
   /** Сам ярлык: по нему попадает палец. */
   rect: Rect;
-  /** Полширины названия земли. */
+  /** Полширины подписи. */
   half: number;
   label?: Sprite;
   /** Один флаг, если для числа нет места. */
@@ -88,8 +88,6 @@ export interface Look {
   sizeAt: (scale: number) => number;
   /** Размер названий: от масштаба не зависит. */
   nameSize: number;
-  /** Подписывать ли земли. */
-  names: boolean;
   /** Карта стоит или едет без смены масштаба: ярлыки ложатся по точкам экрана. */
   still: boolean;
 }
@@ -428,11 +426,11 @@ export class Sheet {
   draw(ctx: CanvasRenderingContext2D, frame: Frame, look: Look, way = 1, from?: (id: RegionId) => Point | undefined) {
     if (this.empty) return;
     const { scale, left, top } = frame;
-    const { size, names } = look;
+    const { size } = look;
     this.prepare(scale, look);
     const still = look.still && way === 1;
     // пока масштаб меняется, хватает прежнего списка
-    const readable = !names || way < 1 ? null : still || !this.named.scale ? this.fitting(frame, size) : this.named.ids;
+    const readable = way < 1 ? null : still || !this.named.scale ? this.fitting(frame, size) : this.named.ids;
     const dpr = devicePixelRatio;
     const { width, height } = ctx.canvas;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

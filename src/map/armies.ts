@@ -1,5 +1,5 @@
 import { FACTIONS, REGIONS, SEATS } from '../game/data';
-import { atWar, guestsIn, sideOf } from '../game/diplomacy';
+import { atWar, guestsIn, sideName, sideOf } from '../game/diplomacy';
 import { canMarch, frozen, home, lands, me } from '../game/engine';
 import { menShort } from '../game/men';
 import type { FactionId, GameState, Landing, RegionId, Side } from '../game/types';
@@ -21,6 +21,7 @@ export interface Post {
   landing?: number;
   /** Все земли края; нет — это метка одной земли. */
   lands?: RegionId[];
+  /** Подпись: край издалека, страна у своей столицы. Названия провинций на карте не пишем, они в карточке справа. */
   name: string;
   x: number;
   y: number;
@@ -51,6 +52,12 @@ function seatOf(game: GameState, id: RegionId): Post['seat'] {
   return side ? { side, held: sideOf(game, id) === side, power: side in FACTIONS } : null;
 }
 
+/** Страна, которая подписана у этой земли: здесь её столица, и она её держит. */
+function countryOf(game: GameState, id: RegionId) {
+  const side = seatOf(game, id)?.side ?? SEATS[id];
+  return side && sideOf(game, id) === side ? sideName(side) : '';
+}
+
 /** Середина морского пути: здесь десант ждёт высадки. */
 export const atSea = ({ sea: [a, b] }: Landing) => REGIONS[a].pos.map((v, i) => (v + REGIONS[b].pos[i]) / 2) as [number, number];
 
@@ -76,7 +83,7 @@ export function posts(game: GameState, diplo: boolean): Post[] {
       const armies = stack(game, id);
       // пустая столица показывает один флаг
       if (!armies.length && seat?.held) armies.push({ side: seat.side, color: '', troops: 0 });
-      return { id, name: REGIONS[id].name, x, y, armies, seat, snow: frozen(game, id), dim: !!armies.length && tired(id, me(game)), rank: rankOf(seat) };
+      return { id, name: countryOf(game, id), x, y, armies, seat, snow: frozen(game, id), dim: !!armies.length && tired(id, me(game)), rank: rankOf(seat) };
     })
     .sort((a, b) => a.rank - b.rank)
     .concat(fleets(game));
@@ -134,7 +141,7 @@ function groupPost(game: GameState, { name, at, lands, minor }: Group): Post[] {
     const id = main.find((x) => SEATS[x]) ?? main[0] ?? part.find((x) => stack(game, x).some((army) => army.side === all[0].side)) ?? part[0];
     const snow = part.filter((x) => frozen(game, x)).length * 2 > part.length;
     const [x, y] = camp === heart ? at : REGIONS[middle(part)].pos;
-    const title = camp === heart ? name : part.length === 1 ? REGIONS[part[0]].name : '';
+    const title = camp === heart ? name : '';
     return { id, lands: part.length > 1 ? part : undefined, name: title, x, y, armies: armies.length ? armies : [all[0]], seat, snow, dim: false, rank: rankOf(seat) };
   });
 }

@@ -176,7 +176,9 @@ describe('ярлыки войск', () => {
     expect(stack(s, 'lyo')).toEqual([]);
     s.regions.fra.troops = 0;
     const at = (id: string) => posts(s, false).find((post) => post.id === id)!;
-    expect([at('lyo').armies, at('lyo').name]).toEqual([[], 'Лион']);
+    expect([at('lyo').armies, at('lyo').name]).toEqual([[], '']);
+    // подписаны страны у своих столиц, а не провинции
+    expect([at('aut').name, at('fra').name, at('oen').name]).toEqual(['Австрия', 'Империя Романа', '']);
     expect(at('fra').armies.map(armyText)).toEqual(['']);
   });
 

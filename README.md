@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.3.0**
+**Version 2.3.1**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -13,6 +13,7 @@ on its side, tablet, computer and wide screen. Orders sit in one side panel with
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 On a zoomed-out map the armies are added up into one label per large region (`src/map/groups.ts`: France, Austria, the Balkans, Turkey…), like clusters on a property search map;
 zoom in or tap the label and it flies apart into provinces. A region split between enemies gets a label for each side, on the part it holds. The small German, Italian and Swiss armies show up only close by.
+Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
 236 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
