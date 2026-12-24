@@ -26,17 +26,6 @@ const Backdrop = memo(() => (
         <rect width="40" height="40" fill="#a9cbe0" />
         <path d="M4 22q6-5 12 0t12 0" stroke="#93b9d1" strokeWidth="2" fill="none" />
       </pattern>
-      <pattern id="snow" width="60" height="60" patternUnits="userSpaceOnUse">
-        <circle cx="8" cy="10" r="2.6" fill="#fff" />
-        <circle cx="38" cy="22" r="2.1" fill="#fff" />
-        <circle cx="22" cy="44" r="2.4" fill="#fff" />
-        <circle cx="52" cy="52" r="1.8" fill="#fff" />
-      </pattern>
-      <pattern id="snow-far" width="44" height="44" patternUnits="userSpaceOnUse">
-        <circle cx="10" cy="30" r="1.3" fill="#fff" />
-        <circle cx="31" cy="12" r="1.1" fill="#fff" />
-        <circle cx="36" cy="38" r="1.2" fill="#fff" />
-      </pattern>
       {/* занятая чужими войсками земля: редкая тёмная штриховка поверх цвета хозяина */}
       <pattern id="occupied" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <rect width="3" height="9" fill="#000" opacity=".16" />
@@ -53,34 +42,19 @@ const Backdrop = memo(() => (
   </>
 ));
 
-/** Падающий снег над Россией: гуще всего над ней и тает к соседям. Только для красоты — зима бьёт одну Россию. */
-const Snow = memo(() => {
-  const rus = WINTER_LANDS.map((id) => MAP.reg[id].d).join('');
-  // маска: сама Россия плюс кольца вокруг всё прозрачнее — снег плавно сходит на нет
-  const rings = [
-    [140, 0.12],
-    [100, 0.22],
-    [64, 0.4],
-    [32, 0.65],
-  ] as const;
-  return (
-    <g pointerEvents="none">
-      <mask id="snow-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000">
-        {rings.map(([w, o]) => (
-          <path key={w} d={rus} fill="none" stroke="#fff" strokeOpacity={o} strokeWidth={w} strokeLinejoin="round" />
-        ))}
-        <path d={rus} fill="#fff" />
-      </mask>
-      <g mask="url(#snow-mask)" opacity={0.9}>
-        <rect className="snowfall far" x="-1500" y="-1500" width="4000" height="4000" fill="url(#snow-far)" />
-        <rect className="snowfall" x="-1500" y="-1500" width="4000" height="4000" fill="url(#snow)" />
-      </g>
-    </g>
-  );
-});
+/** Падающий снег над Россией: гуще всего над ней и тает к соседям. Только для красоты — зима бьёт одну Россию.
+ *  Маска — готовая картинка (tools/map/snow_mask.py), а хлопья двигает видеокарта. */
+const Snow = memo(() => (
+  <div className="snow layer" data-layer="land">
+    <div className="snow-mask">
+      <i className="snowfall far" />
+      <i className="snowfall" />
+    </div>
+  </div>
+));
 
 /** z — толщина обводок: 1 на обзорной карте, тоньше при приближении, иначе контуры становятся жирными. */
-const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplomacy: FactionId | null }) => {
+const landStyles = (game: GameState, z: number, diplomacy: FactionId | null) => {
   const paint = (id: RegionId) => (diplomacy ? STANCE[stance(game, diplomacy, id)] : FACTIONS[game.regions[id].owner].color);
   const { selected, viewed } = game;
   const targets = selected ? [...routes(game, selected, me(game)).keys()] : [];
@@ -89,18 +63,19 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
     const union = unionOf(id);
     return union !== undefined && game.unions.includes(union);
   };
+  // границы провинций рисует общий пунктир; тут — тонкий контур цвета земли, чтобы между соседями не было щелей
+  const plainLine = (id: RegionId) => ({ stroke: paint(id), strokeWidth: 0.8 * Math.max(z, 0.6) });
   const outline = (id: RegionId) => {
     const own = friendly(game, id);
     if (id === selected) return { stroke: '#ffd400', strokeWidth: 5 * z };
     if (targets.includes(id)) return { stroke: own ? MOVE : atWar(game, me(game), sideOf(game, id)) ? ATTACK : CLOSED, strokeWidth: 4 * z, strokeDasharray: `${10 * z} ${6 * z}` };
     // земля, на которую нажали: обводим, чтобы были видны её границы
     if (id === viewed) return { stroke: '#14204a', strokeWidth: 4.5 * z };
-    // границы провинций рисует общий пунктир ниже; тут — тонкий контур цвета земли, чтобы между соседями не было щелей
-    return { stroke: paint(id), strokeWidth: 0.8 * Math.max(z, 0.6) };
+    return plainLine(id);
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур
   const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : 0);
-  const land = (id: RegionId) => (
+  const land = (id: RegionId, lit = false) => (
     <path
       key={id}
       className="land"
@@ -110,7 +85,7 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
       // земли вне кампании — бледный фон
       opacity={active.includes(id) ? 1 : 0.3}
       pointerEvents={active.includes(id) ? undefined : 'none'}
-      {...outline(id)}
+      {...(lit ? outline(id) : plainLine(id))}
     />
   );
   // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
@@ -118,42 +93,67 @@ const Lands = memo(({ game, z, diplomacy }: { game: GameState; z: number; diplom
     active.includes(id) &&
     !united(id) &&
     occupied(id, game.regions[id].owner) && <path key={'occ' + id} d={MAP.reg[id].d} fill="url(#occupied)" pointerEvents="none" />;
+  return { paint, rank, land, hatch };
+};
+
+interface LandsProps {
+  game: GameState;
+  z: number;
+  diplomacy: FactionId | null;
+}
+
+/** От чего зависит вид земель без подсветки: пока это не изменилось, тяжёлый слой не трогаем. */
+const look = ({ game, z, diplomacy }: LandsProps) =>
+  [z, diplomacy, game.scenario, game.unions, REGION_IDS.map((id) => game.regions[id].owner), diplomacy && Object.entries(game.relations).flat(), diplomacy && game.players].join();
+
+const Lands = memo(
+  ({ game, z, diplomacy }: LandsProps) => {
+    const { paint, land, hatch } = landStyles(game, z, diplomacy);
+    return (
+      <>
+        {REGION_IDS.map((id) => land(id))}
+        {REGION_IDS.map(hatch)}
+        {/* пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются */}
+        {Object.entries(MAP.inner).map(([state, d]) => (
+          <path key={'in' + state} d={d} fill="none" stroke="#4a3a1a" strokeOpacity={0.7} strokeWidth={1.1 * Math.max(z, 0.6)} strokeDasharray={`${4 * z} ${3 * z}`} pointerEvents="none" />
+        ))}
+        {Object.keys(STATES).map((state) => (
+          <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />
+        ))}
+        {/* объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри. Нажатия ловят провинции под ним */}
+        {game.unions.map((union) => {
+          const d = UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ');
+          return (
+            <g key={union} pointerEvents="none" strokeLinejoin="round">
+              <path d={d} fill="none" stroke="#3b2c12" strokeWidth={5 * Math.max(z, 0.5)} />
+              {/* на карте отношений свои земли и земли союзников остаются разного цвета */}
+              {UNIONS[union].parts.map((id) => {
+                const color = diplomacy ? paint(id) : UNITED;
+                return <path key={id} d={MAP.reg[id].d} fill={color} stroke={color} strokeWidth={1.6 * Math.max(z, 0.5)} />;
+              })}
+            </g>
+          );
+        })}
+        <Lakes />
+      </>
+    );
+  },
+  (a, b) => a === b || look(a) === look(b),
+);
+
+const Lakes = () => <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />;
+
+/** Выбранная земля и цели похода — отдельным слоем поверх границ государств. */
+const Highlights = memo(({ game, z, diplomacy }: LandsProps) => {
+  const { rank, land, hatch } = landStyles(game, z, diplomacy);
+  const lit = REGION_IDS.filter((id) => rank(id) > 0).sort((a, b) => rank(a) - rank(b));
   return (
-    <>
-      {[...REGION_IDS]
-        .sort((a, b) => rank(a) - rank(b))
-        .filter((id) => rank(id) <= 0)
-        .map(land)}
-      {REGION_IDS.filter((id) => rank(id) <= 0).map(hatch)}
-      {/* пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются */}
-      {Object.entries(MAP.inner).map(([state, d]) => (
-        <path key={'in' + state} d={d} fill="none" stroke="#4a3a1a" strokeOpacity={0.7} strokeWidth={1.1 * Math.max(z, 0.6)} strokeDasharray={`${4 * z} ${3 * z}`} pointerEvents="none" />
-      ))}
-      {Object.keys(STATES).map((state) => (
-        <path key={state} d={MAP.states[state]} fill="none" stroke="#3b2c12" strokeWidth={2.2 * Math.max(z, 0.5)} strokeLinejoin="round" pointerEvents="none" />
-      ))}
-      {/* объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри. Нажатия ловят провинции под ним */}
-      {game.unions.map((union) => {
-        const d = UNIONS[union].parts.map((id) => MAP.reg[id].d).join(' ');
-        return (
-          <g key={union} pointerEvents="none" strokeLinejoin="round">
-            <path d={d} fill="none" stroke="#3b2c12" strokeWidth={5 * Math.max(z, 0.5)} />
-            {/* на карте отношений свои земли и земли союзников остаются разного цвета */}
-            {UNIONS[union].parts.map((id) => {
-              const color = diplomacy ? paint(id) : UNITED;
-              return <path key={id} d={MAP.reg[id].d} fill={color} stroke={color} strokeWidth={1.6 * Math.max(z, 0.5)} />;
-            })}
-          </g>
-        );
-      })}
-      {/* выбранная земля и цели похода — поверх границ государств */}
-      {[...REGION_IDS]
-        .sort((a, b) => rank(a) - rank(b))
-        .filter((id) => rank(id) > 0)
-        .flatMap((id) => [land(id), hatch(id)])}
-      <path d={MAP.lakes} fill="#a9cbe0" stroke="#4a3a1a" pointerEvents="none" />
-      {isWinter(game) && active.some((id) => WINTER_LANDS.includes(id)) && <Snow />}
-    </>
+    lit.length > 0 && (
+      <>
+        {lit.flatMap((id) => [land(id, true), hatch(id)])}
+        <Lakes />
+      </>
+    )
   );
 });
 
@@ -173,21 +173,16 @@ interface Props {
 export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: Props) {
   const [diplo, setDiplo] = useState(false);
   const diplomacy = diplo && game.scenario === 'europe' ? (viewer ?? 'R') : null;
-  const svg = useRef<SVGSVGElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const view = useMapView(
-    svg,
+    box,
     (target) => {
       const id = target.closest<SVGElement>('[data-id]')?.dataset.id;
       if (!bare) onTap((id as RegionId | undefined) ?? null);
     },
     scenario(game).view,
   );
-  const k = view.unit;
-  // кружки войск: на обзорной карте мельче (земель много), при приближении — обычного размера
-  const viewW = Number(view.viewBox.split(' ')[2]);
-  const dot = Math.min(1, Math.max(0.55, 1 - ((viewW - 420) / 500) * 0.45));
-  // ширина видимой части карты: 700 и шире — обзор, уже — приближение; шаг 0.05, чтобы не перерисовывать земли на каждый кадр
-  const z = Math.round(Math.min(1, Math.max(0.3, Number(view.viewBox.split(' ')[2]) / 700)) * 20) / 20;
+  const { z } = view;
   const line = (a: RegionId, b: RegionId) => {
     const [[x1, y1], [x2, y2]] = [REGIONS[a].pos, REGIONS[b].pos];
     return { x1, y1, x2, y2 };
@@ -217,13 +212,19 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
 
   return (
     <div className="mapbox">
-      <svg ref={svg} className="map" viewBox={view.viewBox} {...view.handlers}>
-        <Backdrop />
-        <Lands game={game} z={z} diplomacy={diplomacy} />
+      <div ref={box} className="map" {...view.handlers}>
+        <svg className="layer" data-layer="land">
+          <Backdrop />
+          <Lands game={game} z={z} diplomacy={diplomacy} />
+        </svg>
+        <svg className="layer over" data-layer="land">
+          <Highlights game={game} z={z} diplomacy={diplomacy} />
+        </svg>
+        {isWinter(game) && lands(game).some((id) => WINTER_LANDS.includes(id)) && <Snow />}
         {!bare && (
-          <>
+          <svg className="layer over" data-layer="marks">
             {seaRoutes(game).map(([a, b]) => (
-              <line key={a + b} {...line(a, b)} className="sea-route" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${5 * k}`} />
+              <line key={a + b} {...line(a, b)} className="sea-route" strokeWidth="2" strokeDasharray="6 5" />
             ))}
             {orders.map(([from, path, to]) => (
               <polyline
@@ -232,7 +233,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
                 className="order"
                 fill="none"
                 stroke={friendly(game, to) ? MOVE : ATTACK}
-                strokeWidth={3.5 * k}
+                strokeWidth="3.5"
               />
             ))}
             {[...lands(game)].sort((x, y) => height(x) - height(y)).map((id) => (
@@ -241,16 +242,14 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer }: 
                 id={id}
                 region={game.regions[id]}
                 guests={guestsIn(game, id)}
-                unit={k * dot}
-                label={viewW < 560}
                 dim={game.mode === 'march' && game.regions[id].owner === me(game) && !canMarch(game, id)}
                 {...seat(id)}
                 snow={frozen(game, id)}
               />
             ))}
-          </>
+          </svg>
         )}
-      </svg>
+      </div>
 
       {!bare && diplomacy && (
         <ul className="stance-key">

@@ -206,7 +206,7 @@ button:disabled {
 .swatch.hatch {
   background: repeating-linear-gradient(45deg, #2b4438 0 2px, #cdbf99 2px 6px);
 }
-/* герб державы: щит её цвета */
+/* флаг державы в кружке */
 .flag {
   --size: 30px;
   display: block;
@@ -215,14 +215,16 @@ button:disabled {
   height: var(--size);
   border-radius: 50%;
   overflow: hidden;
+  background: #8b8574;
   box-shadow: 0 0 0 2px var(--brass);
 }
-.flag svg {
+.flag img {
   display: block;
   width: 100%;
   height: 100%;
 }
 .flag.none {
+  background: none;
   box-shadow: inset 0 0 0 2px var(--on-soft);
   opacity: 0.4;
 }

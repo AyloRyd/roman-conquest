@@ -103,6 +103,9 @@ and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_
 
 - Base borders of 1800 (brought to 1803 by hand): [historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0 (licence text in `tools/map/COPYING`), with manual corrections
 - Coastlines, rivers, provinces: [Natural Earth](https://www.naturalearthdata.com/), public domain
+- Flags: [Wikimedia Commons](https://commons.wikimedia.org); authors and licences in `src/assets/flags/README.md`
+
+After the outlines of the snowy Russian provinces change, redraw the snow mask: `python3 tools/map/snow_mask.py`.
 
 The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pacific, not cut at the edge of Europe.
 

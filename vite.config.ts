@@ -9,7 +9,7 @@ const pwa = () =>
     injectRegister: 'script',
     includeAssets: ['icon-180.png', 'favicon.svg'],
     // карта провинций большая: пусть она тоже работает без сети
-    workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 },
+    workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, globPatterns: ['**/*.{js,css,html,woff,webp}'] },
     manifest: {
       name: 'Роман: Завоевание Европы',
       short_name: 'Роман',
