@@ -1,9 +1,10 @@
+import { expect, it } from 'vitest';
 import { NEIGHBORS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
 import { assault, canMarch, crossing, draftRoom, marchSize, newGame, ownedBy, reduce, routes } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
-// только для проверки баланса (balance.test.ts и balance2.test.ts), в саму игру не попадает
+// только для проверки баланса (balance1–4.test.ts), в саму игру не попадает
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 
 /**
@@ -120,7 +121,20 @@ function botGame(seed: number) {
 }
 
 /** Доля партий, которые бот выигрывает: партии с номерами от from до to. */
-export function winRate(from: number, to: number) {
+function winRate(from: number, to: number) {
   const games = Array.from({ length: to - from }, (_, i) => botGame((from + i) * 7919 + 1));
   return games.filter((g) => g.dialog === 'victory').length / games.length;
+}
+
+/**
+ * Проверка баланса: бот выигрывает не всегда, но регулярно. 200 партий идут долго, поэтому они разложены
+ * по четырём файлам: vitest гоняет файлы параллельно. Пороги те же, что были у сотни партий.
+ */
+export function checkBalance(from: number, to: number) {
+  it(`баланс: бот выигрывает не всегда, но регулярно (партии ${from + 1}–${to})`, () => {
+    const rate = winRate(from, to);
+    console.log(`доля побед бота: ${Math.round(rate * 100)}%`);
+    expect(rate).toBeGreaterThan(0.2);
+    expect(rate).toBeLessThan(0.7);
+  }, 240_000);
 }
