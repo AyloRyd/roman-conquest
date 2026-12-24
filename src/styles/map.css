@@ -12,67 +12,43 @@
   touch-action: none;
   display: block;
 }
-/* слои карты: шире окна со всех сторон (размеры ставит useMapView) и едут готовой картинкой */
-.layer {
+/* слои карты рисует src/map: готовые плитки, снег и ярлыки; нажатия ловит сама карта */
+.map > * {
   position: absolute;
-  left: var(--left);
-  top: var(--top);
-  width: var(--width);
-  height: var(--height);
+  inset: 0;
+  pointer-events: none;
+}
+.map canvas {
   display: block;
-  transform-origin: calc(-1 * var(--left)) calc(-1 * var(--top));
+}
+.map > canvas {
+  width: 100%;
+  height: 100%;
+}
+.map > canvas[hidden] {
+  display: none;
+}
+.tiles {
+  overflow: hidden;
+}
+.level {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
   will-change: transform;
 }
-.layer.over {
-  pointer-events: none;
+.level canvas {
+  position: absolute;
 }
-.layer.over .land,
-.layer.over [data-at] {
-  pointer-events: auto;
+/* земля сменила хозяина: новый цвет проступает поверх прежнего */
+.level .fresh {
+  animation: fresh 0.35s ease-out;
 }
-.map text {
-  font-family: var(--text);
-}
-.map [data-id] {
-  cursor: pointer;
-}
-.land {
-  transition: fill 0.35s;
-}
-@media (hover: hover) {
-  .land:hover {
-    filter: brightness(1.12);
+@keyframes fresh {
+  from {
+    opacity: 0;
   }
-}
-.sea-route {
-  stroke: #1f5d96;
-  opacity: 0.55;
-  pointer-events: none;
-}
-.sea-route,
-.order {
-  vector-effect: non-scaling-stroke;
-}
-.order {
-  stroke-linecap: round;
-  opacity: 0.9;
-  pointer-events: none;
-}
-.marker-name {
-  display: none;
-  font-weight: 700;
-  fill: #1c2621;
-  stroke: #f3f6f2;
-  paint-order: stroke;
-  stroke-linejoin: round;
-}
-.near .marker-name {
-  display: inline;
-}
-.marker-icon {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* инструменты карты: один латунный брусок, а не россыпь плиток */
@@ -90,6 +66,7 @@
     0 0 0 3px var(--brass),
     0 6px 14px rgba(10, 25, 20, 0.45);
   overflow: hidden;
+  transform: translateX(calc(-1 * var(--panel-x)));
 }
 .zoom button {
   width: 42px;
@@ -175,70 +152,17 @@
 }
 .app.strip .ticker {
   right: auto;
-  max-width: 62%;
-}
-
-/* снег над Россией: два слоя, ближний быстрее и крупнее. --u — пикселей в единице карты, --x и --y — где её ноль */
-.snow {
-  --u: 1;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* числа — область из tools/map/snow_mask.py */
-.snow-mask {
-  position: absolute;
-  inset: 0;
-  opacity: 0.9;
-  mask-image: url('../assets/snow-mask.webp');
-  mask-repeat: no-repeat;
-  mask-size: calc(1400px * var(--u)) calc(1650px * var(--u));
-  mask-position: calc(var(--x) + 380px * var(--u)) calc(var(--y) - 950px * var(--u));
-}
-/* запас сверху и сбоку — на длину сдвига, она кратна плитке */
-.snowfall {
-  position: absolute;
-  inset: calc(-120px * var(--u)) 0 0 calc(-60px * var(--u));
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60' fill='%23fff'%3E%3Ccircle cx='8' cy='10' r='2.6'/%3E%3Ccircle cx='38' cy='22' r='2.1'/%3E%3Ccircle cx='22' cy='44' r='2.4'/%3E%3Ccircle cx='52' cy='52' r='1.8'/%3E%3C/svg%3E") var(--x) var(--y) / calc(60px * var(--u)) calc(60px * var(--u));
-  animation: snow-near 3.2s linear infinite;
-  will-change: transform;
-}
-.snowfall.far {
-  inset: calc(-88px * var(--u)) calc(-44px * var(--u)) 0 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' fill='%23fff'%3E%3Ccircle cx='10' cy='30' r='1.3'/%3E%3Ccircle cx='31' cy='12' r='1.1'/%3E%3Ccircle cx='36' cy='38' r='1.2'/%3E%3C/svg%3E") var(--x) var(--y) / calc(44px * var(--u)) calc(44px * var(--u));
-  opacity: 0.7;
-  animation: snow-far 5s linear infinite;
-}
-@keyframes snow-near {
-  to {
-    transform: translate(calc(60px * var(--u)), calc(120px * var(--u)));
-  }
-}
-@keyframes snow-far {
-  to {
-    transform: translate(calc(-44px * var(--u)), calc(88px * var(--u)));
-  }
-}
-/* снег застыл: выключен в меню */
-.still-snow .snowfall,
-.still-snow .snowfall.far {
-  animation: none;
-  will-change: auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  .snowfall,
-  .snowfall.far {
-    animation: none;
-  }
+  max-width: calc((100% - var(--panel-x)) * 0.62);
 }
 
 .toast {
   position: absolute;
   z-index: 6;
-  left: 50%;
+  left: calc(50% - var(--panel-x) / 2);
   top: 14px;
   transform: translateX(-50%);
   width: max-content;
-  max-width: min(440px, calc(100% - 140px));
+  max-width: min(440px, calc(100% - var(--panel-x) - 140px));
   padding: 10px 16px;
   border-radius: 4px;
   background: var(--canvas);
@@ -319,6 +243,16 @@
   right: 0;
   border-radius: 8px 0 0 8px;
   box-shadow: 0 0 0 1px var(--brass-dark), 0 4px 12px rgba(10, 25, 20, 0.4);
+  transform: translate(calc(-1 * var(--panel-x)), calc(-1 * var(--panel-y)));
+}
+/* едут вместе с панелью: столько же длится GLIDE в src/map/view.ts */
+.app.sliding :is(.zoom, .handle, .side) {
+  transition: transform 0.3s cubic-bezier(0.33, 1, 0.68, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app.sliding :is(.zoom, .handle, .side) {
+    transition: none;
+  }
 }
 .handle::before {
   /* палец попадает и рядом с ручкой */

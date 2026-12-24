@@ -5,9 +5,10 @@
 ![The game on a computer](docs/game.jpg)
 
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
-React + TypeScript + Vite, the map is SVG. Works offline and saves the game automatically.
+React + TypeScript + Vite, the map is drawn on canvas in background threads, so dragging and zooming stay smooth. Works offline and saves the game automatically.
 The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
-on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button hides it.
+on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
+Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 The game itself is in Russian.
 
 116 provinces of 25 states, from Ireland to Mecca. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
@@ -56,7 +57,14 @@ src/
     diplomacy.ts  sides, relations, the computer's answers
     texts.ts      all texts
     storage.ts    autosave and high score
-  hooks/        useGame — the game, useMapView — zoom and gestures, useLayout — screen layout
+  map/          the map on screen, no React
+    view.ts       gestures, zoom, the frame loop
+    camera.ts     what part of the map is visible, line and label sizes
+    scene.ts      what to draw for this state of the game
+    tiles.ts      ready-made pieces of the map; painter.ts, worker.ts and studio.ts paint them in the background
+    pins.ts       army labels, sea routes and arrows; labels.ts keeps them from covering each other
+    snow.ts       falling snow
+  hooks/        useGame — the game, useMapView — the map in React, usePanel — the sliding side panel, useLayout — screen layout
   components/   interface
   assets/       portrait, land outlines, fonts (Noto, OFL)
   styles/

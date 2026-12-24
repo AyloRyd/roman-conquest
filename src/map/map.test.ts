@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { newGame } from '../game/engine';
+import { armyText, posts, stack } from './armies';
+import { between, clampView, fitBox, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
+import { type Rect, Spread } from './labels';
+import { groundOps } from './scene';
+
+const DESKTOP = { w: 1051, h: 824 };
+const PHONE = { w: 390, h: 527 };
+
+const game = () => newGame(1);
+/** Прямоугольники ярлыков примерно как на экране. */
+const rects = (list: ReturnType<typeof posts>): Rect[] =>
+  list.map(({ armies, seat }) => {
+    const half = (seat ? 8 : 7) + Math.max(...armies.map((a) => armyText(a).length)) * 3.2 + 6;
+    return { left: -half, right: half, top: -7, bottom: 7 };
+  });
+/** Сколько площади ярлыков спрятано под соседями, доля от всей. */
+function hidden(scale: number, size: typeof DESKTOP) {
+  const list = posts(game(), false);
+  const boxes = rects(list);
+  const spread = new Spread(list, boxes, (s) => labelScale(s, size));
+  const k = labelScale(scale, size);
+  const at = list.map(({ x, y }, i) => {
+    const [dx, dy] = spread.at(i, scale);
+    const b = boxes[i];
+    return [x * scale + dx + b.left * k, y * scale + dy + b.top * k, x * scale + dx + b.right * k, y * scale + dy + b.bottom * k];
+  });
+  let lost = 0;
+  let all = 0;
+  at.forEach((a, i) => {
+    all += (a[2] - a[0]) * (a[3] - a[1]);
+    for (const b of at.slice(i + 1)) lost += Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  });
+  return lost / all;
+}
+
+describe('масштаб карты', () => {
+  it('чем ближе карта, тем тоньше границы и меньше ярлыки', () => {
+    for (const size of [DESKTOP, PHONE]) {
+      const scales = [1, 1.5, 2, 3, 4].map((k) => overviewScale(size) * k).filter((s) => s <= size.w / MIN_WIDTH);
+      for (const of of [penOf, labelScale]) {
+        const values = scales.map((s) => of(s, size));
+        expect(values).toEqual([...values].sort((a, b) => b - a));
+        expect(new Set(values).size).toBe(values.length);
+      }
+    }
+  });
+
+  it('масштаб колесом держит точку под курсором на месте', () => {
+    const v = clampView({ x: 200, y: 300, w: 500 }, DESKTOP);
+    const at = { x: 300, y: 200 };
+    const next = moveView(v, DESKTOP, 0, 0, wheelFactor(-120, 0, false), at);
+    expect(scaleOf(next, DESKTOP)).toBeCloseTo(scaleOf(v, DESKTOP) * 1.15);
+    expect(next.x + at.x / scaleOf(next, DESKTOP)).toBeCloseTo(v.x + at.x / scaleOf(v, DESKTOP));
+  });
+
+  it('тачпад мелкими шагами даёт то же, что один щелчок колеса', () => {
+    const small = Array.from({ length: 12 }, () => wheelFactor(10, 0, false)).reduce((a, b) => a * b);
+    expect(small).toBeCloseTo(wheelFactor(120, 0, false));
+    expect(wheelFactor(3, 1, false)).toBeCloseTo(wheelFactor(120, 0, false));
+  });
+
+  it('плавный переход начинается и кончается ровно там, где надо', () => {
+    const [a, b] = [fitBox(DESKTOP, WORLD), { x: 200, y: 300, w: 400 }];
+    expect(between(a, b, 0)).toEqual(a);
+    expect(between(a, b, 1)).toEqual(b);
+    expect(between(a, b, 0.5).w).toBeCloseTo(Math.sqrt(a.w * b.w));
+  });
+});
+
+describe('ярлыки войск', () => {
+  it('рядом со столицей отходит сосед, а не она', () => {
+    const box = { left: -20, right: 20, top: -7, bottom: 7 };
+    const spots = [{ x: 100, y: 100, rank: 0 }, { x: 104, y: 108, rank: 2 }];
+    const spread = new Spread(spots, [box, box], () => 1);
+    const [land, capital] = [0, 1].map((i) => Math.hypot(...spread.at(i, 1)));
+    expect(land).toBeGreaterThan(capital * 2);
+  });
+
+  it('армии стоят столбиком: самая большая снизу', () => {
+    const s = game();
+    s.regions.fra.troops = 6;
+    s.guests = { fra: { ESP: 9, OTT: 2 } };
+    expect(stack(s, 'fra').map((a) => [a.side, a.troops])).toEqual([['ESP', 9], ['R', 6], ['OTT', 2]]);
+    s.guests = { fra: { ESP: 6 } };
+    expect(stack(s, 'fra').map((a) => a.side)).toEqual(['R', 'ESP']);
+  });
+
+  it('без гостей у земли один ярлык, даже если войск нет', () => {
+    const s = game();
+    s.regions.lyo.troops = 0;
+    expect(stack(s, 'lyo')).toHaveLength(1);
+  });
+
+  it('ярлыки почти не закрывают друг друга', () => {
+    expect(hidden(overviewScale(DESKTOP), DESKTOP)).toBeLessThan(0.02);
+    expect(hidden(2, DESKTOP)).toBeLessThan(0.01);
+    expect(hidden(390 / 700, PHONE)).toBeLessThan(0.08);
+  });
+});
+
+describe('плитки', () => {
+  it('смена хозяина меняет только саму землю', () => {
+    const [a, b] = [game(), game()];
+    b.regions.lyo.owner = 'AUT';
+    const [was, now] = [groundOps(a, null), groundOps(b, null)].map((ops) => new Set(ops.map((op) => JSON.stringify(op))));
+    const changed = [...now].filter((op) => !was.has(op)).flatMap((op) => (JSON.parse(op) as { paths: string[] }).paths);
+    expect(new Set(changed)).toEqual(new Set(['lyo']));
+  });
+});

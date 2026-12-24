@@ -1,0 +1,448 @@
+import face from '../assets/face.jpg?inline';
+import { BRAID, HAT } from '../components/Bicorne';
+import { flagUrl } from '../components/Flag';
+import { PATHS } from '../components/Icon';
+import { FACTIONS } from '../game/data';
+import type { RegionId, Side } from '../game/types';
+import { armyText, type Post } from './armies';
+import { type Rect, Spread } from './labels';
+import type { Frame } from './tiles';
+
+/** Размеры ярлыка в пикселях при масштабе 1. */
+const FONT = 11;
+const PILL = 14;
+const FLAG = 6;
+const GOLD = '#d4ad55';
+const NAME = 11;
+/** Строки столбика не слипаются. */
+const GAP = 1.5;
+
+/** Линия на карте: морской путь или стрелка похода. */
+export interface Line {
+  points: (readonly [number, number])[];
+  /** Цвет похода; нет — обычный морской путь. */
+  color?: string;
+}
+
+interface Row {
+  /** Чей флаг; портрет — Роман в своей столице. */
+  side: Side;
+  text: string;
+  color: string;
+  radius: number;
+  /** Золотой ободок столицы. */
+  gold: boolean;
+  portrait: boolean;
+  /** Столицу заняли: флаг прежнего хозяина серый и без числа. */
+  grey: boolean;
+  /** Середина строки по высоте относительно нижней. */
+  y: number;
+  right: number;
+}
+/** Готовая картинка ярлыка в общем листе. */
+interface Sprite {
+  sx: number;
+  sy: number;
+  w: number;
+  h: number;
+  /** Где у картинки место ярлыка на карте. */
+  ox: number;
+  oy: number;
+}
+interface Pin {
+  /** Порядковый номер в раскладке. */
+  index: number;
+  post: Post;
+  /** Всё, от чего зависит картинка ярлыка. */
+  look: string;
+  rows: Row[];
+  /** Сам ярлык: по нему попадает палец. */
+  rect: Rect;
+  /** Полширины названия земли. */
+  half: number;
+  label?: Sprite;
+  name?: Sprite;
+  /** Прежняя картинка: новая ляжет на её место. */
+  old?: Sprite;
+}
+
+const font = (size: number) => `700 ${size}px 'Приказ', 'Noto Sans', system-ui, sans-serif`;
+const ring = (gold: boolean) => (gold ? 1.8 : 1);
+
+/** Флаги и портрет грузятся один раз на страницу. */
+const pictures = new Map<string, HTMLImageElement>();
+function picture(url: string, onLoad: () => void) {
+  let img = pictures.get(url);
+  if (!img) {
+    pictures.set(url, (img = new Image()));
+    img.src = url;
+  }
+  if (img.complete && img.naturalWidth) return img;
+  img.addEventListener('load', onLoad, { once: true });
+  return null;
+}
+
+/** Ярлыки войск, морские пути и стрелки. Каждый ярлык нарисован один раз на общем листе, а в кадре только переставляется. */
+export class Pins {
+  readonly canvas = document.createElement('canvas');
+  private ctx = this.canvas.getContext('2d')!;
+  private sheet = document.createElement('canvas');
+  private pins: Pin[] = [];
+  private key = '';
+  /** Размер ярлыков, под который нарисован лист; 0 — лист устарел. */
+  private drawn = 0;
+  private dpr = devicePixelRatio;
+  /** Как разведены налезающие ярлыки и для каких размеров. */
+  private spread: Spread | null = null;
+  private spreadKey = '';
+  private shape = '';
+  /** Свободное место на листе. */
+  private free = { x: 0, y: 0, tall: 0 };
+  /** Размер названий земель: от масштаба не зависит. */
+  private nameSize = 1;
+  /** Земли, чьи названия сейчас помещаются, и масштаб, для которого это посчитано. */
+  private named = { scale: 0, ids: new Set<RegionId>() };
+
+  constructor(
+    host: HTMLElement,
+    private onReady: () => void,
+  ) {
+    this.canvas.className = 'pins';
+    host.append(this.canvas);
+    // с другим шрифтом у ярлыков другая ширина
+    void document.fonts?.load(font(FONT)).then(() => {
+      const posts = this.pins.map((pin) => pin.post);
+      this.pins = [];
+      this.key = '';
+      this.set(posts);
+      this.refresh();
+    });
+  }
+  private refresh = () => {
+    this.drawn = 0;
+    this.onReady();
+  };
+
+  resize(w: number, h: number) {
+    this.canvas.width = Math.round(w * devicePixelRatio);
+    this.canvas.height = Math.round(h * devicePixelRatio);
+    if (this.dpr !== devicePixelRatio) this.drawn = 0;
+    this.dpr = devicePixelRatio;
+  }
+
+  /** Новое состояние партии. Заново считаем только ярлыки, которые изменились: обычно это одно число. */
+  set(posts: Post[]) {
+    const key = JSON.stringify(posts);
+    if (key === this.key) return;
+    this.key = key;
+    this.ctx.font = font(FONT);
+    const was = new Map(this.pins.map((pin) => [pin.post.id, pin]));
+    this.pins = posts.map((post, index) => {
+      const look = JSON.stringify([post.name, post.armies, post.seat, post.snow]);
+      const old = was.get(post.id);
+      if (old?.look === look) return Object.assign(old, { post, index });
+      return { ...this.layout(post), index, look, name: old?.name, old: old?.label ?? old?.old };
+    });
+    // соседей разводим заново, только если у ярлыков поменялись размеры
+    const shape = this.pins.map(({ post, rect }) => [post.id, rect.left, rect.top, rect.right, rect.bottom].join()).join(';');
+    if (shape === this.shape) return;
+    this.shape = shape;
+    this.spread = null;
+  }
+
+  private layout(post: Post) {
+    const { seat, armies } = post;
+    const rows = armies.map((army): Row => {
+      const own = !!seat?.held && army.side === seat.side;
+      const portrait = own && seat.side === 'R';
+      const radius = portrait ? 11.5 : own ? (seat.power ? 9.5 : 7) : FLAG;
+      const text = armyText(army);
+      // место под все цифры одинаковое: число сменилось — ярлык и соседи не дрогнут
+      const width = this.ctx.measureText(text.replace(/\d/g, '0')).width;
+      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, y: 0, right: radius + ring(own) + 2.5 + width + 5 };
+    });
+    if (seat && !seat.held) {
+      const radius = seat.power ? 9 : 7;
+      rows.push({ side: seat.side, text: '', color: '', radius, gold: false, portrait: false, grey: true, y: 0, right: radius + ring(false) });
+    }
+    const half = (row: Row) => Math.max(row.radius + ring(row.gold), row.text ? PILL / 2 : 0);
+    rows.forEach((row, i) => (row.y = i ? rows[i - 1].y - half(rows[i - 1]) - half(row) - GAP : 0));
+    const left = -Math.max(...rows.map((row) => row.radius + ring(row.gold)));
+    const right = Math.max(...rows.map((row) => row.right));
+    const top = rows.at(-1)!.y - half(rows.at(-1)!);
+    // место земли на карте — середина нижней строки
+    const middle = (left + right) / 2;
+    return { post, rows, rect: { left: left - middle, right: right - middle, top, bottom: half(rows[0]) }, half: this.ctx.measureText(post.name).width / 2 };
+  }
+
+  /** Место на листе под картинку с такими краями. */
+  private cut({ left, top, right, bottom }: Rect, k: number, old?: Sprite): Sprite {
+    const [w, h] = [Math.ceil((right - left) * k), Math.ceil((bottom - top) * k)];
+    const [ox, oy] = [-left * k, -top * k];
+    if (old && w <= old.w && h <= old.h) return { ...old, ox, oy };
+    const { free } = this;
+    if (free.x + w > this.sheet.width) this.free = { x: 0, y: free.y + free.tall + 1, tall: 0 };
+    const { x, y, tall } = this.free;
+    this.free = { x: x + w + 1, y, tall: Math.max(tall, h) };
+    return { sx: x, sy: y, w, h, ox, oy };
+  }
+  private cutLabel({ rect, rows, post }: Pin, k: number, old?: Sprite) {
+    const hat = rows.some((row) => row.portrait) ? 16 : 2;
+    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (post.snow ? 15 : 3), top: rect.top - (post.snow ? Math.max(hat, 6) : hat), bottom: rect.bottom + 3 }, k, old);
+  }
+  private get bottom() {
+    return this.free.y + this.free.tall + 1;
+  }
+
+  /** Лист с картинками всех ярлыков и названий в точках экрана. */
+  private print(size: number) {
+    const k = size * devicePixelRatio;
+    // названия читают вблизи: они вместе с ярлыками не уменьшаются
+    const n = this.nameSize * devicePixelRatio;
+    this.sheet.width = Math.min(4096, 1024 * Math.ceil(devicePixelRatio));
+    this.free = { x: 0, y: 0, tall: 0 };
+    for (const pin of this.pins) {
+      pin.label = this.cutLabel(pin, k);
+      pin.name = this.cut({ left: -pin.half - 3, right: pin.half + 3, top: 0, bottom: NAME * 1.5 }, n);
+    }
+    // запас внизу — для ярлыков, которые вырастут
+    this.sheet.height = this.bottom + Math.ceil(80 * k);
+    const g = this.sheet.getContext('2d')!;
+    for (const pin of this.pins) {
+      const { label, name, post } = pin;
+      this.drawLabel(g, pin, label!, k);
+      g.setTransform(n, 0, 0, n, name!.sx + name!.ox, name!.sy + name!.oy);
+      g.font = font(NAME);
+      g.textAlign = 'center';
+      g.lineJoin = 'round';
+      g.lineWidth = 3;
+      g.strokeStyle = '#f3f6f2';
+      g.strokeText(post.name, 0, NAME);
+      g.fillStyle = '#1c2621';
+      g.fillText(post.name, 0, NAME);
+    }
+    this.drawn = size;
+  }
+
+  /** Перерисовывает на листе только изменившиеся ярлыки. */
+  private patch(size: number) {
+    const k = this.drawn * devicePixelRatio;
+    const g = this.sheet.getContext('2d')!;
+    for (const pin of this.pins) {
+      if (pin.label) continue;
+      const cell = this.cutLabel(pin, k, pin.old);
+      // новая земля или на листе кончилось место
+      if (!pin.name || this.bottom > this.sheet.height) return this.print(size);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(cell.sx, cell.sy, cell.w, cell.h);
+      this.drawLabel(g, pin, cell, k);
+      pin.label = cell;
+    }
+  }
+
+  private drawLabel(g: CanvasRenderingContext2D, { rows, rect, post }: Pin, { sx, sy, ox, oy }: Sprite, k: number) {
+    g.setTransform(k, 0, 0, k, sx + ox, sy + oy);
+    const disc = (y: number, r: number, color: string) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(0, y, r, 0, Math.PI * 2);
+      g.fill();
+    };
+    // флаги встают в одну линию по левому краю ярлыка
+    const lead = Math.max(...rows.map((row) => row.radius + ring(row.gold)));
+    g.translate(rect.left + lead, 0);
+    // верхние строки ложатся первыми: нижняя, главная, поверх них
+    for (const row of [...rows].reverse()) {
+      const { y, radius, gold, right } = row;
+      const pill = (grow: number, shift: number) => {
+        // правый край скруглён, левый прячется под флагом
+        const r = PILL / 2 - 1 + grow;
+        g.beginPath();
+        g.moveTo(0, y - r + shift);
+        g.arc(right - PILL / 2 + 1, y + shift, r, -Math.PI / 2, Math.PI / 2);
+        g.lineTo(0, y + r + shift);
+        g.fill();
+      };
+      g.fillStyle = 'rgba(0,0,0,.25)';
+      if (row.text) pill(1, 1);
+      disc(y + 1, radius + ring(gold), 'rgba(0,0,0,.25)');
+      if (row.text) {
+        g.fillStyle = '#fff';
+        pill(1, 0);
+        g.fillStyle = row.color;
+        pill(0, 0);
+        g.fillStyle = '#fff';
+        g.font = font(FONT);
+        g.textAlign = 'left';
+        g.fillText(row.text, radius + ring(gold) + 2.5, y + FONT * 0.36);
+      }
+      disc(y, radius + ring(gold), gold ? GOLD : '#fff');
+      this.drawFace(g, row);
+    }
+    if (post.snow) {
+      g.save();
+      g.translate(rect.right - rect.left - lead - 1, rect.top - 5);
+      g.scale(13 / 24, 13 / 24);
+      g.lineCap = g.lineJoin = 'round';
+      for (const [color, width] of [['#fff', 7], ['#23609c', 2.8]] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.stroke(new Path2D(PATHS.snow));
+      }
+      g.restore();
+    }
+  }
+
+  /** Флаг кружком; у Романа — портрет в треуголке. */
+  private drawFace(g: CanvasRenderingContext2D, { side, y, radius: r, portrait, grey }: Row) {
+    const url = portrait ? face : flagUrl(side);
+    const img = url && picture(url, this.refresh);
+    g.save();
+    g.beginPath();
+    g.arc(0, y, r, 0, Math.PI * 2);
+    g.clip();
+    g.imageSmoothingQuality = 'high';
+    if (img) {
+      g.globalAlpha = grey ? 0.55 : 1;
+      g.drawImage(img, -r, y - r, r * 2, r * 2);
+      if (grey) {
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'saturation';
+        g.fillStyle = '#888';
+        g.fillRect(-r, y - r, r * 2, r * 2);
+      }
+    } else {
+      // у ничьих земель флага нет
+      g.fillStyle = FACTIONS.NEU.color;
+      g.fillRect(-r, y - r, r * 2, r * 2);
+    }
+    g.restore();
+    if (!portrait) return;
+    g.save();
+    g.translate(-r * 1.35, y - r * 1.95);
+    g.scale((r * 2.7) / 210, (r * 2.7) / 210);
+    const felt = g.createLinearGradient(0, 11, 0, 86);
+    felt.addColorStop(0, '#3a3a3a');
+    felt.addColorStop(0.55, '#151515');
+    felt.addColorStop(1, '#050505');
+    g.fillStyle = felt;
+    g.fill(new Path2D(HAT));
+    g.strokeStyle = GOLD;
+    g.lineWidth = 4;
+    g.lineCap = 'round';
+    g.stroke(new Path2D(BRAID));
+    g.fillStyle = GOLD;
+    g.fillRect(77, 36, 7, 38);
+    for (const [size, color] of [[12, '#1f3a93'], [8, '#fff'], [4, '#c8102e']] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(80.5, 40, size, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /** Где сейчас ярлык, в пикселях окна. */
+  private spot({ index, post }: Pin, { scale, left, top }: Frame) {
+    const [dx, dy] = this.spread!.at(index, scale);
+    return { x: post.x * scale + dx - left, y: post.y * scale + dy - top };
+  }
+
+  /** Названия, которые не налезают ни на ярлыки, ни друг на друга; важные земли первыми. */
+  private fitting(frame: Frame, size: number) {
+    if (this.named.scale === frame.scale) return this.named.ids;
+    const n = this.nameSize;
+    const box = (pin: Pin) => ({ ...this.spot(pin, frame), pin });
+    const labels = this.pins.map(box).map(({ x, y, pin: { rect } }) => [x + rect.left * size, y + rect.top * size, x + rect.right * size, y + rect.bottom * size]);
+    const ids = new Set<RegionId>();
+    // пара пикселей внахлёст чтению не мешает
+    const clash = (a: number[], b: number[]) => a[0] + 3 < b[2] && b[0] + 3 < a[2] && a[1] + 3 < b[3] && b[1] + 3 < a[3];
+    for (const pin of [...this.pins].reverse()) {
+      const { x, y } = this.spot(pin, frame);
+      const top = y + (pin.rect.bottom + 1) * size;
+      const name = [x - pin.half * n, top, x + pin.half * n, top + NAME * 1.25 * n];
+      if (labels.some((other) => clash(name, other))) continue;
+      labels.push(name);
+      ids.add(pin.post.id);
+    }
+    this.named = { scale: frame.scale, ids };
+    return ids;
+  }
+
+  /** Рисует кадр. `still` — карта стоит или едет без смены масштаба: ярлыки ложатся по точкам экрана. */
+  draw(frame: Frame, size: number, nameSize: number, sizeAt: (scale: number) => number, still: boolean, names: boolean, routes: Line[], orders: Line[], hover: Path2D | null) {
+    const { ctx } = this;
+    const dpr = devicePixelRatio;
+    const { scale, left, top } = frame;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (hover) {
+      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, -left * dpr, -top * dpr);
+      ctx.fillStyle = 'rgba(255,255,255,.13)';
+      ctx.fill(hover);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
+    const stroke = (lines: Line[], width: number, alpha: number, dash: number[]) => {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.lineCap = dash.length ? 'butt' : 'round';
+      ctx.setLineDash(dash);
+      for (const { points, color } of lines) {
+        ctx.strokeStyle = color ?? '#1f5d96';
+        ctx.beginPath();
+        for (const [x, y] of points) ctx.lineTo(x * scale, y * scale);
+        ctx.stroke();
+      }
+    };
+    stroke(routes, 2, 0.55, [6, 5]);
+    stroke(orders, 3.5, 0.9, []);
+
+    if (!this.pins.length) return;
+    if (nameSize !== this.nameSize) this.drawn = this.named.scale = 0;
+    this.nameSize = nameSize;
+    // пока масштаб меняется, лист только сжимаем; начисто — когда остановились
+    if (!this.drawn || (still && Math.abs(this.drawn / size - 1) > 0.005)) this.print(size);
+    else this.patch(size);
+    const key = [0.3, 1, 4].map(sizeAt).join();
+    if (!this.spread || (still && key !== this.spreadKey)) {
+      this.spreadKey = key;
+      this.named.scale = 0;
+      this.spread = new Spread(this.pins.map((pin) => pin.post), this.pins.map((pin) => pin.rect), sizeAt);
+    }
+    // пока масштаб меняется, хватает прежнего списка
+    const readable = !names ? null : still || !this.named.scale ? this.fitting(frame, size) : this.named.ids;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const q = size / this.drawn;
+    const [ox, oy] = [left * dpr, top * dpr];
+    const put = ({ sx, sy, w, h, ox: cx, oy: cy }: Sprite, x: number, y: number, q: number) => {
+      let [px, py] = [x * dpr - cx * q, y * dpr - cy * q];
+      // по целым точкам карты, а не окна: тогда при сдвиге ярлык едет вместе с землёй и не дрожит
+      if (still) [px, py] = [Math.round(px + ox) - Math.round(ox), Math.round(py + oy) - Math.round(oy)];
+      if (px > this.canvas.width || py > this.canvas.height || px + w * q < 0 || py + h * q < 0) return;
+      ctx.drawImage(this.sheet, sx, sy, w, h, px, py, w * q, h * q);
+    };
+    for (const pin of this.pins) {
+      const { x, y } = this.spot(pin, frame);
+      ctx.globalAlpha = pin.post.dim ? 0.55 : 1;
+      if (readable?.has(pin.post.id)) put(pin.name!, x, y + (pin.rect.bottom + 1) * size, 1);
+      put(pin.label!, x, y, q);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Земля, на чей ярлык попали; `slack` — на сколько пикселей можно промахнуться. */
+  hit(x: number, y: number, frame: Frame, size: number, slack: number): RegionId | null {
+    if (!this.spread) return null;
+    for (const pin of [...this.pins].reverse()) {
+      const at = this.spot(pin, frame);
+      const { left, right, top, bottom } = pin.rect;
+      if (x > at.x + left * size - slack && x < at.x + right * size + slack && y > at.y + top * size - slack && y < at.y + bottom * size + slack) return pin.post.id;
+    }
+    return null;
+  }
+
+  destroy() {
+    this.canvas.remove();
+    this.onReady = () => {};
+  }
+}

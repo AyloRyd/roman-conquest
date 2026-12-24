@@ -1,5 +1,5 @@
 """Snow mask over Russia: the land itself plus ever fainter rings, so the snow fades out towards its neighbours.
-Run after the map changes: python3 tools/map/snow_mask.py (needs rsvg-convert and ImageMagick). The area is repeated in map.css, .snow-mask."""
+Run after the map changes: python3 tools/map/snow_mask.py (needs rsvg-convert and ImageMagick). The area is repeated in src/map/snow.ts, AREA."""
 import json, re, subprocess
 
 X, Y, W, H = 380, -950, 1400, 1650

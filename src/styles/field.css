@@ -25,12 +25,33 @@
   display: flex;
   flex-direction: column;
 }
+/* рядом с панелью карта лежит во всю ширину, а панель — поверх неё: тогда она выезжает, не трогая карту */
+.app:is(.tablet, .desktop, .wide, .strip) .stage {
+  grid-area: 2 / 1 / -1 / -1;
+}
+.app:is(.tablet, .desktop, .wide, .strip) .side {
+  position: relative;
+  z-index: 6;
+}
+.app:is(.desktop, .wide, .strip) .side {
+  border-left: 2px solid var(--brass);
+}
+.app .side.off {
+  transform: translateX(100%);
+}
+.app.tablet .side.off {
+  transform: translateY(100%);
+}
+.app.sliding .side {
+  will-change: transform;
+}
 .app.tablet {
   grid-template-rows: auto minmax(0, 1fr) clamp(320px, 36%, 420px);
 }
 .app.tablet .side {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 2px solid var(--brass);
 }
 .app.tablet .side .offer {
   grid-column: 1 / -1;
@@ -51,21 +72,28 @@
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
   grid-template-areas: 'top side' 'stage side';
 }
-.app.wide.no-right,
-.app.desktop.no-right,
-.app.strip.no-right {
-  grid-template-columns: minmax(0, 1fr) 0;
+/* шапка тоже уходит под панель, а содержимое держит в открытой части */
+.app.strip .topbar {
+  grid-area: 1 / 1 / 2 / -1;
 }
-.app.tablet.no-right {
-  grid-template-rows: auto minmax(0, 1fr) 0;
+.app.strip .topbar::after {
+  content: '';
+  flex: none;
+  width: var(--panel-x);
+  margin-left: -12px;
+}
+.app.strip.sliding .topbar::after {
+  transition: width 0.3s cubic-bezier(0.33, 1, 0.68, 1);
 }
 /* панель спрятана: приказы остаются дощечкой внизу карты */
-.app .side.slim {
-  grid-area: stage;
+.app:is(.tablet, .desktop, .wide, .strip) .side.slim {
+  grid-area: 2 / 1 / -1 / -1;
   align-self: end;
   justify-self: center;
   z-index: 5;
   display: flex;
+  border: 0;
+  animation: board 0.25s ease-out;
   width: min(440px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   margin-bottom: calc(12px + env(safe-area-inset-bottom));
@@ -73,6 +101,17 @@
   overflow-y: auto;
   border-radius: 10px;
   box-shadow: 0 0 0 1px var(--brass-dark), 0 0 0 3px var(--brass), 0 8px 22px rgba(10, 25, 20, 0.5);
+}
+@keyframes board {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .side.slim {
+    animation: none;
+  }
 }
 .slim .orders {
   padding: 10px;
@@ -116,6 +155,9 @@
 .app.bare.strip {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   grid-template-areas: 'stage';
+}
+.app.bare .stage {
+  grid-area: stage;
 }
 
 /* шапка */

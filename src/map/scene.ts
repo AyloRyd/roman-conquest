@@ -1,0 +1,120 @@
+import { MAP } from '../assets/map';
+import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
+import { lands, me, routes, unionOf } from '../game/engine';
+import { allied, atWar, landsOf, sideOf } from '../game/diplomacy';
+import type { FactionId, GameState, RegionId, Side } from '../game/types';
+import { STANCE, stance } from '../components/Diplomacy';
+
+/** Одно действие художника: залить и обвести контуры. Ширина и штрихи — в «перьях» (см. penOf). */
+export interface Op {
+  /** Имена контуров из OUTLINES; у моря пусто: оно всюду, где нет суши. */
+  paths: string[];
+  /** Цвет, волны моря или штриховка занятой земли. */
+  fill?: string | 'sea' | 'hatch';
+  stroke?: string;
+  width?: number;
+  dash?: [number, number];
+  alpha?: number;
+  /** Закрасить щели вокруг земли: ширину знает художник. */
+  crack?: boolean;
+}
+
+export const ATTACK = '#e0161e';
+export const MOVE = '#13a03b';
+/** Рейнский союз и Варшавское герцогство: светлее самой империи. */
+const UNITED = '#6f93ea';
+/** Сосед, на которого нельзя напасть без войны. */
+const CLOSED = '#5d574c';
+const INK = '#3b2c12';
+const GROUND = '#e9dfc6';
+
+/** Все контуры карты под короткими именами: художнику их передают один раз. */
+export const OUTLINES: Record<string, string> = { land: MAP.land, lakes: MAP.lakes };
+for (const id of REGION_IDS) OUTLINES[id] = MAP.reg[id].d;
+for (const [state, d] of Object.entries(MAP.inner)) OUTLINES['in:' + state] = d;
+for (const [state, d] of Object.entries(MAP.states)) OUTLINES['st:' + state] = d;
+
+/** Сюда можно привести войска миром: своя земля или земля союзника. */
+export const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || allied(game, me(game), sideOf(game, id));
+
+/** Бледный цвет земли вне кампании: 30% цвета поверх суши. */
+const pale = (color: string) => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [a, b] = [rgb(color), rgb(GROUND)];
+  return '#' + a.map((v, i) => Math.round(v * 0.3 + b[i] * 0.7).toString(16).padStart(2, '0')).join('');
+};
+
+const LAKES: Op = { paths: ['lakes'], fill: '#a9cbe0', stroke: '#4a3a1a', width: 0.8 };
+/** Пунктир между провинциями одного государства. */
+const inner = (state: string): Op => ({ paths: ['in:' + state], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
+
+function brushes(game: GameState, diplomacy: FactionId | null) {
+  const active = new Set(lands(game));
+  const united = (id: RegionId) => {
+    const union = unionOf(id);
+    return union !== undefined && game.unions.includes(union);
+  };
+  const color = (id: RegionId) => (diplomacy ? STANCE[stance(game, diplomacy, id)] : FACTIONS[game.regions[id].owner].color);
+  /** Заливка земли; тонкий контур того же цвета, чтобы между соседями не было щелей. */
+  const land = (id: RegionId, outline?: Partial<Op>): Op => {
+    const own = united(id) && !diplomacy ? UNITED : color(id);
+    const fill = active.has(id) ? own : pale(own);
+    return { paths: [id], fill, stroke: fill, width: 0.8, ...outline };
+  };
+  // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
+  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && occupied(id, game.regions[id].owner) ? [{ paths: [id], fill: 'hatch' }] : []);
+  return { color, land, hatch };
+}
+
+/** Море, суша и земли со всеми границами. */
+export function groundOps(game: GameState, diplomacy: FactionId | null): Op[] {
+  const { color, land, hatch } = brushes(game, diplomacy);
+  return [
+    { paths: ['land'], fill: GROUND },
+    // в контурах есть щели между соседями: вблизи тонкая граница их не закрывает, поэтому сначала красим их сами
+    ...REGION_IDS.map((id): Op => ({ paths: [id], stroke: land(id).fill, crack: true })),
+    // море ложится сверху и прячет всё, что вышло за берег
+    { paths: [], fill: 'sea' },
+    { paths: ['land'], stroke: '#b7a57c', width: 0.8 },
+    ...REGION_IDS.map((id) => land(id)),
+    ...REGION_IDS.flatMap(hatch),
+    // пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются
+    ...Object.keys(MAP.inner).map(inner),
+    ...Object.keys(STATES).map((state): Op => ({ paths: ['st:' + state], stroke: INK, width: 2.2 })),
+    // объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри
+    ...game.unions.flatMap((union): Op[] => {
+      const { parts } = UNIONS[union];
+      return [
+        { paths: parts, stroke: INK, width: 5 },
+        // на карте отношений свои земли и земли союзников остаются разного цвета
+        ...parts.map((id): Op => ({ paths: [id], fill: diplomacy ? color(id) : UNITED, stroke: diplomacy ? color(id) : UNITED, width: 1.6 })),
+      ];
+    }),
+    LAKES,
+  ];
+}
+
+/** Выбранная земля и цели похода: поверх границ государств. */
+export function litOps(game: GameState): Op[] {
+  const { land, hatch } = brushes(game, null);
+  const { selected, viewed } = game;
+  const targets = selected ? [...routes(game, selected, me(game)).keys()] : [];
+  const outline = (id: RegionId): Partial<Op> => {
+    if (id === selected) return { stroke: '#ffd400', width: 5 };
+    // земля, на которую нажали: обводим, чтобы были видны её границы
+    if (!targets.includes(id)) return { stroke: '#14204a', width: 4.5 };
+    return { stroke: friendly(game, id) ? MOVE : atWar(game, me(game), sideOf(game, id)) ? ATTACK : CLOSED, width: 4, dash: [10, 6] };
+  };
+  // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур
+  const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : 0);
+  const lit = REGION_IDS.filter((id) => rank(id) > 0).sort((a, b) => rank(a) - rank(b));
+  return lit.length ? [...lit.flatMap((id) => [land(id, outline(id)), ...hatch(id)]), LAKES] : [];
+}
+
+/** Выбранная страна: общий контур вокруг всех её земель. */
+export function countryOps(game: GameState, diplomacy: FactionId, side: Side): Op[] {
+  const { land, hatch } = brushes(game, diplomacy);
+  const own = landsOf(game, side);
+  const states = Object.keys(STATES).filter((state) => MAP.inner[state] && STATES[state].parts.some((id) => own.includes(id)));
+  return [{ paths: own, stroke: '#14204a', width: 10 }, ...own.map((id) => land(id)), ...own.flatMap(hatch), ...states.map(inner), LAKES];
+}

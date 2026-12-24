@@ -1,9 +1,10 @@
-import { type Dispatch, type ReactNode, useState } from 'react';
+import { type CSSProperties, type Dispatch, type ReactNode, useState } from 'react';
 import { loadHidden, saveHidden } from '../game/storage';
 import { me } from '../game/engine';
 import { landsOf, sideOf } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Notice, RegionId, Side } from '../game/types';
 import { docked, useLayout } from '../hooks/useLayout';
+import { usePanel } from '../hooks/usePanel';
 import { Chronicle } from './Chronicle';
 import { Dock, type Tab, type TabId, Tabs } from './Dock';
 import { GameMap } from './GameMap';
@@ -49,10 +50,16 @@ const TABS: TabId[] = ['chat', 'powers', 'staff', 'log'];
 /** На телефоне закладки под картой: чат последним. */
 const PHONE_TABS: TabId[] = ['powers', 'staff', 'log', 'chat'];
 
+/** Панель ничего не закрывает. */
+const CLEAR = { right: 0, bottom: 0 };
+
 /** Экран партии: карта на столе в шатре, вокруг неё приказы, державы, штаб, летопись и чат. */
 export function Field({ desk, game, shown = game, dispatch, viewer = me(game), names, waiting, notice, chat, offers, onMenu, children }: Props) {
   const { layout, tab, setTab, sheet, setSheet, noRight, toggle } = desk;
   const [bare, setBare] = useState(false);
+  const panel = usePanel(layout, noRight);
+  const slim = panel.state === 'slim';
+  const inset = bare ? CLEAR : panel.inset;
   // режим «Дипломатия» и выбранная в нём страна живут только на этом экране: партию они не меняют
   const [diploOn, setDiploOn] = useState(false);
   const [picked, setPicked] = useState<Side | null>(null);
@@ -83,10 +90,13 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
   };
 
   return (
-    <div className={`app ${layout}${bare ? ' bare' : ''}${noRight ? ' no-right' : ''}`}>
+    <div
+      className={['app', layout, bare && 'bare', noRight && 'no-right', panel.sliding && 'sliding'].filter(Boolean).join(' ')}
+      style={{ '--panel-x': `${inset.right}px`, '--panel-y': `${inset.bottom}px` } as CSSProperties}
+    >
       {!bare && <TopBar game={game} viewer={viewer} onMenu={onMenu} />}
       <main className="stage">
-        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} diplo={diplo} onToggleDiplo={toggleDiplo} country={country} onOpenLog={beside ? undefined : () => open('log')} />
+        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} diplo={diplo} onToggleDiplo={toggleDiplo} country={country} inset={inset} onOpenLog={beside ? undefined : () => open('log')} />
         {!bare && layout !== 'phone' && (
           <button className="handle" aria-label={noRight ? 'Показать панель' : 'Спрятать панель'} aria-expanded={!noRight} onClick={() => toggle()}>
             <Icon name={noRight ? 'back' : 'next'} />
@@ -96,7 +106,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
         {!bare && <Toast notice={notice} />}
       </main>
       {!bare && (
-        <aside className={noRight ? 'side slim' : 'side'}>
+        <aside ref={panel.ref} className={panel.state === 'on' ? 'side' : `side ${panel.state}`} inert={panel.state === 'off'}>
           {offers}
           <Orders
             game={shown}
@@ -106,10 +116,10 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
             diplo={diplo}
             onToggleDiplo={toggleDiplo}
             country={country}
-            roomy={layout === 'tablet' && !noRight}
+            roomy={layout === 'tablet' && !slim}
             tabs={beside ? undefined : <Tabs tabs={tabs} active={sheet ? tab : null} onPick={open} />}
           />
-          {beside && !noRight && <Dock tabs={tabs} active={tab} onPick={setTab} />}
+          {beside && !slim && <Dock tabs={tabs} active={tab} onPick={setTab} />}
         </aside>
       )}
       {!beside && sheet && (
