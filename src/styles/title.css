@@ -175,7 +175,7 @@
     right: 0;
   }
   .tent.title .drape {
-    height: 62%;
+    height: 68%;
   }
   .hero {
     align-self: center;
@@ -269,8 +269,7 @@
 /* маленький телефон */
 @media (max-width: 480px) and (max-height: 720px) {
   .tent.title > .valance {
-    height: 30px;
-    background-size: 66px 30px;
+    --tall: 48px;
   }
   .hero {
     padding: 26px 0 6px;

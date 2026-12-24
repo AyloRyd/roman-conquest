@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.2.0**
+**Version 2.2.1**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -8,7 +8,7 @@
 
 A turn-based strategy game on a map of Europe in the spring of 1803, on the eve of war. Instead of Napoleon, Emperor Roman.
 React + TypeScript + Vite, the map is drawn on canvas in background threads, so dragging and zooming stay smooth. Works offline and saves the game automatically.
-The interface is Roman's campaign tent: striped canvas, green leather and brass. It has five layouts (`src/hooks/useLayout.ts`): phone, phone
+The interface is Roman's campaign tent: striped canvas, green leather and brass, with blue velvet curtains and Napoleon's golden bees on the title screen (drawn by `tools/art/curtains.py`). It has five layouts (`src/hooks/useLayout.ts`): phone, phone
 on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 On a zoomed-out map the armies are added up into one label per large region (`src/map/groups.ts`: France, Austria, the Balkans, Turkey…), like clusters on a property search map;

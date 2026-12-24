@@ -17,9 +17,12 @@
   overflow: hidden;
   background: var(--leather-deep);
 }
+/* в меню — бархатный ламбрекен с золотой бахромой */
 .tent > .valance {
-  height: 44px;
-  background-size: 96px 44px;
+  --tall: clamp(56px, min(12vh, 16vw), 116px);
+  height: var(--tall);
+  background: url('../assets/tent/valance.webp') center top / calc(var(--tall) * 2) var(--tall) repeat-x;
+  filter: drop-shadow(0 5px 6px rgba(5, 12, 20, 0.45));
 }
 .tent-view {
   position: absolute;
@@ -36,13 +39,22 @@
   width: 0;
   height: 0;
 }
+/* обёртка картинки не должна занимать место в сетке */
+.tent > picture {
+  display: contents;
+}
+.tent > picture > source {
+  display: none;
+}
 .drape {
   position: absolute;
   z-index: 2;
   top: 0;
   height: 100%;
-  width: clamp(90px, 22vw, 340px);
-  filter: drop-shadow(0 0 10px rgba(10, 25, 20, 0.5));
+  width: clamp(110px, 25vw, 400px);
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0 12px rgba(5, 12, 20, 0.55));
 }
 .drape-left {
   left: 0;
