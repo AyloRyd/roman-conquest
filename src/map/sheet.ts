@@ -4,7 +4,7 @@ import { flagUrl } from '../components/Flag';
 import { PATHS } from '../components/Icon';
 import { FACTIONS } from '../game/data';
 import type { RegionId, Side } from '../game/types';
-import { armyText, type Post } from './armies';
+import { armyText, type Post, postKey } from './armies';
 import { type Rect, Spread } from './labels';
 import type { Point } from './camera';
 import type { Frame } from './tiles';
@@ -145,15 +145,16 @@ export class Sheet {
     if (key === this.key) return;
     this.key = key;
     this.ctx.font = font(FONT);
-    const was = new Map(this.pins.map((pin) => [pin.post.id, pin]));
+    const was = new Map(this.pins.map((pin) => [postKey(pin.post), pin]));
     this.pins = posts.map((post, index) => {
       const look = JSON.stringify([post.name, post.armies, post.seat, post.snow]);
-      const old = was.get(post.id);
+      const old = was.get(postKey(post));
+      was.delete(postKey(post));
       if (old?.look === look) return Object.assign(old, { post, index });
       return { ...this.layout(post), index, look, name: old?.name, dot: old?.dot, old: old?.label ?? old?.old };
     });
     // соседей разводим заново, только если у ярлыков поменялись размеры
-    const shape = this.pins.map(({ post, rect }) => [post.id, rect.left, rect.top, rect.right, rect.bottom].join()).join(';');
+    const shape = this.pins.map(({ post, rect }) => [postKey(post), rect.left, rect.top, rect.right, rect.bottom].join()).join(';');
     if (shape === this.shape) return;
     this.shape = shape;
     this.spread = null;
@@ -168,12 +169,14 @@ export class Sheet {
       const text = armyText(army);
       // место под все цифры одинаковое: число сменилось — ярлык и соседи не дрогнут
       const width = this.ctx.measureText(text.replace(/\d/g, '0')).width;
-      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, y: 0, right: radius + ring(own) + 2.5 + width + 5 };
+      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, y: 0, right: radius + ring(own) + (text ? 2.5 + width + 5 : 0) };
     });
     if (seat && !seat.held) {
       const radius = seat.power ? 9 : 7;
       rows.push({ side: seat.side, text: '', color: '', radius, gold: false, portrait: false, grey: true, y: 0, right: radius + ring(false) });
     }
+    // пустая земля: ярлыка нет, видно только название
+    if (!rows.length) return { post, rows, rect: { left: 0, right: 0, top: 0, bottom: -NAME / 2 }, half: this.ctx.measureText(post.name).width / 2 };
     const half = (row: Row) => Math.max(row.radius + ring(row.gold), row.text ? PILL / 2 : 0);
     // треуголка выше портрета: следующей строке нужно место над ней
     const tall = (row: Row) => half(row) + (row.portrait ? 7.5 : 0);
@@ -261,6 +264,7 @@ export class Sheet {
   }
 
   private drawDot(g: CanvasRenderingContext2D, { rows: [row], dot }: Pin, k: number) {
+    if (!row) return;
     const { sx, sy, ox, oy } = dot!;
     g.setTransform(k, 0, 0, k, sx + ox, sy + oy);
     for (const [y, color] of [[1, 'rgba(0,0,0,.25)'], [0, '#fff']] as const) {
@@ -273,6 +277,7 @@ export class Sheet {
   }
 
   private drawLabel(g: CanvasRenderingContext2D, { rows, rect, post }: Pin, { sx, sy, ox, oy }: Sprite, k: number) {
+    if (!rows.length) return;
     g.setTransform(k, 0, 0, k, sx + ox, sy + oy);
     const disc = (y: number, r: number, color: string) => {
       g.fillStyle = color;
@@ -390,6 +395,7 @@ export class Sheet {
     // пара пикселей внахлёст чтению не мешает
     const clash = (a: number[], b: number[]) => a[0] + 3 < b[2] && b[0] + 3 < a[2] && a[1] + 3 < b[3] && b[1] + 3 < a[3];
     for (const pin of [...this.pins].reverse()) {
+      if (!pin.post.name) continue;
       const { x, y } = this.spot(pin, frame);
       const top = y + (this.rectOf(pin, frame.scale).bottom + 1) * size;
       const name = [x - pin.half * n, top, x + pin.half * n, top + NAME * 1.25 * n];
@@ -445,14 +451,14 @@ export class Sheet {
       if (start) [x, y] = [start.x + (x - start.x) * way, start.y + (y - start.y) * way];
       ctx.globalAlpha = (pin.post.dim ? 0.55 : 1) * way;
       if (readable?.has(pin.post.id)) put(pin.name!, x, y + (this.rectOf(pin, scale).bottom + 1) * size, 1);
-      put(this.spread!.folded(pin.index, scale) ? pin.dot! : pin.label!, x, y, q);
+      if (pin.rows.length) put(this.spread!.folded(pin.index, scale) ? pin.dot! : pin.label!, x, y, q);
     }
     ctx.globalAlpha = 1;
   }
 
   /** Где сейчас метка края, в который входит земля. */
   spotOf = (id: RegionId, frame: Frame): Point | undefined => {
-    const pin = this.spread && this.pins.find(({ post }) => post.lands?.includes(id));
+    const pin = this.spread && this.pins.find(({ post }) => post.landing === undefined && (post.lands ?? [post.id]).includes(id));
     return pin ? this.spot(pin, frame) : undefined;
   };
 

@@ -1,9 +1,9 @@
 import type { Dispatch, ReactNode } from 'react';
 import { FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { canMarch, crossing, frozen, routes, marchSize, me, ownedBy, unionOf } from '../game/engine';
+import { canMarch, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, standOrder, unionOf } from '../game/engine';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
-import { men, menShort, people } from '../game/men';
-import type { Action, DeployStep, FactionId, GameState, MarchShare, RegionId, Side } from '../game/types';
+import { men, people } from '../game/men';
+import type { Action, FactionId, GameState, RegionId, Side } from '../game/types';
 import { CountryCard } from './CountryCard';
 import { Assault, Deeds, Landings, Loan } from './Diplomacy';
 import { Icon, type IconName } from './Icon';
@@ -55,7 +55,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
       <dl>
         <div>
           <dt>Войска</dt>
-          <dd>{men(guests.reduce((sum, [, n]) => sum + n, troops))}</dd>
+          <dd>{guests.length || troops ? men(guests.reduce((sum, [, n]) => sum + n, troops)) : 'нет'}</dd>
         </div>
         <div>
           <dt>Рекруты в ход</dt>
@@ -93,6 +93,29 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
   );
 }
 
+/** Приказ своей земле на случай поражения. Отступать некуда — переключатель не работает: стоят насмерть. */
+function Stand({ game, dispatch }: { game: GameState; dispatch: Dispatch<Action> }) {
+  const id = game.selected ?? game.viewed;
+  if (!id || game.classic || game.regions[id].owner !== me(game) || !game.regions[id].troops) return null;
+  const to = fallback(game, id);
+  const firm = !to || standOrder(game, id);
+  return (
+    <div className="stand">
+      <div className="seg" role="group" aria-label="Если проиграем оборону">
+        {[false, true].map((x) => (
+          <button key={String(x)} disabled={!to} aria-pressed={firm === x} onClick={() => firm !== x && dispatch({ type: 'stand', region: id })}>
+            <Icon name={x ? 'shield' : 'repeat'} /> {x ? 'Стоять насмерть' : 'Отступить'}
+          </button>
+        ))}
+      </div>
+      <p>{!to ? 'Отступать некуда: здесь будут стоять насмерть.' : firm ? 'При поражении армия погибнет вся, но враг потеряет больше.' : `При поражении половина армии уйдёт: «${REGIONS[to].name}».`}</p>
+    </div>
+  );
+}
+
+/** Чем кончится неудачная атака при нынешнем приказе. */
+const defeat = (game: GameState) => (game.classic ? '' : pressing(game) ? ' Не возьмут землю — погибнут все, но и врагов убьют больше.' : ' Не возьмут землю — отойдут, половина уцелеет.');
+
 /** Записка вместо карточки: что делать сейчас. */
 const Note = ({ title, icon, children }: { title: ReactNode; icon: IconName; children: ReactNode }) => (
   <article className="paper note hint">
@@ -113,19 +136,49 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
           Выступят <b>{men(marchSize(game, game.selected))}</b> Нажми, куда идти: <span className="attack">красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет.
           {[...routes(game, game.selected, me(game)).keys()].some((id) => atWar(game, me(game), sideOf(game, id)) && crossing(game, game.selected!, id)) &&
             ' Атака через море займёт два хода: сначала десант выйдет в море, высадится на следующем.'}
+          {defeat(game)}
         </p>
       </LandCard>
     );
-  if (game.viewed) return <LandCard game={game} viewer={viewer} id={game.viewed} onCountry={onCountry} />;
+  if (game.viewed)
+    return (
+      <LandCard game={game} viewer={viewer} id={game.viewed} onCountry={onCountry}>
+        {game.mode === 'deploy' && game.regions[game.viewed].owner === me(game) && viewer === me(game) && (
+          <p className="route">
+            {draftCap(game.viewed) ? (
+              <>
+                Здесь можно набрать ещё <b>{men(draftRoom(game, game.viewed))}</b> в этом ходу, всего {men(draftCap(game.viewed))}: столько позволяет население.
+              </>
+            ) : (
+              'В пустыне набирать некого, но войска сюда привести можно.'
+            )}
+          </p>
+        )}
+      </LandCard>
+    );
   if (waiting) return <article className="paper note">{waiting}</article>;
   const f = me(game);
-  if (game.mode === 'march') {
-    const ready = ownedBy(game, f).filter((id) => canMarch(game, id)).length;
+  if (game.mode === 'march' && game.party) {
+    const { from, goals } = party(game);
     return (
-      <Note title={ready ? 'Куда поведём армию?' : 'Все армии уже сходили'} icon="sword">
-        {ready ? (
+      <Note title={from.length ? `Отмечено: ${from.length}, выступят ${men(from.reduce((sum, id) => sum + marchSize(game, id), 0))}` : 'Отметь свои провинции'} icon="sword">
+        {!from.length ? (
+          'Нажми по очереди земли, из которых выступят армии, а потом вражескую: они ударят вместе.'
+        ) : (
           <>
-            Готовы выступить армии в <b>{ready}</b> землях. Нажми свою землю и соседнюю или сразу вражескую, чтобы ударить с нескольких сторон.
+            {from.map((id) => REGIONS[id].name).join(', ')}. {goals.length ? <>Нажми <span className="attack">красную</span> землю: армии сразу ударят вместе.{defeat(game)}</> : 'Общей цели у них нет: сними с кого-нибудь отметку.'}
+          </>
+        )}
+      </Note>
+    );
+  }
+  if (game.mode === 'march') {
+    const able = ownedBy(game, f).filter((id) => canMarch(game, id)).length;
+    return (
+      <Note title={able ? 'Куда поведём армию?' : 'Все армии уже сходили'} icon="sword">
+        {able ? (
+          <>
+            Готовы выступить армии в <b>{able}</b> землях. Нажми свою землю, потом соседнюю. Чтобы ударить из нескольких сразу, включи «Несколько провинций».
           </>
         ) : (
           'Заверши ход: отдохнувшие войска снова смогут идти.'
@@ -144,12 +197,34 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
   );
 }
 
-const STEPS: DeployStep[] = [1, 5, 'all'];
-const SHARES: [MarchShare, string, string][] = [
-  ['third', '1/3', 'Треть армии'],
-  ['half', '1/2', 'Половина армии'],
-  ['all', 'Все', 'Вся армия'],
-];
+/** Ползунок количества: в наборе — сколько ставит одно нажатие, в походе — сколько выступит. Деление — один отряд, 10 тысяч. */
+function Amount({ game, off, dispatch }: { game: GameState; off: boolean; dispatch: Dispatch<Action> }) {
+  const march = game.mode === 'march';
+  const ids = marching(game);
+  const most = march ? ids.reduce((sum, id) => sum + ready(game, id), 0) : game.reserve;
+  const now = march ? ids.reduce((sum, id) => sum + marchSize(game, id), 0) : game.step === 'all' ? most : Math.min(game.step, most);
+  const idle = off || !most;
+  return (
+    <label className="amount">
+      <span>
+        {march ? 'Отправить' : 'За нажатие'}
+        <b>{idle ? (march ? 'выбери армию' : 'резерв пуст') : now === most ? `всех, ${men(most)}` : `${men(now)} из ${men(most)}`}</b>
+      </span>
+      <input
+        type="range"
+        min={1}
+        max={Math.max(most, 2)}
+        step={1}
+        value={idle ? 1 : now}
+        disabled={idle || most < 2}
+        aria-label={march ? 'Сколько войск отправить' : 'Сколько рекрутов ставить за нажатие'}
+        aria-valuetext={men(now)}
+        style={{ '--fill': `${idle ? 0 : most < 2 ? 100 : ((now - 1) / (most - 1)) * 100}%` } as React.CSSProperties}
+        onChange={(e) => dispatch({ type: 'amount', amount: +e.target.value >= most ? 'all' : +e.target.value })}
+      />
+    </label>
+  );
+}
 
 interface Props {
   game: GameState;
@@ -182,11 +257,6 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
     if (!diplo || game.mode !== mode) dispatch({ type: 'mode', mode });
   };
   const march = game.mode === 'march';
-  // движок умеет только «следующее количество»: доходим до нужного шагами
-  const choose = (order: readonly unknown[], now: unknown, to: unknown) => {
-    const n = (order.indexOf(to) - order.indexOf(now) + order.length) % order.length;
-    for (let i = 0; i < n; i++) dispatch({ type: 'cycleAmount' });
-  };
   const open = !!(game.viewed ?? game.selected);
   const fleets = !diplo && viewer && <Landings game={game} viewer={viewer} dispatch={dispatch} />;
   return (
@@ -209,6 +279,7 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
         )}
         {!diplo && !off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
         {open && fleets}
+        {!diplo && !off && viewer === me(game) && <Stand game={game} dispatch={dispatch} />}
         {!diplo && !off && viewer && viewer === me(game) && <Loan game={game} viewer={viewer} dispatch={dispatch} />}
         {side && viewer && <Deeds key={side} game={game} viewer={viewer} side={side} dispatch={dispatch} />}
       </div>
@@ -221,19 +292,19 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
             <Icon name="sword" /> Поход
           </button>
         </div>
-        <div className="seg amount" role="group" aria-label="Сколько войск">
-          {march
-            ? SHARES.map(([share, text, label]) => (
-                <button key={share} disabled={off} aria-pressed={game.share === share} aria-label={label} title={label} onClick={() => dispatch({ type: 'share', share })}>
-                  {text}
-                </button>
-              ))
-            : STEPS.map((step) => (
-                <button key={step} disabled={off} aria-pressed={game.step === step} onClick={() => choose(STEPS, game.step, step)}>
-                  {step === 'all' ? 'Все' : menShort(step)}
-                </button>
-              ))}
-        </div>
+        <Amount game={game} off={off} dispatch={dispatch} />
+        {march && !diplo && !off && (
+          <div className="switches">
+            <button role="switch" aria-checked={!!game.party} onClick={() => dispatch({ type: 'party' })}>
+              <i aria-hidden /> Несколько провинций
+            </button>
+            {!game.classic && (
+              <button role="switch" aria-checked={pressing(game)} onClick={() => dispatch({ type: 'press' })}>
+                <i aria-hidden /> Биться до конца
+              </button>
+            )}
+          </div>
+        )}
         <div className="finish">
           {tabs}
           <button className="brass" disabled={off} onClick={() => dispatch({ type: 'endTurn' })}>

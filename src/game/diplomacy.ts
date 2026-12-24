@@ -129,7 +129,10 @@ const might = (s: GameState, side: Side, enemy: Side) =>
     .filter((x) => x === side || (allied(s, x, side) && atWar(s, x, enemy)))
     .reduce((sum, x) => sum + troopsOf(s, x), 0);
 
-export function peaceAnswer(s: GameState, ai: Side, from: Side): Answer {
+/** Земли стороны, которые заняла держава f: при мире их можно оставить себе или вернуть. */
+export const occupied = (s: GameState, f: Side, side: Side) => landsOf(s, f).filter((id) => lawful(id) === side);
+/** returned — сколько занятых земель вернут: ради этого мирятся охотнее. */
+export function peaceAnswer(s: GameState, ai: Side, from: Side, returned = 0): Answer {
   const capital = CAPITALS[ai as FactionId];
   if (capital && sideOf(s, capital) !== ai) return { yes: true, why: 'столица потеряна' };
   const own = allLands(s).filter((id) => lawful(id) === ai);
@@ -137,12 +140,13 @@ export function peaceAnswer(s: GameState, ai: Side, from: Side): Answer {
   if (own.length && lost / own.length >= B.peaceLostShare) return { yes: true, why: 'потеряно слишком много земель' };
   const [ours, theirs] = [might(s, ai, from), might(s, from, ai)];
   if (theirs >= ours * B.peaceStrength) return { yes: true, why: 'силы неравны' };
+  if (returned && theirs >= ours * B.peaceStrength * Math.max(0.5, 1 - returned * B.peaceReturn)) return { yes: true, why: 'вы возвращаете наши земли' };
   return { yes: false, why: `мы ещё не проигрываем (с союзниками у нас ${men(ours)} солдат, у вас ${men(theirs)})` };
 }
 
 /** Сколько земель сверх занятых компьютер уступит ради мира: чем безнадёжнее война, тем больше. */
-export function concessions(s: GameState, ai: Side, from: Side): number {
-  if (!peaceAnswer(s, ai, from).yes) return 0;
+export function concessions(s: GameState, ai: Side, from: Side, returned = 0): number {
+  if (!peaceAnswer(s, ai, from, returned).yes) return 0;
   const strength = might(s, from, ai) / Math.max(1, might(s, ai, from));
   const capital = CAPITALS[ai as FactionId];
   const fallen = !!capital && sideOf(s, capital) !== ai;
@@ -153,13 +157,18 @@ export const validDemand = (s: GameState, side: Side, demand: RegionId[]) => {
   const own = landsOf(s, side);
   return new Set(demand).size === demand.length && demand.every((id) => own.includes(id)) && (!demand.length || demand.length < own.length);
 };
+/** Вернуть можно только то, что занял у этой стороны, и не последнюю свою землю. */
+export const validGive = (s: GameState, from: Side, side: Side, give: RegionId[]) => {
+  const held = occupied(s, from, side);
+  return new Set(give).size === give.length && give.every((id) => held.includes(id)) && (!give.length || give.length < landsOf(s, from).length);
+};
 /** Мир с требованиями: сначала — нужен ли он вообще, потом — не слишком ли много просят. */
-export function termsAnswer(s: GameState, ai: Side, from: Side, demand: RegionId[]): Answer {
-  const peace = peaceAnswer(s, ai, from);
+export function termsAnswer(s: GameState, ai: Side, from: Side, demand: RegionId[], give: RegionId[] = []): Answer {
+  const peace = peaceAnswer(s, ai, from, give.length);
   if (!peace.yes || !demand.length) return peace;
   if (demand.includes(CAPITALS[ai as FactionId]!)) return { yes: false, why: 'столицу мы не отдадим' };
   // земля должна примыкать к владениям того, кто просит, или к другой уступленной
-  const got = new Set(landsOf(s, from));
+  const got = new Set(landsOf(s, from).filter((id) => !give.includes(id)));
   let rest = demand;
   for (let near = rest; near.length; ) {
     near = rest.filter((id) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => got.has(n)));
@@ -169,7 +178,7 @@ export function termsAnswer(s: GameState, ai: Side, from: Side, demand: RegionId
   if (rest.length) return { yes: false, why: `«${REGIONS[rest[0]].name}» далеко от ваших границ` };
   // чужое законное возвращают без торга
   const extra = demand.filter((id) => lawful(id) !== from).length;
-  const limit = concessions(s, ai, from);
+  const limit = concessions(s, ai, from, give.length);
   if (extra > limit) return { yes: false, why: `это слишком много, согласны отдать земель: ${limit}` };
   return peace;
 }

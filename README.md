@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.1.0**
+**Version 2.2.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -12,24 +12,31 @@ The interface is Roman's campaign tent: striped canvas, green leather and brass.
 on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 On a zoomed-out map the armies are added up into one label per large region (`src/map/groups.ts`: France, Austria, the Balkans, Turkey…), like clusters on a property search map;
-zoom in or tap the label and it flies apart into provinces. The small German, Italian and Swiss armies show up only close by.
+zoom in or tap the label and it flies apart into provinces. A region split between enemies gets a label for each side, on the part it holds. The small German, Italian and Swiss armies show up only close by.
 The game itself is in Russian.
 
-197 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
-and goes ashore on the next turn unless it is called back. Two unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
-recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland) and the Confederation of the Rhine
+210 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
+recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Florence, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
+
+Several provinces can strike one target together: switch on "Несколько провинций" (several provinces), mark your lands, then tap the enemy one. An army marches through at most one province, its own or an ally's, in a single move.
+A game opens with the armies where they stood in 1803, on the borders, in the capitals and in a few big cities; the other provinces are empty and carry no label. Every soldier may leave a province, but an enemy takes an empty one without a fight.
+A slider sets how many recruits one tap places and how many soldiers march, in steps of 10,000. How many recruits a province can raise in a turn depends on its population.
+Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
+Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
 the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
-a six-turn truce, armies cross allied lands (and neutral ones that agree to it) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner, and neutral powers may join a coalition against Roman.
-A peace offer may demand any lands (the computer gives up a few at most), and a land can be lent to an allied power, recruits included.
+a six-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman.
+A peace offer is drawn on a map of the enemy country: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back, and a land can be lent to an allied power, recruits included.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
 Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows friends and enemies, and a tap there picks a whole country instead of one province.
 
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
 France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing.
+Egypt is a chain of narrow provinces along the Nile between two deserts that give no recruits.
 Mecca and Medina are optional: across the Red Sea from Egypt, they add recruits. Run out of turns and Roman
 sails home for 18 Brumaire.
 
@@ -112,7 +119,7 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
 The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
-To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes seconds instead of minutes.
+To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes about two minutes.
 `<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
 and three Natural Earth files: `ne_10m_rivers_lake_centerlines`, `ne_10m_rivers_europe`, `ne_10m_admin_1_states_provinces`.

@@ -68,6 +68,45 @@
 .letter .round {
   align-self: flex-start;
 }
+.letter.roomy {
+  width: min(100%, 720px);
+}
+/* карта страны в окне мира */
+.peace-map {
+  display: block;
+  width: 100%;
+  max-height: 44dvh;
+  margin: 10px 0;
+  border-radius: 6px;
+  background: #a9cbe0;
+  user-select: none;
+  touch-action: manipulation;
+}
+.peace-map .abroad {
+  fill: #e6dfcd;
+}
+.peace-map .lake {
+  fill: #a9cbe0;
+  pointer-events: none;
+}
+.peace-map [role='button'] {
+  stroke: #1c2621;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+.peace-map [role='button']:focus-visible {
+  outline: none;
+  stroke: #ffd400;
+}
+.peace-map text {
+  fill: #1c2621;
+  stroke: #f3f6f2;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
 .letter.wide {
   width: min(100%, 980px);
 }

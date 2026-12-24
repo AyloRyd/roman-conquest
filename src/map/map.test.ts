@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../game/engine';
-import { REGION_IDS } from '../game/data';
-import { armyText, groupPosts, posts, stack } from './armies';
+import { REGION_IDS, REGIONS } from '../game/data';
+import { armyText, groupPosts, postKey, posts, stack } from './armies';
 import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
 import { GROUPS } from './groups';
 import { type Rect, Spread } from './labels';
@@ -95,7 +95,31 @@ describe('большие края', () => {
     expect(label(s, 'Германия')).toBeUndefined();
     expect(label(s, 'Италия')!.armies.map((a) => a.side)).toEqual(['R']);
     s.guests = { bav: { R: 4 }, sax: { AUT: 6 } };
-    expect(label(s, 'Германия')!.armies.map((a) => [a.side, a.troops])).toEqual([['AUT', 6], ['R', 4]]);
+    // враги в одном краю — у каждого своя метка, на своей земле
+    const mine = groupPosts(s).filter((post) => ['bav', 'sax'].includes(post.id));
+    expect(mine.map((post) => post.armies.map((a) => [a.side, a.troops]))).toEqual(expect.arrayContaining([[['AUT', 6]], [['R', 4]]]));
+  });
+
+  it('край поделён врагами: у каждого метка на своей части, союзники вместе', () => {
+    const s = game();
+    const [x, y] = [label(s, 'Австрия')!.x, label(s, 'Австрия')!.y];
+    for (const id of ['tir', 'ven', 'slz'] as const) s.regions[id] = { owner: 'R', troops: 20 };
+    s.guests = { boh: { RUS: 14 } };
+    expect(label(s, 'Австрия')).toMatchObject({ x, y });
+    expect(label(s, 'Австрия')!.armies.map((a) => a.side)).toEqual(['AUT', 'RUS']);
+    const taken = groupPosts(s).find((post) => post.lands?.includes('tir'))!;
+    expect(taken.armies.map((a) => [a.side, a.troops])).toEqual([['R', 60]]);
+    expect(taken.lands!.map((id) => REGIONS[id].pos)).toContainEqual([taken.x, taken.y]);
+    // помирились — снова одна метка
+    s.relations = {};
+    expect(groupPosts(s).filter((post) => post.lands?.includes('tir')).map((post) => post.name)).toEqual(['Австрия']);
+  });
+
+  it('у десанта свой ярлык, хотя он плывёт к той же земле', () => {
+    const s = game();
+    s.landings = [{ id: 3, owner: 'GBR', from: 'gbr', to: 'blg', troops: 16, turn: 1, sea: ['gbr', 'blg'] }];
+    const keys = posts(s, false).map(postKey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('столица видна и на метке края', () => {
@@ -108,9 +132,9 @@ describe('большие края', () => {
     expect(groupPosts(newGame(1, 'egypt'))).toEqual([]);
   });
 
-  it('вся карта — края, а одно нажатие на «плюс» на компьютере раскрывает провинции', () => {
+  it('вся карта — края, а два нажатия на «плюс» на компьютере раскрывают провинции', () => {
     for (const size of [DESKTOP, PHONE]) expect(overviewScale(size)).toBeLessThan(groupScale(size));
-    expect(overviewScale(DESKTOP) * 1.4).toBeGreaterThan(groupScale(DESKTOP));
+    expect(overviewScale(DESKTOP) * 1.4 ** 2).toBeGreaterThan(groupScale(DESKTOP));
   });
 });
 
@@ -144,10 +168,14 @@ describe('ярлыки войск', () => {
     expect(stack(s, 'fra').map((a) => a.side)).toEqual(['R', 'ESP']);
   });
 
-  it('без гостей у земли один ярлык, даже если войск нет', () => {
+  it('у пустой земли ярлыка с войсками нет, а у пустой столицы остаётся флаг', () => {
     const s = game();
     s.regions.lyo.troops = 0;
-    expect(stack(s, 'lyo')).toHaveLength(1);
+    expect(stack(s, 'lyo')).toEqual([]);
+    s.regions.fra.troops = 0;
+    const at = (id: string) => posts(s, false).find((post) => post.id === id)!;
+    expect([at('lyo').armies, at('lyo').name]).toEqual([[], 'Лион']);
+    expect(at('fra').armies.map(armyText)).toEqual(['']);
   });
 
   it('ярлыки почти не закрывают друг друга', () => {

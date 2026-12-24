@@ -1,7 +1,7 @@
 import { NEIGHBORS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
-import { assault, canMarch, crossing, marchSize, newGame, ownedBy, reduce, routes } from './engine';
-import type { Action, RegionId } from './types';
+import { assault, canMarch, crossing, draftRoom, marchSize, newGame, ownedBy, reduce, routes } from './engine';
+import type { Action, GameState, RegionId } from './types';
 
 // только для проверки баланса (balance.test.ts и balance2.test.ts), в саму игру не попадает
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
@@ -12,13 +12,31 @@ const tap = (region: RegionId): Action => ({ type: 'tap', region });
  */
 function botGame(seed: number) {
   let s = newGame(seed);
-  const act = (a: Action) => (s = reduce(s, a));
+  const act = (a: Action) => {
+    s = reduce(s, a);
+    // переключатели земель и отношений не меняют: найденные враги остаются в силе
+    if (['cycleAmount', 'amount', 'mode', 'aside', 'deselect'].includes(a.type)) known.s = s;
+  };
   /** Сколько уже плывёт к этому берегу: второй десант туда не нужен. */
   const sailing = (id: RegionId) => (s.landings ?? []).reduce((sum, l) => sum + (l.owner === 'R' && l.to === id ? l.troops : 0), 0);
   /** Пока враг рядом на суше, армию в море не отправляем: берег останется пустым на целый круг. */
   const landFoe = (id: RegionId) => [...routes(s, id).keys()].some((n) => atWar(s, 'R', sideOf(s, n)) && !crossing(s, id, n));
-  const foes = (id: RegionId) =>
-    [...routes(s, id).keys()].filter((n) => atWar(s, 'R', sideOf(s, n)) && !sailing(n) && (!crossing(s, id, n) || !landFoe(id))).sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
+  const search = (id: RegionId) => {
+    const enemy = [...routes(s, id)].filter(([n]) => atWar(s, 'R', sideOf(s, n)));
+    const bySea = new Set(enemy.filter(([n, way]) => crossing(s, id, n, 'R', way)).map(([n]) => n));
+    return enemy
+      .map(([n]) => n)
+      .filter((n) => !sailing(n) && (!bySea.has(n) || bySea.size === enemy.length))
+      .sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
+  };
+  // партия меняется только ходом: до него ответ для каждой земли тот же
+  let known = { s, foes: new Map<RegionId, RegionId[]>() };
+  const foes = (id: RegionId) => {
+    if (known.s !== s) known = { s, foes: new Map() };
+    let found = known.foes.get(id);
+    if (!found) known.foes.set(id, (found = search(id)));
+    return found;
+  };
   const findWar = () => {
     if (ownedBy(s, 'R').some((id) => foes(id).length)) return;
     const near = [...new Set(ownedBy(s, 'R').flatMap((id) => NEIGHBORS[id].map((n) => sideOf(s, n))))]
@@ -38,15 +56,18 @@ function botGame(seed: number) {
     // угроза Парижу: враги рядом с ним и рядом с его соседями (Париж теперь окружён своими провинциями)
     const near = [...new Set((['fra', ...NEIGHBORS.fra] as RegionId[]).flatMap((id) => foes(id)))];
     const threat = Math.max(0, ...near.map((id) => s.regions[id].troops));
-    while (s.step !== 1) act({ type: 'cycleAmount' });
-    while (s.reserve > 0 && s.regions.fra.troops < threat + 3) act(tap('fra'));
+    const guard = Math.min(s.reserve, threat + 3 - s.regions.fra.troops, draftRoom(s, 'fra'));
+    if (guard > 0) {
+      act({ type: 'amount', amount: guard });
+      act(tap('fra'));
+    }
     if (s.reserve > 0) {
-      act({ type: 'cycleAmount' });
-      act({ type: 'cycleAmount' });
+      act({ type: 'amount', amount: 'all' });
       const front = ownedBy(s, 'R')
         .filter((id) => id !== 'fra' && foes(id).length)
         .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
-      act(tap(front[0] ?? 'fra'));
+      // сколько людей даст земля, зависит от населения: остаток идёт на следующую
+      for (const id of front.length ? front : (['fra'] as RegionId[])) if (s.reserve > 0) act(tap(id));
     }
     act({ type: 'mode', mode: 'march' });
     for (const id of ownedBy(s, 'R')) {
@@ -67,12 +88,16 @@ function botGame(seed: number) {
     const hard = [...new Set(ownedBy(s, 'R').flatMap(foes))].filter((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
     for (const target of hard) {
       if (s.over || s.regions[target].owner === 'R') continue;
+      // сначала прикидываем, хватит ли сил, и только потом нажимаем
+      const plan: GameState = { ...s, share: 'all', selected: null, viewed: target, aside: [] };
+      const all = assault(plan)?.from ?? [];
+      const out = all.filter((id) => id === 'fra' || (crossing(s, id, target) && landFoe(id)));
+      const from = all.filter((id) => !out.includes(id));
+      if (from.length < 2 || from.reduce((sum, id) => sum + marchSize(plan, id), 0) <= defence(s, target, 'R') * 1.1 + 1) continue;
       if (s.share !== 'all') act({ type: 'cycleAmount' });
       act(tap(target));
-      for (const id of assault(s)?.from ?? []) if (id === 'fra' || (crossing(s, id, target) && landFoe(id))) act({ type: 'aside', region: id });
-      const from = assault(s)?.from ?? [];
-      if (from.length > 1 && from.reduce((sum, id) => sum + marchSize(s, id), 0) > defence(s, target, 'R') * 1.1 + 1) act({ type: 'assault' });
-      else act({ type: 'deselect' });
+      for (const region of out) act({ type: 'aside', region });
+      act({ type: 'assault' });
     }
     // тылы подтягиваются: из земли без врагов рядом — на шаг к ближайшей границе, как сделал бы человек
     for (const id of ownedBy(s, 'R')) {

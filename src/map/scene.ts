@@ -1,6 +1,6 @@
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
-import { lands, me, routes, unionOf } from '../game/engine';
+import { lands, me, party, routes, unionOf } from '../game/engine';
 import { allied, atWar, landsOf, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
@@ -21,7 +21,7 @@ export interface Op {
 
 export const ATTACK = '#e0161e';
 export const MOVE = '#13a03b';
-/** Рейнский союз и Варшавское герцогство: светлее самой империи. */
+/** Объединения земель, например Рейнский союз: светлее самой империи. */
 const UNITED = '#6f93ea';
 /** Сосед, на которого нельзя напасть без войны. */
 const CLOSED = '#5d574c';
@@ -98,15 +98,18 @@ export function groundOps(game: GameState, diplomacy: FactionId | null): Op[] {
 export function litOps(game: GameState): Op[] {
   const { land, hatch } = brushes(game, null);
   const { selected, viewed } = game;
-  const targets = selected ? [...routes(game, selected, me(game)).keys()] : [];
+  // отмеченные вместе видят только общие цели
+  const { from, goals } = party(game);
+  const chosen = selected ? [selected] : from;
+  const targets = selected ? [...routes(game, selected, me(game)).keys()] : goals;
   const outline = (id: RegionId): Partial<Op> => {
-    if (id === selected) return { stroke: '#ffd400', width: 5 };
+    if (chosen.includes(id)) return { stroke: '#ffd400', width: 5 };
     // земля, на которую нажали: обводим, чтобы были видны её границы
     if (!targets.includes(id)) return { stroke: '#14204a', width: 4.5 };
     return { stroke: friendly(game, id) ? MOVE : atWar(game, me(game), sideOf(game, id)) ? ATTACK : CLOSED, width: 4, dash: [10, 6] };
   };
   // подсвеченные земли рисуем последними, чтобы соседи не закрывали их контур
-  const rank = (id: RegionId) => (id === selected || id === viewed ? 2 : targets.includes(id) ? 1 : 0);
+  const rank = (id: RegionId) => (chosen.includes(id) || id === viewed ? 2 : targets.includes(id) ? 1 : 0);
   const lit = REGION_IDS.filter((id) => rank(id) > 0).sort((a, b) => rank(a) - rank(b));
   return lit.length ? [...lit.flatMap((id) => [land(id, outline(id)), ...hatch(id)]), LAKES] : [];
 }

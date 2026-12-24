@@ -234,7 +234,10 @@ describe('дипломатия', () => {
     expect(act(r, B, { type: 'assault' })).toBe('Сейчас не твой ход');
     expect(act(r, A, { type: 'aside', region: 'xxx' })).toBe('Так ходить нельзя');
     expect(ok(act(r, A, { type: 'aside', region: 'lyo' })).game!.aside).toEqual(['lyo']);
-    expect(ok(act(r, A, { type: 'passage', side: 'SWI' })).game!.passages).toEqual(['R>SWI']);
+    expect(ok(act(ok(act(r, A, { type: 'mode', mode: 'march' })), A, { type: 'party' })).game!.party).toEqual([]);
+    expect(ok(act(r, A, { type: 'press' })).game!.press).toBe(true);
+    expect(act(r, B, { type: 'press' })).toBe('Сейчас не твой ход');
+    expect(ok(act(r, A, { type: 'passage', side: 'SWI' })).game!.passages).toContain('R>SWI');
     expect(typeof act(r, A, { type: 'close', side: 'SWI' })).toBe('string');
   });
 
@@ -250,12 +253,26 @@ describe('дипломатия', () => {
     expect([r.game!.regions.sco.owner, r.game!.regions.irl.owner, relation(r.game!, 'R', 'GBR')]).toEqual(['R', 'R', 'peace']);
   });
 
+  it('мир с возвратом: занятое возвращается, а своё или чужое так не отдать', () => {
+    let r = game();
+    r.game!.regions.sco = { owner: 'R', troops: 5 };
+    expect(typeof act(r, A, { type: 'peace', side: 'GBR', give: ['fra'] })).toBe('string');
+    r = ok(act(r, A, { type: 'peace', side: 'GBR', give: ['sco'] }));
+    expect(r.game!.offers[0].give).toEqual(['sco']);
+    r = ok(handle(r, B, { t: 'answer', offer: r.game!.offers[0].id, accept: true }, none, 1));
+    expect([r.game!.regions.sco.owner, relation(r.game!, 'R', 'GBR')]).toEqual(['GBR', 'peace']);
+  });
+
   it('третья доля и передача земли: лишнего сервер не пропускает', () => {
     const r = game();
     expect(ok(act(r, A, { type: 'share', share: 'third' })).game!.share).toBe('third');
+    expect(ok(act(r, A, { type: 'amount', amount: 7 })).game!.step).toBe(7);
+    for (const amount of [0, -3, 1.5, '7', null]) expect(act(r, A, { type: 'amount', amount })).toBe('Так ходить нельзя');
     expect(act(r, A, { type: 'share', share: 'quarter' })).toBe('Так ходить нельзя');
     expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'ESP' })).game!.regions.lyo.owner).toBe('ESP');
     expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'GBR' })).game!.regions.lyo.owner).toBe('R');
+    expect(ok(act(r, A, { type: 'stand', region: 'lyo' })).game!.stand).toEqual({ lyo: 'R' });
+    expect(act(r, A, { type: 'stand', region: 'xxx' })).toBe('Так ходить нельзя');
     expect(act(r, A, { type: 'lend', region: 'lyo', to: 'XXX' })).toBe('Так ходить нельзя');
   });
 });

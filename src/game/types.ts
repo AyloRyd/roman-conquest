@@ -9,17 +9,22 @@ export type RegionId =
   | 'loi'
   | 'poi'
   | 'lan'
+  | 'tls'
+  | 'rou'
+  | 'rge'
   | 'prv'
   | 'lyo'
   | 'dau'
   | 'bre'
   | 'gui'
+  | 'gsc'
   | 'blg'
   | 'lux'
   | 'rhl'
   | 'pfz'
   | 'als'
   | 'lor'
+  | 'shm'
   | 'bur'
   | 'frc'
   | 'pie'
@@ -70,8 +75,10 @@ export type RegionId =
   | 'obp'
   | 'frk'
   | 'sax'
+  | 'luz'
   | 'swi'
   | 'ita'
+  | 'bol'
   | 'ven'
   | 'flo'
   | 'rom'
@@ -82,6 +89,7 @@ export type RegionId =
   | 'sic'
   | 'den'
   | 'jut'
+  | 'sch'
   | 'nor'
   | 'opl'
   | 'ber'
@@ -97,6 +105,7 @@ export type RegionId =
   | 'oul'
   | 'pru'
   | 'brb'
+  | 'enk'
   | 'pom'
   | 'sil'
   | 'wpr'
@@ -105,10 +114,12 @@ export type RegionId =
   | 'poz'
   | 'bia'
   | 'aut'
+  | 'oen'
   | 'sty'
   | 'tir'
   | 'slz'
   | 'boh'
+  | 'prg'
   | 'mor'
   | 'hun'
   | 'zad'
@@ -195,11 +206,13 @@ export type RegionId =
   | 'egy'
   | 'meg'
   | 'ueg'
+  | 'lib'
+  | 'sin'
   | 'pal'
   | 'syr'
   | 'hej';
 
-export type UnionId = 'warsaw' | 'rhine';
+export type UnionId = 'warsaw' | 'rhine' | 'italy';
 
 /** europe — вся Европа; egypt — Египетский поход 1798 года. */
 export type ScenarioId = 'europe' | 'egypt';
@@ -251,7 +264,8 @@ export interface RegionState {
 }
 
 export type Mode = 'deploy' | 'march';
-export type DeployStep = 1 | 5 | 'all';
+/** Сколько рекрутов ставит одно нажатие. */
+export type DeployStep = number | 'all';
 export type MarchShare = 'all' | 'half' | 'third';
 export type LogKind = 'turn' | 'good' | 'bad' | 'event' | 'plain';
 export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory' | 'story';
@@ -275,6 +289,8 @@ export interface Offer {
   to: FactionId;
   /** Мир с условием: какие земли адресат отдаёт. */
   demand?: RegionId[];
+  /** Мир с возвратом: какие занятые земли отправитель отдаёт назад. */
+  give?: RegionId[];
 }
 
 /** Десант в море: вышел в один ход, высаживается в следующий. */
@@ -313,8 +329,14 @@ export interface GameState {
   passages: string[];
   /** Общая атака на просматриваемую землю: какие свои земли в ней не участвуют. */
   aside: RegionId[];
+  /** Поход из нескольких провинций: какие земли уже отмечены. Нет — переключатель выключен. */
+  party?: RegionId[];
+  /** Приказ атаке на этот ход: биться до конца. Нет — отойти, если землю не взять. */
+  press?: boolean;
   /** Земли, отданные союзнику на время: кто отдал и кому. Рекруты идут новому хозяину, отдавший может вернуть их. */
   lent?: Partial<Record<RegionId, { from: FactionId; to: FactionId }>>;
+  /** Земли с приказом стоять насмерть и кто его отдал. Без приказа разбитая армия отступает. */
+  stand?: Partial<Record<RegionId, FactionId>>;
   /** Неполный отряд рекрутов, который копится до следующего хода: доли от земель с малым набором. */
   carry?: Partial<Record<FactionId, number>>;
   /** Десанты в море: их видят все. */
@@ -348,6 +370,10 @@ export interface GameState {
   mode: Mode;
   step: DeployStep;
   share: MarchShare;
+  /** Сколько войск отправить из выбранных земель всего; нет — по `share`. Выбор сменился — забывается. */
+  send?: number;
+  /** Сколько рекрутов каждая земля уже дала в этом ходу: предел зависит от населения. */
+  drafted?: Partial<Record<RegionId, number>>;
   selected: RegionId | null;
   viewed: RegionId | null;
   /** Версия расклада держав: по ней `migrate` понимает, что переносить. */
@@ -377,16 +403,24 @@ export type Action =
   | { type: 'cycleAmount' }
   /** Какая часть армии идёт в поход. */
   | { type: 'share'; share: MarchShare }
+  /** Ползунок: сколько рекрутов ставить за нажатие или сколько войск отправить. */
+  | { type: 'amount'; amount: DeployStep }
   | { type: 'endTurn' }
   | { type: 'declare' | 'ally' | 'break' | 'passage' | 'close'; side: Side }
-  /** Мир; demand — какие ещё земли должна отдать та сторона. */
-  | { type: 'peace'; side: Side; demand?: RegionId[] }
+  /** Мир; demand — какие ещё земли должна отдать та сторона, give — какие занятые вернутся к ней. */
+  | { type: 'peace'; side: Side; demand?: RegionId[]; give?: RegionId[] }
   /** Отдать свою землю союзнику на время и вернуть её. */
   | { type: 'lend'; region: RegionId; to: FactionId }
   | { type: 'reclaim'; region: RegionId }
+  /** Приказ своей земле: стоять насмерть или отступить; повтор переключает обратно. */
+  | { type: 'stand'; region: RegionId }
   /** Общая атака: взять землю в удар или оставить в стороне; ударить по просматриваемой земле. */
   | { type: 'aside'; region: RegionId }
   | { type: 'assault' }
+  /** Включить или выключить поход из нескольких провинций. */
+  | { type: 'party' }
+  /** Переключить приказ атаке: отойти или биться до конца. */
+  | { type: 'press' }
   /** Десант: высадить сейчас или вернуть домой. */
   | { type: 'land' | 'recall'; landing: number }
   /** Ответ на предложение. Кто отвечает, проверяет сервер. */

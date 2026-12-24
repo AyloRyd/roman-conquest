@@ -1,0 +1,147 @@
+"""Province borders inside Russia, Turkey and Mesopotamia follow today's regions: those keep to rivers, watersheds and the
+old governorates, so they look natural. The outline of the whole area, its coasts and state borders stay as they are."""
+import json
+import shapely
+from shapely.geometry import MultiPolygon, Point, Polygon, shape
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+from lines import ragged
+
+RU, UA, TR, IQ, SY = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria'
+# {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
+RUSSIA = {
+    'rus': {RU: ['Moskva', 'Moskovskaya']},
+    'smo': {RU: ['Smolensk', 'Bryansk', 'Kaluga']},
+    'krs': {RU: ['Tula', 'Orel', 'Kursk', 'Lipetsk']},
+    'tam': {RU: ['Tambov', "Ryazan'", 'Voronezh']},
+    'yar': {RU: ["Tver'", "Yaroslavl'", 'Vladimir', 'Ivanovo', 'Kostroma']},
+    'spb': {RU: ['Leningrad', 'City of St. Petersburg']},
+    'psk': {RU: ['Pskov']},
+    'nvg': {RU: ['Novgorod']},
+    'olo': {RU: ['Karelia']},
+    'kol': {RU: ['Murmansk']},
+    'arh': {RU: ["Arkhangel'sk", 'Nenets', 'Komi']},
+    'vlg': {RU: ['Vologda']},
+    'niz': {RU: ['Nizhegorod', 'Mordovia']},
+    'vol': {RU: ['Kirov', 'Tatarstan', 'Mariy-El', 'Udmurt', 'Chuvash', "Ul'yanovsk"]},
+    'srt': {RU: ['Saratov', 'Samara', 'Penza'], 'Kazakhstan': ['West Kazakhstan']},
+    'ast': {RU: ["Astrakhan'", 'Kalmyk'], 'Kazakhstan': ['Atyrau', 'Mangghystau']},
+    'don': {RU: ['Rostov', 'Volgograd']},
+    'kub': {RU: ['Krasnodar', 'Adygey', "Stavropol'", 'Karachay-Cherkess', 'Kabardin-Balkar', 'North Ossetia', 'Ingush', 'Chechnya', 'Dagestan'], 'Azerbaijan': None},
+    'gru': {'Georgia': None, 'Armenia': None},
+    'ura': {RU: ["Perm'", 'Sverdlovsk']},
+    'orb': {RU: ['Orenburg', 'Bashkortostan', 'Chelyabinsk'], 'Kazakhstan': ['Aqtöbe', 'Qostanay']},
+    'sib': {RU: ['Yamal-Nenets', 'Khanty-Mansiy', "Tyumen'", 'Kurgan', 'Omsk', 'Tomsk', 'Novosibirsk', 'Krasnoyarsk', 'Altay', 'Gorno-Altay', 'Kemerovo', 'Khakass', 'Tuva', 'Irkutsk', 'Buryat',
+                 'Chita', 'Sakha (Yakutia)', 'Amur', 'Khabarovsk', "Primor'ye", 'Yevrey', 'Maga Buryatdan', 'Chukchi Autonomous Okrug', 'Kamchatka', 'Sakhalin'],
+            'Kazakhstan': ['North Kazakhstan', 'Aqmola', 'Pavlodar', 'East Kazakhstan']},
+    'ukr': {UA: ['Kiev', 'Kiev City', 'Cherkasy']},
+    'vln': {UA: ['Volyn', 'Rivne', 'Zhytomyr']},
+    'pod': {UA: ["Khmel'nyts'kyy", 'Vinnytsya', "Ternopil'"]},
+    'lev': {UA: ['Poltava']},
+    'chg': {UA: ['Chernihiv', 'Sumy']},
+    'slo': {UA: ['Kharkiv'], RU: ['Belgorod']},
+    'stb': {UA: ["Luhans'k"]},
+    'nov': {UA: ['Odessa', 'Mykolayiv', 'Kirovohrad', 'Kherson'], 'Moldova': None},
+    'ekt': {UA: ["Dnipropetrovs'k", 'Zaporizhzhya', "Donets'k"]},
+    'kry': {RU: ['Crimea', 'Sevastopol'], UA: ['Crimea', 'Sevastopol']},
+    'bel': {'Belarus': ['Minsk', 'City of Minsk']},
+    'grd': {'Belarus': ['Grodno']},
+    'pol': {'Belarus': ['Brest']},
+    'vit': {'Belarus': ['Vitebsk']},
+    'mog': {'Belarus': ['Mogilev', 'Gomel']},
+    'lit': {'Lithuania': ['Vilniaus', 'Utenos', 'Panevezio', 'Kauno', 'Alytaus', 'Marijampoles']},
+    'zmu': {'Lithuania': ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']},
+}
+EAST = {
+    'brs': {TR: ['Bursa', 'Bilecik', 'Balikesir', 'Çanakkale', 'Sakarya', 'Kocaeli', 'Yalova', 'Düzce', 'Bolu', 'Eskisehir', 'Kütahya']},
+    'izm': {TR: ['Izmir', 'Manisa', 'Aydin', 'Mugla', 'Denizli', 'Usak', 'Afyonkarahisar', 'Isparta', 'Burdur', 'Antalya']},
+    'ana': {TR: ['Ankara', 'Çankiri', 'Kastamonu', 'Karabük', 'Bartın', 'Zinguldak', 'Kinkkale', 'Kirsehir', 'Yozgat', 'Çorum', 'Sinop', 'Amasya']},
+    'krm': {TR: ['Konya', 'Karaman', 'Aksaray', 'Nevsehir', 'Nigde', 'Kayseri', 'Mersin', 'Adana', 'Osmaniye']},
+    'trb': {TR: ['Trabzon', 'Rize', 'Giresun', 'Ordu', 'Samsun', 'Tokat', 'Sivas', 'Gümüshane', 'Artvin']},
+    'arm': {TR: ['Erzurum', 'Erzincan', 'Bayburt', 'Kars', 'Ardahan', 'Agri', 'Iğdir'], 'Armenia': None},
+    'diy': {TR: ['Diyarbakir', 'Elazig', 'Malatya', 'Adiyaman', 'Gaziantep', 'Kilis', 'Sanliurfa', 'Mardin', 'Batman', 'Siirt', 'Sirnak', 'Bitlis', 'Van', 'Hakkari', 'Tunceli', 'Bingöl', 'Mus', 'K. Maras']},
+    'syr': {TR: ['Hatay'], SY: ['Aleppo', 'Ar Raqqah', "As Suwayda'", 'Damascus', 'Dar`a', 'Hamah', 'Homs (Hims)', 'Idlib', 'Lattakia', 'Quneitra', 'Rif Dimashq', 'Tartus', 'UNDOF']},
+    'mos': {IQ: ['Ninawa', 'Dihok', 'Arbil', 'As-Sulaymaniyah', "At-Ta'mim"], SY: ['Hasaka (Al Haksa)', 'Dayr Az Zawr']},
+    'mes': {IQ: ['Baghdad', 'Diyala', 'Sala ad-Din', 'Al-Anbar', 'Babil', "Karbala'", 'Wasit']},
+    'bsr': {IQ: ['Al-Basrah', 'Dhi-Qar', 'Maysan', 'Al-Muthannia', 'Al-Qādisiyyah', 'An-Najaf'], 'Kuwait': None},
+    'has': {'Saudi Arabia': ['Ash Sharqiyah']},
+}
+
+
+def polygons(g):
+    return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1e-6]
+
+
+def bent(p, edge):
+    """long straight borders (deserts, tundra) bend a little; both neighbours get the same bends. The outer edge stays"""
+    def ring(c):
+        out = [c[0]]
+        for a, b in zip(c, c[1:]):
+            line = [a, b]
+            if Point(a).distance(Point(b)) > 0.45 and edge.distance(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) > 0.01:
+                lo, hi = sorted((a, b))
+                line = ragged([lo, hi], round(lo[0] * 1000) * 100003 + round(hi[1] * 1000), 3, 0.12)
+                line = line if lo == a else line[::-1]
+            out += line[1:]
+        return out
+    # specks left between the sources are filled
+    return Polygon(ring(list(p.exterior.coords)), [ring(list(h.coords)) for h in p.interiors if Polygon(h).area > 0.02])
+
+
+def share(geo, group, regions):
+    """the area of the group's provinces, divided anew"""
+    units = {k: unary_union([g for c, names in want.items() for (country, name), gs in regions.items()
+                             if country == c and (names is None or name in names) for g in gs]) for k, want in group.items()}
+    for k, want in group.items():
+        for c, names in want.items():
+            lost = [n for n in names or [] if (c, n) not in regions]
+            assert not lost or c == UA, ('no such region', k, lost)
+    parts = {k: [] for k in group}
+    big = []
+    for k in group:
+        for p in polygons(geo[k]):
+            # islands and enclaves do not change hands
+            (parts[k] if p.area < 0.25 or k == 'krm' and p.bounds[3] < 35.9 else big).append(p)
+    for whole in polygons(unary_union([p.buffer(0.004, join_style=2) for p in big])):
+        rest, mine = whole, {k: [] for k in group}
+        # what lies beyond these regions (old coasts, old state borders) goes to the nearest one
+        for reach in (0, 0.03, 0.08, 0.2, 0.5, 1, 2, 5):
+            for k, u in units.items():
+                if rest.is_empty:
+                    break
+                near = u.buffer(reach) if reach else u
+                mine[k] += polygons(rest.intersection(near))
+                rest = rest.difference(near)
+        pieces = [[k, p] for k, ps in mine.items() for p in polygons(unary_union(ps))]
+        # scraps join the neighbour with the longest common border
+        pieces.sort(key=lambda q: -q[1].area)
+        keep = []
+        for k, p in pieces:
+            main = max((q.area for j, q in keep if j == k), default=0)
+            host = max(keep, key=lambda q: q[1].boundary.intersection(p.buffer(0.002)).length, default=None)
+            if host and (main > p.area or p.area < 0.1) and p.area < 0.6:
+                host[1] = unary_union([host[1], p.buffer(0.0005, join_style=2)])
+            else:
+                keep.append([k, p])
+        ids = [k for k in group if any(j == k for j, _ in keep)]
+        cover, taken = [], None
+        for k in ids:
+            g = unary_union([p for j, p in keep if j == k])
+            cover.append(g if taken is None else g.difference(taken))
+            taken = g if taken is None else unary_union([taken, g])
+        for k, g in zip(ids, shapely.coverage_simplify(cover, 0.07, simplify_boundary=False)):
+            parts[k] += [bent(p, whole.boundary) for p in polygons(g) if p.area > 0.02]
+    for k, ps in parts.items():
+        assert ps, ('nothing left', k)
+    return {k: MultiPolygon([orient(p, -1.0) for p in polygons(unary_union(ps))]) for k, ps in parts.items()}
+
+
+def redraw(geo, folder):
+    regions = {}
+    for f in json.load(open(f'{folder}/ne_10m_admin_1_states_provinces.geojson'))['features']:
+        p = f['properties']
+        if f['geometry']:
+            regions.setdefault((p['admin'], p['name']), []).append(shape(f['geometry']).buffer(0))
+    for group in (RUSSIA, EAST):
+        geo = {**geo, **share(geo, group, regions)}
+    return geo

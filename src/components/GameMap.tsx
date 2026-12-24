@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { FACTIONS, REGIONS, WINTER_LANDS } from '../game/data';
-import { assault, isWinter, lands, me, routes, scenario, seaRoutes } from '../game/engine';
+import { assault, isWinter, lands, me, party, routes, scenario, seaRoutes } from '../game/engine';
 import { atWar, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
@@ -14,13 +14,14 @@ import { Icon, iconLine, plain } from './Icon';
 /** Стрелки похода: по чужим землям до цели. */
 function orders(game: GameState): Line[] {
   const plan = assault(game);
+  const gathered = party(game);
   const paths: [RegionId, RegionId[], RegionId][] = plan
     ? plan.from.map((id) => [id, routes(game, id, me(game)).get(plan.to)!, plan.to])
     : game.selected
       ? [...routes(game, game.selected, me(game))]
           .filter(([id]) => friendly(game, id) || atWar(game, me(game), sideOf(game, id)))
           .map(([id, path]) => [game.selected!, path, id])
-      : [];
+      : gathered.goals.flatMap((to) => gathered.from.map((id): [RegionId, RegionId[], RegionId] => [id, routes(game, id, me(game)).get(to)!, to]));
   return paths.map(([from, path, to]) => ({ points: [from, ...path, to].map((id) => REGIONS[id].pos), color: friendly(game, to) ? MOVE : ATTACK }));
 }
 

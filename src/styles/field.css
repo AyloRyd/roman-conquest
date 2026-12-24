@@ -127,6 +127,54 @@
 .slim .hint {
   display: none;
 }
+/* на широком экране приказы посередине, а карточка земли или страны — в левом нижнем углу */
+.app:is(.tablet, .desktop, .wide) .side.slim {
+  justify-self: stretch;
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) min(440px, 100%) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px 12px;
+  width: auto;
+  margin-inline: 12px;
+  overflow: visible;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.app:is(.tablet, .desktop, .wide) .slim .orders {
+  display: contents;
+}
+.app:is(.tablet, .desktop, .wide) .slim :is(.offer, .brief, .controls) {
+  pointer-events: auto;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--brass-dark), 0 0 0 3px var(--brass), 0 8px 22px rgba(10, 25, 20, 0.5);
+}
+.app:is(.tablet, .desktop, .wide) .slim .offer {
+  grid-area: 1 / 2;
+}
+.app:is(.tablet, .desktop, .wide) .slim .controls {
+  grid-area: 2 / 2;
+  padding: 10px;
+  background: var(--leather);
+}
+.app:is(.tablet, .desktop, .wide) .slim .brief {
+  grid-area: 1 / 1 / 3 / 2;
+  justify-self: start;
+  width: min(360px, 100%);
+  max-height: 62vh;
+  padding: 10px;
+  overflow-y: auto;
+  background: var(--leather);
+}
+/* рядом с приказами карточке тесно: она встаёт над ними, но тоже слева */
+@media (max-width: 1080px) {
+  .app:is(.tablet, .desktop, .wide) .slim .brief {
+    grid-area: 1 / 1 / 2 / -1;
+    width: min(360px, 100%);
+    max-height: 46vh;
+  }
+}
 .app.strip .side.slim {
   width: min(600px, calc(100% - 120px));
   margin-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -136,7 +184,14 @@
   grid-template-columns: 1.3fr 1.1fr 1.1fr;
 }
 .app.strip .slim .finish {
-  grid-column: auto;
+  grid-area: 1 / 3;
+}
+.app.strip .slim .amount {
+  display: block;
+  margin-block: -4px;
+}
+.app.strip .slim .amount input {
+  height: 26px;
 }
 .app.strip .slim .tabs {
   display: none;

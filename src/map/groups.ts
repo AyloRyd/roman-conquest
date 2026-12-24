@@ -22,7 +22,7 @@ const OTTOMANS: Omit<Group, 'minor'>[] = [
   { name: 'Балканы', at: [612, 668], lands: ['bul', 'rum', 'dob', 'gre', 'ser', 'kos', 'mac', 'bos', 'hrz', 'alb', 'mng', 'wal', 'olt', 'mol', 'bes'] },
   { name: 'Турция', at: [835, 728], lands: ['ott', 'brs', 'izm', 'ana', 'krm', 'trb', 'arm', 'diy'] },
   { name: 'Ближний Восток', at: [925, 838], lands: ['syr', 'pal', 'mes', 'mos', 'bsr', 'has', 'hej'] },
-  { name: 'Египет', at: [808, 975], lands: ['egy', 'meg', 'ueg'] },
+  { name: 'Египет', at: [808, 975], lands: ['egy', 'meg', 'ueg', 'lib', 'sin'] },
 ];
 const ISLES: Omit<Group, 'minor'>[] = [
   { name: 'Ирландия', at: [185, 367], lands: ['irl', 'uls', 'mun'] },
@@ -41,8 +41,8 @@ export const GROUPS: Group[] = [
   { name: 'Швейцария', at: [381, 577], lands: of('SWI'), minor: true },
   { name: 'Германия', at: [420, 500], lands: of('HAN', 'MEC', 'WES', 'THU', 'SAX', 'BAV', 'BAD', 'WUR'), minor: true },
   { name: 'Италия', at: [447, 680], lands: of('CIS', 'TUS', 'PAP', 'NAP', 'SAR'), minor: true },
-  { name: 'Дания', at: [431, 376], lands: ['den', 'jut'] },
-  { name: 'Норвегия', at: [432, 258], lands: rest('DEN', [{ lands: ['den', 'jut'] }]) },
+  { name: 'Дания', at: [431, 376], lands: ['den', 'jut', 'sch'] },
+  { name: 'Норвегия', at: [432, 258], lands: rest('DEN', [{ lands: ['den', 'jut', 'sch'] }]) },
   { name: 'Швеция', at: [518, 268], lands: of('SWE') },
   { name: 'Пруссия', at: [527, 443], lands: of('PRU') },
   { name: 'Австрия', at: [548, 562], lands: of('AUT') },

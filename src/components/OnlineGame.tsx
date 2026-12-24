@@ -110,7 +110,7 @@ export function OnlineGame({ room, you, personal, status, error, send, onLeave }
     [myTurn, send],
   );
   // чужой ход: показываем карту без чужого выделения, но со своим просмотром
-  const shown: GameState = myTurn ? game : { ...game, selected: null, viewed, mode: 'deploy', reserve: 0 };
+  const shown: GameState = myTurn ? game : { ...game, selected: null, viewed, party: undefined, mode: 'deploy', reserve: 0 };
 
   const turnSeat = seatOf(turnOf);
   const waiting = myTurn ? undefined : (

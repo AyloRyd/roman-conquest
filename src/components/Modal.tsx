@@ -11,6 +11,8 @@ export interface ModalProps {
   button: string;
   onOk: () => void;
   disabled?: boolean;
+  /** Окно пошире: в нём карта. */
+  roomy?: boolean;
   extra?: { label: string; onClick: () => void };
   /** Чьё лицо на письме; по умолчанию Роман. */
   face?: Side;
@@ -35,10 +37,10 @@ function RuleLine({ line }: { line: string }) {
   );
 }
 
-export function Modal({ title, text, sections, button, disabled, onOk, extra, face = 'R', children }: ModalProps) {
+export function Modal({ title, text, sections, button, disabled, roomy, onOk, extra, face = 'R', children }: ModalProps) {
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={plain(title)}>
-      <div className={sections ? 'letter wide' : 'letter'}>
+      <div className={sections ? 'letter wide' : roomy ? 'letter roomy' : 'letter'}>
         <div className="valance" />
         <header>
           <Face side={face} />

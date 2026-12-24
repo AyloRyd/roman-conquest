@@ -1,9 +1,9 @@
 import { men, menShort, people } from './men';
 import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
-import { BALANCE, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
-import { setRelation } from './diplomacy';
-import { canMarch, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
+import { BALANCE, CAPITALS, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
+import { setRelation, troopsOf } from './diplomacy';
+import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -12,7 +12,7 @@ const tap = (region: RegionId): Action => ({ type: 'tap', region });
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'lim', 'nmd', 'pic', 'loi', 'poi', 'lan', 'prv', 'lyo', 'dau', 'bre', 'gui', 'blg', 'lux', 'rhl', 'pfz', 'als', 'lor', 'bur', 'frc', 'pie', 'ita']);
+    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'lim', 'nmd', 'pic', 'loi', 'poi', 'lan', 'tls', 'rou', 'rge', 'prv', 'lyo', 'dau', 'bre', 'gui', 'gsc', 'blg', 'lux', 'rhl', 'pfz', 'als', 'lor', 'shm', 'bur', 'frc', 'pie', 'ita', 'bol']);
     expect(s.reserve).toBe(Math.floor(income(s)));
   });
 
@@ -51,10 +51,10 @@ describe('правила', () => {
 
   it('из захваченной земли в том же ходу дальше не пойти', () => {
     const s = newGame(1);
-    s.regions.gui.troops = 90;
+    s.regions.gsc.troops = 90;
     s.regions.nav.troops = 1;
     setRelation(s, 'R', 'ESP', 'war');
-    const after = play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('nav'));
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('gsc'), tap('nav'));
     expect(after.regions.nav.owner).toBe('R');
     expect(canMarch(after, 'nav')).toBe(false);
     expect(play(after, tap('nav'), tap('ocs')).regions.ocs.owner).toBe('ESP');
@@ -62,20 +62,87 @@ describe('правила', () => {
 
   it('из одной земли можно пойти в две, но дважды одни и те же войска не ходят', () => {
     let s = newGame(1);
-    s.regions.fra.troops = 11;
+    s.regions.fra.troops = 10;
     s.regions.nmd.troops = 1;
     s = play(s, { type: 'mode', mode: 'march' }, { type: 'cycleAmount' }, tap('fra'), tap('nmd'));
-    expect([s.regions.fra.troops, s.regions.nmd.troops]).toEqual([6, 6]);
+    expect([s.regions.fra.troops, s.regions.nmd.troops]).toEqual([5, 6]);
     expect(canMarch(s, 'fra')).toBe(true);
     // в Нормандию пришли войска: до следующего хода оттуда не выйдет никто, даже новые рекруты
     s = play(s, { type: 'cycleAmount' });
     s.regions.nmd.troops += 5;
     expect(canMarch(s, 'nmd')).toBe(false);
     s = play(s, tap('fra'), tap('pic'));
-    expect(s.regions.fra.troops).toBe(1);
+    expect(s.regions.fra.troops).toBe(0);
     expect(canMarch(s, 'pic')).toBe(false);
     // на следующий ход все снова свободны
     expect(marchSize(play(s, { type: 'endTurn' }), 'nmd')).toBeGreaterThan(1);
+  });
+
+  it('из земли можно увести всех: она остаётся своей, но враг займёт её без боя', () => {
+    let s = newGame(1);
+    s.regions.als.troops = 9;
+    s = play(s, { type: 'mode', mode: 'march' }, tap('als'), tap('frc'));
+    expect(s.regions.als).toEqual({ owner: 'R', troops: 0 });
+    expect(play(s, tap('als')).notice?.text).toContain('нет войск');
+    // а пустая вражеская земля достаётся без потерь
+    const t = newGame(1);
+    t.regions.ven.troops = 0;
+    expect(play(t, { type: 'mode', mode: 'march' }, tap('ita'), tap('ven')).regions.ven).toEqual({ owner: 'R', troops: t.regions.ita.troops });
+  });
+
+  it('на старте войска стоят на границах и в столицах, а силы держав прежние', () => {
+    const s = newGame(1);
+    expect(REGION_IDS.filter((id) => !s.regions[id].troops).length).toBeGreaterThan(80);
+    for (const f of ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'] as const) expect(s.regions[CAPITALS[f]!].troops, f).toBeGreaterThan(2);
+    expect((['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'] as const).map((f) => troopsOf(s, f))).toEqual([37, 21, 33, 19, 62, 16, 58, 9, 5]);
+  });
+
+  it('ползунок: ставит и отправляет ровно столько, сколько выбрано', () => {
+    let s = play(newGame(1), { type: 'amount', amount: 3 }, tap('pie'));
+    expect(s.regions.pie.troops).toBe(newGame(1).regions.pie.troops + 3);
+    s = play(s, { type: 'mode', mode: 'march' }, tap('pic'), { type: 'amount', amount: 4 });
+    expect(marchSize(s, 'pic')).toBe(4);
+    const sent = play(s, tap('nmd'));
+    expect([sent.regions.pic.troops, sent.regions.nmd.troops]).toEqual([2, 5]);
+    // другая армия — снова все
+    expect(marchSize(play(sent, tap('als')), 'als')).toBe(5);
+  });
+
+  it('ползунок для нескольких армий делит число по их размеру', () => {
+    let s = newGame(1);
+    s.regions.als.troops = 12;
+    s.regions.lyo.troops = 6;
+    s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('als'), tap('lyo'), { type: 'amount', amount: 9 });
+    expect([marchSize(s, 'als'), marchSize(s, 'lyo')]).toEqual([6, 3]);
+    setRelation(s, 'R', 'SWI', 'war');
+    const after = play(s, tap('swi'));
+    expect([after.regions.als.troops + after.regions.lyo.troops]).not.toEqual([18]);
+    expect(after.regions.als.troops).toBeGreaterThanOrEqual(6);
+    expect(after.regions.lyo.troops).toBeGreaterThanOrEqual(3);
+  });
+
+  it('за ход провинция даёт рекрутов по населению', () => {
+    let s = newGame(1);
+    s.reserve = 60;
+    s = play(s, { type: 'amount', amount: 'all' }, tap('als'));
+    // в Эльзасе 700 тысяч жителей: 70 тысяч рекрутов, а не 600
+    expect([s.regions.als.troops, s.reserve]).toEqual([5 + 7, 53]);
+    s = play(s, tap('als'));
+    expect([s.reserve, s.notice?.text]).toEqual([53, expect.stringContaining('больше 70 тыс.')]);
+    s = play(s, tap('fra'));
+    expect(s.reserve).toBe(53 - draftCap('fra'));
+    expect(draftRoom(play(s, { type: 'endTurn' }), 'als')).toBe(7);
+  });
+
+  it('пустыни у Нила рекрутов не дают, но пройти через них можно', () => {
+    const s = newGame(1, 'egypt', ['OTT']);
+    s.reserve = 9;
+    for (const id of ['lib', 'sin'] as RegionId[]) {
+      expect(REGIONS[id].income).toBe(0);
+      const after = play(s, tap(id));
+      expect([after.reserve, after.regions[id].troops, after.notice?.text]).toEqual([9, 0, expect.stringContaining('набирать некого')]);
+    }
+    expect(play(s, { type: 'mode', mode: 'march' }, tap('egy'), tap('sin')).regions.sin.troops).toBe(15);
   });
 
   it('первая потеря Франции — Эльба, вторая — поражение', () => {
@@ -104,6 +171,15 @@ describe('правила', () => {
     expect(after.regions.apo.owner).toBe('R');
     expect(after.unions).toEqual(['warsaw']);
     expect(income(after)).toBe(before + REGIONS.apo.income + UNIONS.warsaw.bonus);
+  });
+
+  it('Королевство Италия складывается из шести земель, союзники не в счёт', () => {
+    const s = newGame(1);
+    for (const id of UNIONS.italy.parts) s.regions[id] = { owner: 'R', troops: 40 };
+    s.regions.anc = { owner: 'NEU', troops: 1 };
+    setRelation(s, 'R', 'PAP', 'war');
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('rom'), tap('anc'));
+    expect(after.unions).toEqual(['italy']);
   });
 
   /** Всё, кроме Саксонии, у Романа или у его союзников: Баварии, Вюртемберга и Бадена. */
@@ -164,9 +240,9 @@ describe('правила', () => {
     const s = newGame(1);
     for (const id of REGION_IDS) s.regions[id] = { owner: 'R', troops: 5 };
     s.regions.nav = { owner: 'ESP', troops: 1 };
-    s.regions.gui.troops = 90;
+    s.regions.gsc.troops = 90;
     setRelation(s, 'R', 'ESP', 'war');
-    expect(play(s, { type: 'mode', mode: 'march' }, tap('gui'), tap('nav'))).toMatchObject({ over: true, dialog: 'victory' });
+    expect(play(s, { type: 'mode', mode: 'march' }, tap('gsc'), tap('nav'))).toMatchObject({ over: true, dialog: 'victory' });
   });
 });
 
@@ -338,7 +414,7 @@ describe('провинции и государства', () => {
 
   it('партия на 116 землях: новые провинции достаются хозяину старой земли, десант в море доплывает', () => {
     const old = structuredClone(newGame(1));
-    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'], ill: ['cro', 'slv'], rhl: ['pfz'], wes: ['hes'], wur: ['osw'], han: ['brm'], bav: ['aug', 'obp'] };
+    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg', 'lib', 'sin'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'], ill: ['cro', 'slv'], rhl: ['pfz'], wes: ['hes'], wur: ['osw'], han: ['brm'], bav: ['aug', 'obp'], gui: ['gsc'], lan: ['tls', 'rou', 'rge'], brb: ['enk'], sax: ['luz'], ita: ['bol'], boh: ['prg'], jut: ['sch'] };
     for (const [parent, parts] of Object.entries(split) as [RegionId, RegionId[]][]) {
       old.regions[parent] = { owner: 'R', troops: 7 };
       for (const id of parts) delete (old.regions as Partial<GameState['regions']>)[id];

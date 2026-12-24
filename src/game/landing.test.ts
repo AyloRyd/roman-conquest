@@ -25,8 +25,8 @@ describe('десант', () => {
     const start = duel();
     const s = launch(start);
     expect(s.regions.wsx).toEqual({ owner: 'GBR', troops: 5 });
-    expect(s.regions.nmd.troops).toBe(1);
-    expect(s.landings).toEqual([{ id: 1, owner: 'R', from: 'nmd', to: 'wsx', troops: 39, turn: 1, sea: ['nmd', 'wsx'] }]);
+    expect(s.regions.nmd.troops).toBe(0);
+    expect(s.landings).toEqual([{ id: 1, owner: 'R', from: 'nmd', to: 'wsx', troops: 40, turn: 1, sea: ['nmd', 'wsx'] }]);
     expect(troopsOf(s, 'R')).toBe(troopsOf(start, 'R'));
     expect(s.notice?.news?.at(-1)?.to).toEqual(['R', 'GBR']);
     // раньше срока не высадить
@@ -49,7 +49,7 @@ describe('десант', () => {
     expect(back.tired).toEqual({});
     const later = play(launch(), end, end, { type: 'recall', landing: 1 });
     expect(later.regions.nmd.troops).toBe(40);
-    expect(later.tired.nmd).toBe(39);
+    expect(later.tired.nmd).toBe(40);
     expect(later.regions.wsx.owner).toBe('GBR');
   });
 
@@ -74,7 +74,7 @@ describe('десант', () => {
     const before = s.regions.fra.troops;
     s = play(s, { type: 'recall', landing: 1 });
     expect(s.regions.nmd.troops).toBe(7);
-    expect(s.regions.fra.troops).toBe(before + 39);
+    expect(s.regions.fra.troops).toBe(before + 40);
   });
 
   it('мир возвращает десант домой, а на свой берег он просто сходит', () => {
@@ -86,7 +86,7 @@ describe('десант', () => {
     expect(home.regions.nmd.troops).toBe(40);
     const own = structuredClone(s);
     own.regions.wsx = { owner: 'R', troops: 3 };
-    expect(play(own, end).regions.wsx).toEqual({ owner: 'R', troops: 42 });
+    expect(play(own, end).regions.wsx).toEqual({ owner: 'R', troops: 43 });
   });
 
   it('общая атака: по суше бьют сразу, морем выходят, готовый десант бьёт вместе', () => {
@@ -106,7 +106,7 @@ describe('десант', () => {
   it('переброска к себе через море идёт сразу', () => {
     const s = duel();
     s.regions.wsx = { owner: 'R', troops: 3 };
-    expect(play(s, march, tap('nmd'), tap('wsx')).regions.wsx.troops).toBe(42);
+    expect(play(s, march, tap('nmd'), tap('wsx')).regions.wsx.troops).toBe(43);
   });
 
   it('компьютер тоже предупреждает о высадке за ход и не топит армии', () => {
@@ -122,5 +122,17 @@ describe('десант', () => {
       }
     }
     expect(seen).toBeGreaterThan(5);
+  });
+
+  it('десант компьютера после высадки стоит до следующего хода: Рейнскую область в тот же ход не взять', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = newGame(seed);
+      for (const id of ownedBy(s, 'R')) s.regions[id].troops = 1;
+      s.landings = [{ id: 1, owner: 'GBR', from: 'gbr', to: 'blg', troops: 60, turn: s.turn - 1, sea: ['gbr', 'blg'] }];
+      const after = reduce(s, { type: 'endTurn' });
+      expect(after.regions.blg.owner).toBe('GBR');
+      const taken = (['rhl', 'pic', 'lux', 'shm'] as RegionId[]).filter((id) => after.regions[id].owner === 'GBR');
+      expect(taken, `партия ${seed}`).toEqual([]);
+    }
   });
 });

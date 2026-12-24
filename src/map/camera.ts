@@ -16,7 +16,8 @@ export interface Point {
 }
 export type Box = { x: number; y: number; w: number; h: number };
 
-export const MIN_WIDTH = 260;
+/** Ближе этого карта не приближается: столько единиц карты по ширине окна. */
+export const MIN_WIDTH = 200;
 /** Дальше этого карта не отодвигается: от Атлантики до Аравии и Персидского залива. */
 export const LIMITS = { left: -150, right: 1300, top: -150, bottom: 1200 };
 export const WORLD: Box = { x: 20, y: 80, w: 960, h: 960 };
@@ -72,5 +73,5 @@ export const penOf = (scale: number, size: Size) => clamp(overviewScale(size), 0
 export const overviewLabel = (size: Size) => clamp(0.46 + 0.7 * overviewScale(size), 0.68, 1);
 /** Размер ярлыков войск: чем ближе карта, тем они меньше. */
 export const labelScale = (scale: number, size: Size) => overviewLabel(size) * (1 - 0.18 * closeness(scale, size));
-/** До этого масштаба вместо провинций видны целые края. С обзорной карты к провинциям ведёт одно нажатие на «плюс». */
-export const groupScale = (size: Size) => Math.max(overviewScale(size) * 1.35, 0.75);
+/** До этого масштаба вместо провинций видны целые края. С обзорной карты к провинциям ведут два нажатия на «плюс» или 3–4 щелчка колеса. */
+export const groupScale = (size: Size) => Math.max(overviewScale(size) * 1.66, 0.92);
