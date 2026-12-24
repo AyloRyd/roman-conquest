@@ -1,5 +1,5 @@
 {
-  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "prv", "lyo", "dau", "nmd", "bre", "gui", "blg", "lux", "rhl", "als", "lor", "bur", "frc", "pie"] },
+  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "prv", "lyo", "dau", "nmd", "bre", "gui", "blg", "lux", "rhl", "pfz", "als", "lor", "bur", "frc", "pie"] },
   "SAR": { "name": "Сардинское королевство", "home": "NEU", "parts": ["sar"] },
   "CIS": { "name": "Итальянская республика", "home": "NEU", "parts": ["ita"] },
   "TUS": { "name": "Королевство Этрурия", "home": "NEU", "parts": ["flo"] },
@@ -16,12 +16,12 @@
   "SWI": { "name": "Гельветическая республика", "home": "NEU", "parts": ["swi"] },
   "DEN": { "name": "Дания-Норвегия", "home": "NEU", "parts": ["den", "jut", "nor", "opl", "ber", "tro", "ice"] },
   "SWE": { "name": "Швеция", "home": "SWE", "parts": ["swe", "got", "sve", "nrl", "fin", "hel", "sav", "oul"] },
-  "HAN": { "name": "Ганновер", "home": "NEU", "parts": ["han"] },
+  "HAN": { "name": "Ганновер", "home": "NEU", "parts": ["han", "brm"] },
   "MEC": { "name": "Мекленбург", "home": "NEU", "parts": ["mec"] },
-  "WES": { "name": "Вестфалия", "home": "NEU", "parts": ["wes"] },
+  "WES": { "name": "Вестфалия", "home": "NEU", "parts": ["wes", "hes"] },
   "THU": { "name": "Тюрингия", "home": "NEU", "parts": ["thu"] },
   "SAX": { "name": "Саксония", "home": "NEU", "parts": ["sax"] },
-  "BAV": { "name": "Бавария", "home": "NEU", "parts": ["bav", "frk"] },
+  "BAV": { "name": "Бавария", "home": "NEU", "parts": ["bav", "aug", "obp", "frk"] },
   "BAD": { "name": "Баден", "home": "NEU", "parts": ["bad"] },
-  "WUR": { "name": "Вюртемберг", "home": "NEU", "parts": ["wur"] }
+  "WUR": { "name": "Вюртемберг", "home": "NEU", "parts": ["wur", "osw"] }
 }

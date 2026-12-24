@@ -214,24 +214,24 @@ describe('коалиция', () => {
 describe('освобождение', () => {
   it('Роман возвращает Баварии её землю: там один отряд, армия дома и отдыхает', () => {
     const s = newGame(1);
-    give(s, 'AUT', ['bav', 'frk'], 1);
+    give(s, 'AUT', ['bav', 'aug', 'obp', 'frk'], 1);
     give(s, 'R', ['wur'], 60);
     expect(landsOf(s, 'BAV')).toEqual([]);
-    const after = march(s, 'wur', 'bav');
-    expect(after.regions.bav).toEqual({ owner: 'NEU', troops: 1 });
-    expect(sideOf(after, 'bav')).toBe('BAV');
+    const after = march(s, 'wur', 'aug');
+    expect(after.regions.aug).toEqual({ owner: 'NEU', troops: 1 });
+    expect(sideOf(after, 'aug')).toBe('BAV');
     expect(after.regions.wur.troops).toBeGreaterThan(50);
     // вернувшиеся больше не ходят: свободен только отряд, который и не выходил
     expect(marchSize(after, 'wur')).toBe(1);
-    expect(texts(after)).toContain('«Бавария» освобождена');
+    expect(texts(after)).toContain('«Аугсбург» освобождена');
   });
 
   it('без союза с законным хозяином землю получает победитель', () => {
     const s = newGame(1);
-    give(s, 'AUT', ['bav'], 1);
+    give(s, 'AUT', ['aug'], 1);
     give(s, 'R', ['wur'], 60);
     setRelation(s, 'R', 'BAV', 'peace');
-    expect(march(s, 'wur', 'bav').regions.bav.owner).toBe('R');
+    expect(march(s, 'wur', 'aug').regions.aug.owner).toBe('R');
   });
 
   it('Россия освобождает австрийскую землю от Романа', () => {
@@ -452,7 +452,7 @@ describe('общая атака', () => {
     for (const id of ['lyo', 'als', 'frc', 'pie'] as RegionId[]) s.regions[id].troops = 11;
     s.regions.ita.troops = 1;
     s.regions.swi.troops = 20;
-    s.regions.rhl.troops = 1; // достала бы через союзный Баден
+    s.regions.pfz.troops = 1; // достала бы через союзный Баден
     setRelation(s, 'R', 'SWI', 'war');
     return play(s, { type: 'mode', mode: 'march' }, tap('swi'));
   };
@@ -498,14 +498,14 @@ describe('армия в земле союзника', () => {
   /** Роман ставит в Баварию 40 отрядов, рядом Австрия. */
   const helped = () => {
     const s = newGame(1);
-    s.regions.rhl.troops = 41;
+    s.regions.pfz.troops = 41;
     s.regions.bav.troops = 10;
-    return march(s, 'rhl', 'bav');
+    return march(s, 'pfz', 'bav');
   };
 
   it('встаёт в гости: хозяин прежний, войска складываются в обороне', () => {
     const s = helped();
-    expect([s.regions.bav, s.guests.bav, s.regions.rhl.troops]).toEqual([{ owner: 'NEU', troops: 10 }, { R: 40 }, 1]);
+    expect([s.regions.bav, s.guests.bav, s.regions.pfz.troops]).toEqual([{ owner: 'NEU', troops: 10 }, { R: 40 }, 1]);
     expect(defence(s, 'bav', 'AUT')).toBe(50);
     expect(marchSize(s, 'bav')).toBe(0); // только пришли
   });
@@ -547,8 +547,8 @@ describe('армия в земле союзника', () => {
     s.regions.boh = { owner: 'AUT', troops: 1 };
     const won = march(s, 'bav', 'boh');
     expect([won.regions.boh.owner, won.regions.bav.troops, won.guests]).toEqual(['R', 10, {}]);
-    const back = march(s, 'bav', 'rhl');
-    expect([back.guests, back.regions.rhl.troops]).toEqual([{}, s.regions.rhl.troops + 40]);
+    const back = march(s, 'bav', 'pfz');
+    expect([back.guests, back.regions.pfz.troops]).toEqual([{}, s.regions.pfz.troops + 40]);
     s = play(s, { type: 'mode', mode: 'march' }, tap('boh'));
     expect(assault(s)?.from).toContain('bav');
   });

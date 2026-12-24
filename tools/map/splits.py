@@ -33,6 +33,18 @@ def cuts(folder):
     # Holland with Zeeland and Brabant hangs on French Belgium: up the Rhine, then past Amsterdam to the Wadden Sea
     cut('ned', fri=area(smooth([(7.4, 51.80), (6.3, 51.87), (5.95, 51.95), (5.6, 51.96), (5.3, 51.95), (5.1, 52.05), (5.03, 52.2), (5.12, 52.35), (5.3, 52.6), (5.3, 53.0), (4.95, 53.12), (4.6, 53.35)], 2),
                         [(4.6, 54), (7.4, 54)]))
+    # ---------- Germany ----------
+    # the Palatinate with Mainz and Trier lies between the Moselle and the Rhine
+    cut('rhl', pfz=area([(5.9, 49.45)], west.stream((6.36, 49.47), (7.6, 50.36)), [(8.0, 50.5), (9, 50.5), (9, 48.7), (5.9, 48.7)]))
+    # Hesse with Nassau and Frankfurt; Siegen and Paderborn stay in Westphalia
+    cut('wes', hes=area(B([(7.0, 50.6), (7.25, 50.6), (7.7, 50.72), (8.1, 50.78), (8.45, 50.98), (8.6, 51.2), (9.0, 51.42), (9.4, 51.5), (9.7, 51.45), (10.3, 51.45)], 168, 0.1), [(10.3, 49.3), (7.0, 49.3)]))
+    # Bremen with Verden, Stade and Lueneburg; the lands on the Ems go with Hanover
+    cut('han', brm=area(B([(8.13, 52.78), (8.6, 52.74), (9.0, 52.72), (9.5, 52.78), (10.0, 52.8), (10.5, 52.76), (11.4, 52.6)], 169, 0.1), [(11.4, 54.1), (8.13, 54.1)]))
+    # Augsburg west of the Lech, the Upper Palatinate with Regensburg and Nuremberg north of the Danube
+    LECH = B([(10.75, 47.2), (10.8, 47.6), (10.9, 47.9), (10.98, 48.3), (10.95, 48.75), (10.85, 49.05), (10.8, 49.3)], 170, 0.1)
+    cut('bav', aug=area(LECH, [(9.4, 49.3), (9.4, 47.2)]), obp=area(west.stream((10.7, 48.72), (13.6, 48.55)), [(14.2, 48.5), (14.2, 50.3), (10.7, 50.3)]))
+    # Upper Swabia with the Black Forest and Ulm's back country, south of the Alb
+    cut('wur', osw=area(B([(8.0, 48.5), (8.6, 48.62), (9.1, 48.6), (9.6, 48.6), (10.1, 48.66), (10.7, 48.7)], 171, 0.1), [(10.7, 47.4), (8.0, 47.4)]))
     # ---------- Spain, Britain ----------
     cut('spa', man=box(-82, 15, 1, 42).difference(area(B([(-4.45, 41.4), (-4.55, 40.5), (-4.45, 40.2), (-4.1, 40.05), (-3.6, 40.0), (-3.15, 40.12), (-3.05, 40.45), (-3.25, 40.9), (-3.3, 41.4)], 106))))
     cut('ocs', leo=area(B([(-4.7, 43.8), (-4.85, 43.1), (-5.1, 42.6), (-5.0, 42.1), (-4.85, 41.6), (-4.95, 41.1), (-5.1, 40.6), (-4.95, 39.9)], 107), [(-7.5, 39.9), (-7.5, 43.8)]),
@@ -227,6 +239,11 @@ CITIES = {
     'blg': {'Antwerp': (4.4, 51.2), 'Brussels': (4.35, 50.85), 'Liege': (5.57, 50.63)}, 'lux': {'Luxembourg': (6.13, 49.61), 'Bastogne': (5.72, 50.0)},
     'ned': {'Amsterdam': (4.88, 52.35), 'Rotterdam': (4.6, 51.92), 'Eindhoven': (5.47, 51.44), 'Breda': (4.78, 51.59), 'Middelburg': (3.61, 51.5), 'Nijmegen': (5.86, 51.84)},
     'fri': {'Utrecht': (5.12, 52.09), 'Groningen': (6.56, 53.2), 'Arnhem': (5.9, 51.99), 'Leeuwarden': (5.8, 53.2)},
+    'rhl': {'Cologne': (6.9, 50.94), 'Aachen': (6.08, 50.78), 'Bonn': (7.05, 50.72)}, 'pfz': {'Mainz': (8.2, 49.95), 'Speyer': (8.4, 49.32), 'Saarbruecken': (7.0, 49.23), 'Kreuznach': (7.86, 49.84)},
+    'wes': {'Muenster': (7.62, 51.96), 'Paderborn': (8.75, 51.72), 'Duesseldorf': (6.88, 51.23), 'Siegen': (8.02, 50.87), 'Oldenburg': (8.21, 53.14)}, 'hes': {'Kassel': (9.49, 51.31), 'Frankfurt': (8.68, 50.11), 'Darmstadt': (8.65, 49.87), 'Wiesbaden': (8.24, 50.12)},
+    'han': {'Hanover': (9.73, 52.37), 'Goettingen': (9.93, 51.53), 'Celle': (10.08, 52.62), 'Osnabrueck': (8.05, 52.28)}, 'brm': {'Bremen': (8.8, 53.08), 'Stade': (9.47, 53.6), 'Lueneburg': (10.41, 53.25), 'Verden': (9.23, 52.92)},
+    'bav': {'Munich': (11.58, 48.14), 'Landshut': (12.15, 48.54), 'Rosenheim': (12.13, 47.86)}, 'aug': {'Augsburg': (10.88, 48.37), 'Kempten': (10.32, 47.73)}, 'obp': {'Regensburg': (12.1, 49.05), 'Nuremberg': (11.08, 49.45), 'Amberg': (11.86, 49.44)},
+    'wur': {'Stuttgart': (9.18, 48.78), 'Heilbronn': (9.22, 49.14), 'Hall': (9.74, 49.11)}, 'osw': {'Tuebingen': (9.06, 48.52), 'Rottweil': (8.62, 48.17), 'Ravensburg': (9.61, 47.78)},
     'spa': {'Madrid': (-3.7, 40.42)}, 'man': {'Toledo': (-4.02, 39.87), 'Cuenca': (-2.14, 40.07), 'Ciudad Real': (-3.93, 38.99)}, 'ocs': {'Burgos': (-3.7, 42.34), 'Valladolid': (-4.72, 41.65)},
     'leo': {'Leon': (-5.57, 42.6), 'Salamanca': (-5.66, 40.97)}, 'nav': {'Bilbao': (-2.93, 43.2), 'Pamplona': (-1.64, 42.82)}, 'and': {'Seville': (-5.98, 37.39), 'Cordoba': (-4.78, 37.88)},
     'grn': {'Granada': (-3.6, 37.18), 'Murcia': (-1.13, 37.99)}, 'gal': {'Santiago': (-8.54, 42.88)}, 'asu': {'Oviedo': (-5.85, 43.36)},

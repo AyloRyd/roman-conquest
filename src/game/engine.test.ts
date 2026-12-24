@@ -12,7 +12,7 @@ const tap = (region: RegionId): Action => ({ type: 'tap', region });
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'lim', 'nmd', 'pic', 'loi', 'poi', 'lan', 'prv', 'lyo', 'dau', 'bre', 'gui', 'blg', 'lux', 'rhl', 'als', 'lor', 'bur', 'frc', 'pie', 'ita']);
+    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'lim', 'nmd', 'pic', 'loi', 'poi', 'lan', 'prv', 'lyo', 'dau', 'bre', 'gui', 'blg', 'lux', 'rhl', 'pfz', 'als', 'lor', 'bur', 'frc', 'pie', 'ita']);
     expect(s.reserve).toBe(Math.floor(income(s)));
   });
 
@@ -338,7 +338,7 @@ describe('провинции и государства', () => {
 
   it('партия на 116 землях: новые провинции достаются хозяину старой земли, десант в море доплывает', () => {
     const old = structuredClone(newGame(1));
-    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'], ill: ['cro', 'slv'] };
+    const split: Partial<Record<RegionId, RegionId[]>> = { rus: ['smo', 'yar', 'krs', 'tam'], ppl: ['poz', 'bia'], hun: ['zad', 'zat', 'ban'], egy: ['meg', 'ueg'], ocs: ['leo', 'nav'], ned: ['fri'], mid: ['ean'], ill: ['cro', 'slv'], rhl: ['pfz'], wes: ['hes'], wur: ['osw'], han: ['brm'], bav: ['aug', 'obp'] };
     for (const [parent, parts] of Object.entries(split) as [RegionId, RegionId[]][]) {
       old.regions[parent] = { owner: 'R', troops: 7 };
       for (const id of parts) delete (old.regions as Partial<GameState['regions']>)[id];

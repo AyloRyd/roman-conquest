@@ -18,11 +18,10 @@ const rects = (list: ReturnType<typeof posts>): Rect[] =>
     return { left: -half, right: half, top: -7, bottom: 7 };
   });
 /** Сколько площади ярлыков спрятано под соседями, доля от всей. */
-function hidden(scale: number, size: typeof DESKTOP) {
-  const list = posts(game(), false);
+function hidden(scale: number, size: typeof DESKTOP, list = posts(game(), false), bigger = 1) {
   const boxes = rects(list);
-  const spread = new Spread(list, boxes, (s) => labelScale(s, size));
-  const k = labelScale(scale, size);
+  const spread = new Spread(list, boxes, (s) => labelScale(s, size) * bigger);
+  const k = labelScale(scale, size) * bigger;
   const at = list.map(({ x, y }, i) => {
     const [dx, dy] = spread.at(i, scale);
     const b = boxes[i];
@@ -152,7 +151,11 @@ describe('ярлыки войск', () => {
   });
 
   it('ярлыки почти не закрывают друг друга', () => {
-    expect(hidden(overviewScale(DESKTOP), DESKTOP)).toBeLessThan(0.02);
+    // издалека видны метки краёв, а ярлыки провинций — с того приближения, на котором края раскрываются
+    for (const size of [DESKTOP, PHONE]) {
+      expect(hidden(overviewScale(size), size, groupPosts(game()), 1.25)).toBeLessThan(0.01);
+      expect(hidden(groupScale(size) * 0.94, size)).toBeLessThan(0.01);
+    }
     expect(hidden(2, DESKTOP)).toBeLessThan(0.01);
     expect(hidden(390 / 700, PHONE)).toBeLessThan(0.08);
   });
