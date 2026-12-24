@@ -26,15 +26,12 @@
     opacity: 0;
   }
 }
-.letter .valance {
-  filter: none;
-}
 .letter > header {
   flex: none;
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 34px 24px 14px;
+  padding: 22px 24px 14px;
 }
 .letter .portrait {
   --size: 72px;

@@ -14,9 +14,9 @@ export interface Group {
 const of = (...states: string[]) => states.flatMap((state) => STATES[state].parts);
 const RUSSIA: Omit<Group, 'minor'>[] = [
   { name: 'Прибалтика и Беларусь', at: [645, 385], lands: ['est', 'ost', 'kur', 'lit', 'zmu', 'bel', 'grd', 'pol', 'vit', 'mog'] },
-  { name: 'Украина', at: [745, 497], lands: ['ukr', 'vln', 'pod', 'lev', 'chg', 'slo', 'stb', 'nov', 'kry', 'ekt'] },
+  { name: 'Украина', at: [745, 497], lands: ['ukr', 'chk', 'vln', 'riv', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'dnc', 'nov', 'nik', 'hrs', 'kir', 'kry', 'ekt', 'zap'] },
   { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'niz', 'srt', 'ast', 'ura', 'orb', 'sib'] },
-  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'kub', 'gru'] },
+  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'vgd', 'kub', 'gru'] },
 ];
 const OTTOMANS: Omit<Group, 'minor'>[] = [
   { name: 'Балканы', at: [612, 668], lands: ['bul', 'rum', 'dob', 'gre', 'ser', 'kos', 'mac', 'bos', 'hrz', 'alb', 'mng', 'wal', 'olt', 'mol', 'bes'] },

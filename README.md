@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.2.1**
+**Version 2.3.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -15,7 +15,7 @@ On a zoomed-out map the armies are added up into one label per large region (`sr
 zoom in or tap the label and it flies apart into provinces. A region split between enemies gets a label for each side, on the part it holds. The small German, Italian and Swiss armies show up only close by.
 The game itself is in Russian.
 
-210 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+236 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Florence, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
@@ -31,7 +31,7 @@ the blocs of the Third Coalition. You can only attack a side you are at war with
 a six-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman.
 A peace offer is drawn on a map of the enemy country: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back, and a land can be lent to an allied power, recruits included.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
-Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows friends and enemies, and a tap there picks a whole country instead of one province.
+Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows your friends and enemies, and a tap there picks a whole country instead of one province and repaints the map with that country's own friends and enemies.
 
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 14 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from

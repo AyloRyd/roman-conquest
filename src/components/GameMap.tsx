@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { FACTIONS, REGIONS, WINTER_LANDS } from '../game/data';
 import { assault, isWinter, lands, me, party, routes, scenario, seaRoutes } from '../game/engine';
-import { atWar, sideOf } from '../game/diplomacy';
+import { atWar, sideName, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { atSea, groupPosts, posts } from '../map/armies';
@@ -30,7 +30,7 @@ const wakes = (game: GameState): Line[] =>
   (game.landings ?? []).map((l) => ({ points: [...new Set([l.from, l.sea[0]])].map((id): readonly [number, number] => REGIONS[id].pos).concat([atSea(l)]), color: FACTIONS[l.owner].dark }));
 
 /** Всё, что видно на карте в этой партии. `diplomacy` — чьими глазами раскрашен режим отношений; null — обычная карта. */
-function sceneOf(game: GameState, bare: boolean, diplomacy: FactionId | null, country: Side | null): Scene {
+function sceneOf(game: GameState, bare: boolean, diplomacy: Side | null, country: Side | null): Scene {
   return {
     ground: groundOps(game, diplomacy),
     lit: !diplomacy ? litOps(game) : country ? countryOps(game, diplomacy, country) : [],
@@ -65,7 +65,9 @@ interface Props {
 }
 
 export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, diplo, onToggleDiplo, country, inset }: Props) {
-  const diplomacy = diplo ? (viewer ?? 'R') : null;
+  // выбрали страну — карта показывает её союзников и врагов, а не мои
+  const mine = viewer ?? 'R';
+  const diplomacy = diplo ? (country ?? mine) : null;
   const box = useRef<HTMLDivElement>(null);
   const scene = useMemo(() => sceneOf(game, bare, diplomacy, country), [game, bare, diplomacy, country]);
   const map = useMapView(box, scene, scenario(game).view, inset, (id) => !bare && onTap(id));
@@ -77,7 +79,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, di
 
       {!bare && diplomacy && (
         <ul className="stance-key">
-          <li><i style={{ background: STANCE.me }} />ты</li>
+          <li><i style={{ background: STANCE.me }} />{diplomacy === mine ? 'ты' : sideName(diplomacy)}</li>
           <li><i style={{ background: STANCE.ally }} />союзники</li>
           <li><i style={{ background: STANCE.war }} />враги</li>
           <li><i style={{ background: STANCE.peace }} />мир</li>

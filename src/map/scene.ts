@@ -2,7 +2,7 @@ import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
 import { lands, me, party, routes, unionOf } from '../game/engine';
 import { allied, atWar, landsOf, sideOf } from '../game/diplomacy';
-import type { FactionId, GameState, RegionId, Side } from '../game/types';
+import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
 
 /** Одно действие художника: залить и обвести контуры. Ширина и штрихи — в «перьях» (см. penOf). */
@@ -48,7 +48,7 @@ const LAKES: Op = { paths: ['lakes'], fill: '#a9cbe0', stroke: '#4a3a1a', width:
 /** Пунктир между провинциями одного государства. */
 const inner = (state: string): Op => ({ paths: ['in:' + state], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
 
-function brushes(game: GameState, diplomacy: FactionId | null) {
+function brushes(game: GameState, diplomacy: Side | null) {
   const active = new Set(lands(game));
   const united = (id: RegionId) => {
     const union = unionOf(id);
@@ -67,7 +67,7 @@ function brushes(game: GameState, diplomacy: FactionId | null) {
 }
 
 /** Море, суша и земли со всеми границами. */
-export function groundOps(game: GameState, diplomacy: FactionId | null): Op[] {
+export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
   const { color, land, hatch } = brushes(game, diplomacy);
   return [
     { paths: ['land'], fill: GROUND },
@@ -115,7 +115,7 @@ export function litOps(game: GameState): Op[] {
 }
 
 /** Выбранная страна: общий контур вокруг всех её земель. */
-export function countryOps(game: GameState, diplomacy: FactionId, side: Side): Op[] {
+export function countryOps(game: GameState, diplomacy: Side, side: Side): Op[] {
   const { land, hatch } = brushes(game, diplomacy);
   const own = landsOf(game, side);
   const states = Object.keys(STATES).filter((state) => MAP.inner[state] && STATES[state].parts.some((id) => own.includes(id)));

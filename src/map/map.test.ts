@@ -6,6 +6,8 @@ import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView
 import { GROUPS } from './groups';
 import { type Rect, Spread } from './labels';
 import { groundOps } from './scene';
+import { STANCE } from '../components/Diplomacy';
+import type { RegionId, Side } from '../game/types';
 
 const DESKTOP = { w: 1051, h: 824 };
 const PHONE = { w: 390, h: 527 };
@@ -197,4 +199,11 @@ describe('плитки', () => {
     const changed = [...now].filter((op) => !was.has(op)).flatMap((op) => (JSON.parse(op) as { paths: string[] }).paths);
     expect(new Set(changed)).toEqual(new Set(['lyo']));
   });
+});
+
+it('карта отношений смотрит глазами выбранной страны: она синяя, её союзники зелёные, враги красные', () => {
+  const s = newGame(1);
+  const fill = (as: Side, id: RegionId) => groundOps(s, as).findLast((op) => op.paths[0] === id && op.fill && op.fill !== 'hatch')!.fill;
+  expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('R', id))).toEqual([STANCE.me, STANCE.war, STANCE.war, STANCE.peace]);
+  expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('AUT', id))).toEqual([STANCE.war, STANCE.me, STANCE.ally, STANCE.peace]);
 });

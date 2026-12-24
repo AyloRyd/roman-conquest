@@ -255,9 +255,9 @@ export function Offers({ offers, names, onAnswer }: { offers: Offer[]; names: Pa
   ));
 }
 
-/** Цвета режима «Дипломатия»: кто мне кто. */
+/** Цвета режима «Дипломатия»: кто кому кто. Смотрим глазами любой страны, не только своей. */
 export const STANCE = { me: '#3d68d8', ally: '#43a06a', war: '#d0464d', peace: '#b3aea3' };
-export const stance = (game: GameState, viewer: FactionId, id: RegionId): keyof typeof STANCE => {
+export const stance = (game: GameState, viewer: Side, id: RegionId): keyof typeof STANCE => {
   const side = sideOf(game, id);
   return side === viewer ? 'me' : allied(game, viewer, side) ? 'ally' : (relation(game, viewer, side) as 'war' | 'peace');
 };

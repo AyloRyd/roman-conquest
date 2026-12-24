@@ -41,7 +41,6 @@ export function Modal({ title, text, sections, button, disabled, roomy, onOk, ex
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={plain(title)}>
       <div className={sections ? 'letter wide' : roomy ? 'letter roomy' : 'letter'}>
-        <div className="valance" />
         <header>
           <Face side={face} />
           <h2>{plain(title)}</h2>

@@ -117,7 +117,7 @@ describe('мир и перемирие', () => {
     capital.regions.aut.owner = 'R';
     expect(peaceAnswer(capital, 'AUT', 'R').yes).toBe(true);
     const lands = newGame(1);
-    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'ban', 'svk', 'ven', 'tir'], 1);
+    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'uzh', 'suc', 'ban', 'svk', 'ven', 'tir'], 1);
     expect(peaceAnswer(lands, 'AUT', 'R').yes).toBe(true);
     const weak = newGame(1);
     weak.regions.fra.troops = 900;

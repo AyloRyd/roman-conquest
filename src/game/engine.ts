@@ -5,14 +5,22 @@ import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAns
 import type { Deed } from './diplomacy';
 import type { Action, FactionId, GameState, Landing, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
-/** Копия партии, которую можно менять. Земель почти двести, поэтому их копируем напрямую: structuredClone втрое медленнее. */
+/** Копия простых данных. В партии только они: числа, строки, списки и таблицы, а structuredClone на них в разы медленнее. */
+function clone<T>(x: T): T {
+  if (typeof x !== 'object' || x === null) return x;
+  if (Array.isArray(x)) return x.map(clone) as T;
+  const out = {} as Record<string, unknown>;
+  for (const key in x) out[key] = clone(x[key]);
+  return out as T;
+}
+/** Копия партии, которую можно менять. */
 function copy({ regions, ...rest }: GameState): GameState {
   const lands = { ...regions };
   for (const id of REGION_IDS) {
     const { owner, troops } = regions[id];
     lands[id] = { owner, troops };
   }
-  return { ...structuredClone(rest), regions: lands };
+  return { ...clone(rest), regions: lands };
 }
 
 /* ---------- чтение состояния ---------- */
@@ -67,20 +75,26 @@ export function routes(s: GameState, from: RegionId, f: FactionId = s.regions[fr
     if (!host) known.set(side, (host = { own: side === f, pass: side === f || canPass(s, f, side), ally: side === f || allied(s, f, side), open: atWar(s, f, side) }));
     return host;
   };
-  let wave = [...found.keys()].filter((id) => look(id).pass).map((id) => [id]);
-  if (!wave.length) return found;
-  const crossed = new Set<RegionId>([from, ...wave.flat()]);
+  // вместе с путём помним, шёл ли он через свою землю
+  let wave: { path: RegionId[]; own: boolean }[] = [];
+  const crossed = new Set<RegionId>([from]);
+  for (const id of found.keys()) {
+    const host = look(id);
+    if (!host.pass) continue;
+    wave.push({ path: [id], own: host.own });
+    crossed.add(id);
+  }
   for (let step = 0; step < B.passageSteps && wave.length; step++) {
-    const next: RegionId[][] = [];
-    for (const path of wave) {
-      const own = path.some((x) => look(x).own);
+    const last = step === B.passageSteps - 1;
+    const next: typeof wave = [];
+    for (const { path, own } of wave) {
       for (const id of neighbors(s, path[path.length - 1])) {
         if (crossed.has(id)) continue;
         const host = look(id);
         if (host.pass) {
           crossed.add(id);
           if (!found.has(id) && host.ally) found.set(id, path);
-          next.push([...path, id]);
+          if (!last) next.push({ path: [...path, id], own: own || host.own });
         } else if (!found.has(id) && host.open && !own) found.set(id, path);
       }
     }
@@ -1368,6 +1382,9 @@ const PARENT: Record<string, string> = {
   mng: 'alb', olt: 'wal', bes: 'mol', brs: 'ott', izm: 'ott', krm: 'ana', trb: 'ana', diy: 'arm', mos: 'mes', bsr: 'mes', has: 'mes', meg: 'egy',
   ueg: 'egy', lib: 'egy', sin: 'egy', cro: 'ill', slv: 'ill', pfz: 'rhl', hes: 'wes', osw: 'wur', brm: 'han', aug: 'bav', obp: 'bav',
   gsc: 'gui', tls: 'lan', rou: 'lan', rge: 'lan', shm: 'lor', enk: 'brb', luz: 'sax', bol: 'ita', oen: 'aut', prg: 'boh', sch: 'jut',
+  // раздел 210 земель на 236: Украина по областям, Скандинавия, середина России
+  chk: 'ukr', riv: 'vln', zhi: 'vln', vin: 'pod', sum: 'chg', bgd: 'slo', dnc: 'ekt', zap: 'ekt', nik: 'nov', hrs: 'nov', kir: 'nov', ter: 'ega', sta: 'ega',
+  suc: 'buk', uzh: 'zat', tve: 'yar', ryz: 'tam', vgd: 'don', sma: 'got', skn: 'got', jmt: 'nrl', nbt: 'nrl', tav: 'fin', vas: 'oul', lap: 'oul', nno: 'tro',
 };
 
 /** Старые партии (сохранение или комната на сервере) на новой карте: новые провинции достаются хозяину старой земли. */

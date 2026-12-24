@@ -1,4 +1,4 @@
-"""Province borders inside Russia, Turkey and Mesopotamia follow today's regions: those keep to rivers, watersheds and the
+"""Province borders inside Russia, Ukraine, Scandinavia, Turkey and Mesopotamia follow today's regions: those keep to rivers, watersheds and the
 old governorates, so they look natural. The outline of the whole area, its coasts and state borders stay as they are."""
 import json
 import shapely
@@ -7,14 +7,16 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from lines import ragged
 
-RU, UA, TR, IQ, SY = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria'
+RU, UA, TR, IQ, SY, SE, FI, NO = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria', 'Sweden', 'Finland', 'Norway'
 # {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
 RUSSIA = {
     'rus': {RU: ['Moskva', 'Moskovskaya']},
     'smo': {RU: ['Smolensk', 'Bryansk', 'Kaluga']},
     'krs': {RU: ['Tula', 'Orel', 'Kursk', 'Lipetsk']},
-    'tam': {RU: ['Tambov', "Ryazan'", 'Voronezh']},
-    'yar': {RU: ["Tver'", "Yaroslavl'", 'Vladimir', 'Ivanovo', 'Kostroma']},
+    'tam': {RU: ['Tambov', 'Voronezh']},
+    'ryz': {RU: ["Ryazan'"]},
+    'yar': {RU: ["Yaroslavl'", 'Vladimir', 'Ivanovo', 'Kostroma']},
+    'tve': {RU: ["Tver'"]},
     'spb': {RU: ['Leningrad', 'City of St. Petersburg']},
     'psk': {RU: ['Pskov']},
     'nvg': {RU: ['Novgorod']},
@@ -26,7 +28,8 @@ RUSSIA = {
     'vol': {RU: ['Kirov', 'Tatarstan', 'Mariy-El', 'Udmurt', 'Chuvash', "Ul'yanovsk"]},
     'srt': {RU: ['Saratov', 'Samara', 'Penza'], 'Kazakhstan': ['West Kazakhstan']},
     'ast': {RU: ["Astrakhan'", 'Kalmyk'], 'Kazakhstan': ['Atyrau', 'Mangghystau']},
-    'don': {RU: ['Rostov', 'Volgograd']},
+    'don': {RU: ['Rostov']},
+    'vgd': {RU: ['Volgograd']},
     'kub': {RU: ['Krasnodar', 'Adygey', "Stavropol'", 'Karachay-Cherkess', 'Kabardin-Balkar', 'North Ossetia', 'Ingush', 'Chechnya', 'Dagestan'], 'Azerbaijan': None},
     'gru': {'Georgia': None, 'Armenia': None},
     'ura': {RU: ["Perm'", 'Sverdlovsk']},
@@ -34,15 +37,35 @@ RUSSIA = {
     'sib': {RU: ['Yamal-Nenets', 'Khanty-Mansiy', "Tyumen'", 'Kurgan', 'Omsk', 'Tomsk', 'Novosibirsk', 'Krasnoyarsk', 'Altay', 'Gorno-Altay', 'Kemerovo', 'Khakass', 'Tuva', 'Irkutsk', 'Buryat',
                  'Chita', 'Sakha (Yakutia)', 'Amur', 'Khabarovsk', "Primor'ye", 'Yevrey', 'Maga Buryatdan', 'Chukchi Autonomous Okrug', 'Kamchatka', 'Sakhalin'],
             'Kazakhstan': ['North Kazakhstan', 'Aqmola', 'Pavlodar', 'East Kazakhstan']},
-    'ukr': {UA: ['Kiev', 'Kiev City', 'Cherkasy']},
-    'vln': {UA: ['Volyn', 'Rivne', 'Zhytomyr']},
-    'pod': {UA: ["Khmel'nyts'kyy", 'Vinnytsya', "Ternopil'"]},
+    'bgd': {RU: ['Belgorod']},
+    # Ukraine by its oblasts, the Austrian ones too; Bessarabia is today's Moldova
+    'ukr': {UA: ['Kiev', 'Kiev City']},
+    'chk': {UA: ['Cherkasy']},
+    'vln': {UA: ['Volyn']},
+    'riv': {UA: ['Rivne']},
+    'zhi': {UA: ['Zhytomyr']},
+    'pod': {UA: ["Khmel'nyts'kyy"]},
+    'vin': {UA: ['Vinnytsya']},
     'lev': {UA: ['Poltava']},
-    'chg': {UA: ['Chernihiv', 'Sumy']},
-    'slo': {UA: ['Kharkiv'], RU: ['Belgorod']},
+    'chg': {UA: ['Chernihiv']},
+    'sum': {UA: ['Sumy']},
+    'slo': {UA: ['Kharkiv']},
     'stb': {UA: ["Luhans'k"]},
-    'nov': {UA: ['Odessa', 'Mykolayiv', 'Kirovohrad', 'Kherson'], 'Moldova': None},
-    'ekt': {UA: ["Dnipropetrovs'k", 'Zaporizhzhya', "Donets'k"]},
+    'dnc': {UA: ["Donets'k"]},
+    'ekt': {UA: ["Dnipropetrovs'k"]},
+    'zap': {UA: ['Zaporizhzhya']},
+    'kir': {UA: ['Kirovohrad']},
+    'nik': {UA: ['Mykolayiv']},
+    'hrs': {UA: ['Kherson']},
+    'nov': {UA: ['Odessa']},
+    'ega': {UA: ["L'viv"]},
+    'ter': {UA: ["Ternopil'"]},
+    'sta': {UA: ["Ivano-Frankivs'k"]},
+    'buk': {UA: ['Chernivtsi']},
+    'suc': {'Romania': ['Suceava']},
+    'uzh': {UA: ['Transcarpathia']},
+    'zat': {'Hungary': None, 'Slovakia': None, 'Romania': None},
+    'bes': {'Moldova': None},
     'kry': {RU: ['Crimea', 'Sevastopol'], UA: ['Crimea', 'Sevastopol']},
     'bel': {'Belarus': ['Minsk', 'City of Minsk']},
     'grd': {'Belarus': ['Grodno']},
@@ -51,6 +74,27 @@ RUSSIA = {
     'mog': {'Belarus': ['Mogilev', 'Gomel']},
     'lit': {'Lithuania': ['Vilniaus', 'Utenos', 'Panevezio', 'Kauno', 'Alytaus', 'Marijampoles']},
     'zmu': {'Lithuania': ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']},
+}
+NORTH = {
+    'swe': {SE: ['Stockholm', 'Uppsala', 'Södermanland']},
+    'sve': {SE: ['Värmland', 'Orebro', 'Västmanland', 'Dalarna']},
+    'got': {SE: ['Västra Götaland', 'Halland']},
+    'sma': {SE: ['Jönköping', 'Kronoberg', 'Kalmar', 'Östergötland', 'Gotland']},
+    'skn': {SE: ['Skåne', 'Blekinge']},
+    'jmt': {SE: ['Jämtland', 'Västernorrland', 'Gävleborg']},
+    'nrl': {SE: ['Västerbotten']},
+    'nbt': {SE: ['Norrbotten']},
+    'fin': {FI: ['Finland Proper', 'Satakunta']},
+    'hel': {FI: ['Uusimaa', 'Kymenlaakso']},
+    'tav': {FI: ['Pirkanmaa', 'Tavastia Proper', 'Päijät-Häme']},
+    'vas': {FI: ['Ostrobothnia', 'Southern Ostrobothnia', 'Central Ostrobothnia', 'Central Finland']},
+    'sav': {FI: ['Northern Savonia', 'Southern Savonia', 'North Karelia', 'South Karelia']},
+    'oul': {FI: ['Northern Ostrobothnia', 'Kainuu']},
+    'lap': {FI: ['Lapland']},
+}
+NORWAY = {
+    'tro': {NO: ['Nord-Trøndelag', 'Sør-Trøndelag', 'Møre og Romsdal']},
+    'nno': {NO: ['Nordland', 'Troms', 'Finnmark']},
 }
 EAST = {
     'brs': {TR: ['Bursa', 'Bilecik', 'Balikesir', 'Çanakkale', 'Sakarya', 'Kocaeli', 'Yalova', 'Düzce', 'Bolu', 'Eskisehir', 'Kütahya']},
@@ -99,9 +143,14 @@ def share(geo, group, regions):
     parts = {k: [] for k in group}
     big = []
     for k in group:
-        for p in polygons(geo[k]):
-            # islands and enclaves do not change hands
-            (parts[k] if p.area < 0.25 or k == 'krm' and p.bounds[3] < 35.9 else big).append(p)
+        # a province that is new here has no land yet
+        for p in polygons(geo.get(k, Polygon())):
+            if p.area < 0.25 or k == 'krm' and p.bounds[3] < 35.9:
+                # islands and enclaves stay whole; they leave their province only for the new one they lie in
+                fresh = [j for j in group if j not in geo and units[j].intersection(p).area > p.area / 2]
+                parts[fresh[0] if fresh else k].append(p)
+            else:
+                big.append(p)
     for whole in polygons(unary_union([p.buffer(0.004, join_style=2) for p in big])):
         rest, mine = whole, {k: [] for k in group}
         # what lies beyond these regions (old coasts, old state borders) goes to the nearest one
@@ -142,6 +191,6 @@ def redraw(geo, folder):
         p = f['properties']
         if f['geometry']:
             regions.setdefault((p['admin'], p['name']), []).append(shape(f['geometry']).buffer(0))
-    for group in (RUSSIA, EAST):
+    for group in (RUSSIA, NORTH, NORWAY, EAST):
         geo = {**geo, **share(geo, group, regions)}
     return geo
