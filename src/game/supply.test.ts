@@ -64,7 +64,7 @@ describe('снабжение', () => {
     const own = Math.ceil(REGIONS.mor.income);
     expect(own).toBeLessThan(draftCap('mor'));
     expect(draftRoom(s, 'mor')).toBe(own);
-    expect(play(s, { type: 'tap', region: 'mor' }, { type: 'tap', region: 'mor' }).regions.mor.troops).toBe(20 + own);
+    expect(play(s, { type: 'recruit', region: 'mor' }, { type: 'recruit', region: 'mor' }).regions.mor.troops).toBe(20 + own);
     expect(draftRoom(s, 'orl')).toBe(draftCap('orl'));
   });
 

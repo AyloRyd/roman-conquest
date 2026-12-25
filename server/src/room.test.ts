@@ -269,6 +269,8 @@ describe('дипломатия', () => {
     expect(ok(act(r, A, { type: 'amount', amount: 7 })).game!.step).toBe(7);
     for (const amount of [0, -3, 1.5, '7', null]) expect(act(r, A, { type: 'amount', amount })).toBe('Так ходить нельзя');
     expect(act(r, A, { type: 'share', share: 'quarter' })).toBe('Так ходить нельзя');
+    expect(ok(act(r, A, { type: 'recruit', region: 'fra' })).game!.regions.fra.troops).toBe(r.game!.regions.fra.troops + 1);
+    expect(act(r, A, { type: 'recruit', region: 'xxx' })).toBe('Так ходить нельзя');
     expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'ESP' })).game!.regions.lyo.owner).toBe('ESP');
     expect(ok(act(r, A, { type: 'lend', region: 'lyo', to: 'GBR' })).game!.regions.lyo.owner).toBe('R');
     expect(ok(act(r, A, { type: 'stand', region: 'lyo' })).game!.stand).toEqual({ lyo: 'R' });

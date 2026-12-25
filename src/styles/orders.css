@@ -252,6 +252,13 @@
   opacity: 0.4;
   cursor: default;
 }
+.recruit {
+  grid-column: 1 / -1;
+}
+/* боком высоты мало: кнопка появляется вместе с ползунком */
+.strip .recruit:disabled {
+  display: none;
+}
 .switches {
   grid-column: 1 / -1;
   display: flex;

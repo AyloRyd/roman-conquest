@@ -8,6 +8,7 @@ import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
+const recruit = (region: RegionId): Action => ({ type: 'recruit', region });
 
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
@@ -36,8 +37,13 @@ describe('правила', () => {
 
   it('рекруты ставятся только на свои земли', () => {
     const s = newGame(1);
-    expect(play(s, tap('spa')).reserve).toBe(s.reserve);
-    const after = play(s, tap('fra'));
+    expect(play(s, recruit('spa')).reserve).toBe(s.reserve);
+    // нажатие на карту только выбирает землю, второе снимает выбор
+    const chosen = play(s, tap('fra'));
+    expect([chosen.viewed, chosen.reserve, chosen.regions]).toEqual(['fra', s.reserve, s.regions]);
+    expect(play(chosen, tap('fra')).viewed).toBeNull();
+    expect(play(s, { type: 'mode', mode: 'march' }, recruit('fra')).regions).toEqual(s.regions);
+    const after = play(chosen, recruit('fra'));
     expect(after.reserve).toBe(s.reserve - 1);
     expect(after.regions.fra.troops).toBe(s.regions.fra.troops + 1);
   });
@@ -98,7 +104,7 @@ describe('правила', () => {
   });
 
   it('ползунок: ставит и отправляет ровно столько, сколько выбрано', () => {
-    let s = play(newGame(1), { type: 'amount', amount: 3 }, tap('pie'));
+    let s = play(newGame(1), { type: 'amount', amount: 3 }, recruit('pie'));
     expect(s.regions.pie.troops).toBe(newGame(1).regions.pie.troops + 3);
     s = play(s, { type: 'mode', mode: 'march' }, tap('pic'), { type: 'amount', amount: 4 });
     expect(marchSize(s, 'pic')).toBe(4);
@@ -124,12 +130,12 @@ describe('правила', () => {
   it('за ход провинция даёт рекрутов по населению', () => {
     let s = newGame(1);
     s.reserve = 60;
-    s = play(s, { type: 'amount', amount: 'all' }, tap('als'));
+    s = play(s, { type: 'amount', amount: 'all' }, recruit('als'));
     // в Эльзасе 700 тысяч жителей: 70 тысяч рекрутов, а не 600
     expect([s.regions.als.troops, s.reserve]).toEqual([5 + 7, 53]);
-    s = play(s, tap('als'));
+    s = play(s, recruit('als'));
     expect([s.reserve, s.notice?.text]).toEqual([53, expect.stringContaining('больше 70 тыс.')]);
-    s = play(s, tap('fra'));
+    s = play(s, recruit('fra'));
     expect(s.reserve).toBe(53 - draftCap('fra'));
     expect(draftRoom(play(s, { type: 'endTurn' }), 'als')).toBe(7);
   });
@@ -139,7 +145,7 @@ describe('правила', () => {
     s.reserve = 9;
     for (const id of ['lib', 'sin'] as RegionId[]) {
       expect(REGIONS[id].income).toBe(0);
-      const after = play(s, tap(id));
+      const after = play(s, recruit(id));
       expect([after.reserve, after.regions[id].troops, after.notice?.text]).toEqual([9, 0, expect.stringContaining('набирать некого')]);
     }
     expect(play(s, { type: 'mode', mode: 'march' }, tap('egy'), tap('sin')).regions.sin.troops).toBe(15);
@@ -311,7 +317,7 @@ function egyptBot(seed: number) {
     const front = ownedBy(s, 'R')
       .filter((id) => foes(id).length)
       .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
-    if (s.reserve > 0 && front[0]) act(tap(front[0]));
+    if (s.reserve > 0 && front[0]) act(recruit(front[0]));
     act({ type: 'mode', mode: 'march' });
     for (const id of ownedBy(s, 'R')) {
       if (s.over || !canMarch(s, id)) continue;
@@ -349,8 +355,8 @@ describe('игра на нескольких', () => {
 
   it('ходящий распоряжается только своими землями', () => {
     const gbr = play(duel(), { type: 'endTurn' });
-    expect(play(gbr, tap('fra')).regions.fra.troops).toBe(gbr.regions.fra.troops);
-    expect(play(gbr, tap('gbr')).regions.gbr.troops).toBe(gbr.regions.gbr.troops + 1);
+    expect(play(gbr, recruit('fra')).regions.fra.troops).toBe(gbr.regions.fra.troops);
+    expect(play(gbr, recruit('gbr')).regions.gbr.troops).toBe(gbr.regions.gbr.troops + 1);
   });
 
   it('компьютер не ходит за державу игрока', () => {

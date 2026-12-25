@@ -87,6 +87,7 @@ function move(game: GameState, action: unknown): Action | null {
   if (!action || typeof action !== 'object') return null;
   const a = action as Record<string, unknown>;
   if (a.type === 'tap' && REGION_IDS.includes(a.region as RegionId)) return { type: 'tap', region: a.region as RegionId };
+  if (a.type === 'recruit' && REGION_IDS.includes(a.region as RegionId)) return { type: 'recruit', region: a.region as RegionId };
   if (a.type === 'mode' && (a.mode === 'deploy' || a.mode === 'march')) return { type: 'mode', mode: a.mode };
   if (a.type === 'cycleAmount' || a.type === 'endTurn' || a.type === 'deselect') return { type: a.type };
   if (a.type === 'amount' && (a.amount === 'all' || (Number.isInteger(a.amount) && (a.amount as number) > 0))) return { type: 'amount', amount: a.amount as number | 'all' };

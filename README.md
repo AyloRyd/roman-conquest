@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.5.1**
+**Version 2.6.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -23,7 +23,7 @@ recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Aust
 
 Several provinces can strike one target together: switch on "Несколько провинций" (several provinces), mark your lands, then tap the enemy one. An army marches through at most one province, its own or an ally's, in a single move.
 A game opens with the armies where they stood in 1803, on the borders, in the capitals and in a few big cities; the other provinces are empty and carry no label. Every soldier may leave a province, but an enemy takes an empty one without a fight.
-A slider sets how many recruits one tap places and how many soldiers march, in steps of 10,000. How many recruits a province can raise in a turn depends on its population.
+To raise recruits, tap your province, set the number with the slider and press "Рекрутировать" (recruit); a tap on the map alone hires no one. The same slider sets how many soldiers march, in steps of 10,000. How many recruits a province can raise in a turn depends on its population.
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 

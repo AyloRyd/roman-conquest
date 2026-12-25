@@ -650,33 +650,36 @@ function storm(s: GameState, to: RegionId, from: RegionId[], fleet: Landing[]) {
   else Object.assign(s, { selected: null, viewed: null });
 }
 
+/** Сколько рекрутов встанет в эту землю по кнопке: столько, сколько на ползунке, но не больше, чем она даст. */
+export const recruits = (s: GameState, id: RegionId) => Math.min(s.step === 'all' ? s.reserve : s.step, s.reserve, draftRoom(s, id));
+
+function recruit(s: GameState, id: RegionId) {
+  if (s.mode !== 'deploy' || !lands(s).includes(id) || s.regions[id].owner !== me(s)) return;
+  s.viewed = id;
+  if (s.reserve <= 0) return notify(s, 'Резерв пуст — переходи в «Поход»');
+  const n = recruits(s, id);
+  if (!n) {
+    if (!draftCap(id)) return notify(s, `«${REGIONS[id].name}»: в пустыне набирать некого`);
+    if (besieged(s, id)) return notify(s, `«${REGIONS[id].name}» в окружении: больше ${men(draftCap(id, true))} за ход тут не набрать, подкрепления не дойдут`);
+    return notify(s, `«${REGIONS[id].name}»: больше ${men(draftCap(id))} за ход тут не набрать, население ${people(POPULATION[id])}`);
+  }
+  s.regions[id].troops += n;
+  (s.drafted ??= {})[id] = (s.drafted[id] ?? 0) + n;
+  s.reserve -= n;
+  if (s.reserve === 0) {
+    s.mode = 'march';
+    s.viewed = null;
+    notify(s, '⚔️ Рекруты на местах — в поход!', [10]);
+  }
+}
+
 function tap(s: GameState, id: RegionId) {
   if (!lands(s).includes(id)) return;
-  const region = s.regions[id];
-  const own = region.owner === me(s);
+  const own = s.regions[id].owner === me(s);
   s.aside = [];
 
-  if (s.mode === 'deploy') {
-    if (!own) return void (s.viewed = id);
-    if (s.reserve <= 0) return notify(s, 'Резерв пуст — переходи в «Поход»');
-    const n = Math.min(s.step === 'all' ? s.reserve : s.step, s.reserve, draftRoom(s, id));
-    if (!n) {
-      s.viewed = id;
-      if (!draftCap(id)) return notify(s, `«${REGIONS[id].name}»: в пустыне набирать некого`);
-      if (besieged(s, id)) return notify(s, `«${REGIONS[id].name}» в окружении: больше ${men(draftCap(id, true))} за ход тут не набрать, подкрепления не дойдут`);
-      return notify(s, `«${REGIONS[id].name}»: больше ${men(draftCap(id))} за ход тут не набрать, население ${people(POPULATION[id])}`);
-    }
-    region.troops += n;
-    (s.drafted ??= {})[id] = (s.drafted[id] ?? 0) + n;
-    s.reserve -= n;
-    s.viewed = id;
-    if (s.reserve === 0) {
-      s.mode = 'march';
-      s.viewed = null;
-      notify(s, '⚔️ Рекруты на местах — в поход!', [10]);
-    }
-    return;
-  }
+  // в наборе нажатие только выбирает землю, ещё одно снимает выбор: рекрутов ставит кнопка
+  if (s.mode === 'deploy') return void (s.viewed = s.viewed === id ? null : id);
 
   if (s.party) return gather(s, id);
   if (!s.selected) {
@@ -1328,6 +1331,9 @@ export function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'tap':
       tap(s, action.region);
+      break;
+    case 'recruit':
+      recruit(s, action.region);
       break;
     case 'deselect':
       Object.assign(s, { selected: null, viewed: null });

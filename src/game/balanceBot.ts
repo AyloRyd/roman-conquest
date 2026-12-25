@@ -60,7 +60,7 @@ function botGame(seed: number) {
     const guard = Math.min(s.reserve, threat + 3 - s.regions.fra.troops, draftRoom(s, 'fra'));
     if (guard > 0) {
       act({ type: 'amount', amount: guard });
-      act(tap('fra'));
+      act({ type: 'recruit', region: 'fra' });
     }
     if (s.reserve > 0) {
       act({ type: 'amount', amount: 'all' });
@@ -68,7 +68,7 @@ function botGame(seed: number) {
         .filter((id) => id !== 'fra' && foes(id).length)
         .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
       // сколько людей даст земля, зависит от населения: остаток идёт на следующую
-      for (const id of front.length ? front : (['fra'] as RegionId[])) if (s.reserve > 0) act(tap(id));
+      for (const id of front.length ? front : (['fra'] as RegionId[])) if (s.reserve > 0) act({ type: 'recruit', region: id });
     }
     act({ type: 'mode', mode: 'march' });
     for (const id of ownedBy(s, 'R')) {

@@ -424,13 +424,15 @@ export interface GameState {
 export type Action =
   | { type: 'new'; seed: number; scenario?: ScenarioId; players?: FactionId[] }
   | { type: 'tap'; region: RegionId }
+  /** Поставить рекрутов в свою землю: сколько — на ползунке. */
+  | { type: 'recruit'; region: RegionId }
   /** Нажатие на пустое место: снять выбор армии и просмотр земли. */
   | { type: 'deselect' }
   | { type: 'mode'; mode: Mode }
   | { type: 'cycleAmount' }
   /** Какая часть армии идёт в поход. */
   | { type: 'share'; share: MarchShare }
-  /** Ползунок: сколько рекрутов ставить за нажатие или сколько войск отправить. */
+  /** Ползунок: сколько рекрутов поставить или сколько войск отправить. */
   | { type: 'amount'; amount: DeployStep }
   | { type: 'endTurn' }
   | { type: 'declare' | 'ally' | 'break' | 'passage' | 'close'; side: Side }

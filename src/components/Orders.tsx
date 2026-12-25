@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { besieged, canMarch, force, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, standOrder, unionOf } from '../game/engine';
+import { besieged, canMarch, force, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
 import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
@@ -205,7 +205,7 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
   }
   return game.reserve > 0 ? (
     <Note title={`В резерве ${men(game.reserve)}`} icon="shako">
-      Нажимай на свои {f === 'R' ? 'синие ' : ''}земли, чтобы поставить туда рекрутов.
+      Нажми свою {f === 'R' ? 'синюю ' : ''}землю, выбери ползунком, сколько рекрутов туда поставить, и нажми «Рекрутировать».
     </Note>
   ) : (
     <Note title="Резерв пуст" icon="shako">
@@ -214,18 +214,22 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
   );
 }
 
-/** Ползунок количества: в наборе — сколько ставит одно нажатие, в походе — сколько выступит. Деление — один отряд, 10 тысяч. */
+/** Своя земля, выбранная в наборе: в неё пойдут рекруты. */
+const camped = (game: GameState) => (game.mode === 'deploy' && game.viewed && game.regions[game.viewed].owner === me(game) ? game.viewed : null);
+
+/** Ползунок количества: в наборе — сколько рекрутов встанет в выбранную землю, в походе — сколько выступит. Деление — один отряд, 10 тысяч. */
 function Amount({ game, off, dispatch }: { game: GameState; off: boolean; dispatch: Dispatch<Action> }) {
   const march = game.mode === 'march';
   const ids = marching(game);
-  const most = march ? ids.reduce((sum, id) => sum + ready(game, id), 0) : game.reserve;
+  const camp = camped(game);
+  const most = march ? ids.reduce((sum, id) => sum + ready(game, id), 0) : camp ? Math.min(game.reserve, draftRoom(game, camp)) : 0;
   const now = march ? ids.reduce((sum, id) => sum + marchSize(game, id), 0) : game.step === 'all' ? most : Math.min(game.step, most);
   const idle = off || !most;
   return (
     <label className="amount">
       <span>
-        {march ? 'Отправить' : 'За нажатие'}
-        <b>{idle ? (march ? 'выбери армию' : 'резерв пуст') : now === most ? `всех, ${men(most)}` : `${men(now)} из ${men(most)}`}</b>
+        {march ? 'Отправить' : 'Рекрутов'}
+        <b>{idle ? (march ? 'выбери армию' : !game.reserve ? 'резерв пуст' : camp ? 'здесь больше не набрать' : 'выбери свою землю') : march && now === most ? `всех, ${men(most)}` : `${men(now)} из ${men(most)}`}</b>
       </span>
       <input
         type="range"
@@ -234,7 +238,7 @@ function Amount({ game, off, dispatch }: { game: GameState; off: boolean; dispat
         step={1}
         value={idle ? 1 : now}
         disabled={idle || most < 2}
-        aria-label={march ? 'Сколько войск отправить' : 'Сколько рекрутов ставить за нажатие'}
+        aria-label={march ? 'Сколько войск отправить' : 'Сколько рекрутов поставить'}
         aria-valuetext={men(now)}
         style={{ '--fill': `${idle ? 0 : most < 2 ? 100 : ((now - 1) / (most - 1)) * 100}%` } as React.CSSProperties}
         onChange={(e) => dispatch({ type: 'amount', amount: +e.target.value >= most ? 'all' : +e.target.value })}
@@ -275,6 +279,8 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
   };
   const march = game.mode === 'march';
   const open = !!(game.viewed ?? game.selected);
+  const camp = off || diplo ? null : camped(game);
+  const fresh = camp ? recruits(game, camp) : 0;
   const fleets = !diplo && viewer && <Landings game={game} viewer={viewer} dispatch={dispatch} />;
   return (
     <section className="orders">
@@ -309,7 +315,12 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
             <Icon name="sword" /> Поход
           </button>
         </div>
-        <Amount game={game} off={off} dispatch={dispatch} />
+        <Amount game={game} off={off || (diplo && !march)} dispatch={dispatch} />
+        {!march && !diplo && !off && (
+          <button className="quiet recruit" disabled={!fresh} onClick={() => camp && dispatch({ type: 'recruit', region: camp })}>
+            <Icon name="shako" /> {fresh ? `Рекрутировать ${men(fresh)}` : 'Рекрутировать'}
+          </button>
+        )}
         {march && !diplo && !off && (
           <div className="switches">
             <button role="switch" aria-checked={!!game.party} onClick={() => dispatch({ type: 'party' })}>
