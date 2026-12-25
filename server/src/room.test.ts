@@ -221,6 +221,30 @@ describe('дипломатия', () => {
     expect(handle(after, B, { t: 'answer', offer, accept: true }, none, 1)).toBe('Предложение уже не действует');
   });
 
+  it('десант по сети: хозяин возвращает его или высаживает, чужой и выдуманный номер не проходит', () => {
+    let r = game();
+    r.game!.regions.nmd.troops = 40;
+    r.game!.regions.wsx.troops = 1;
+    r = ok(act(r, A, { type: 'mode', mode: 'march' }));
+    r = ok(act(ok(act(r, A, { type: 'tap', region: 'nmd' })), A, { type: 'tap', region: 'wsx' }));
+    const landing = r.game!.landings![0].id;
+    for (const type of ['land', 'recall']) for (const bad of ['1', null, undefined]) expect(act(r, A, { type, landing: bad })).toBe('Так ходить нельзя');
+    expect(ok(act(r, A, { type: 'recall', landing })).game!.regions.nmd.troops).toBe(40);
+    r = ok(act(r, A, { type: 'endTurn' }));
+    expect(act(r, A, { type: 'recall', landing })).toBe('Сейчас не твой ход');
+    expect(ok(act(r, B, { type: 'recall', landing })).game!.landings).toHaveLength(1);
+    r = ok(act(r, B, { type: 'endTurn' }));
+    expect(ok(act(r, A, { type: 'land', landing })).game!.regions.wsx.owner).toBe('R');
+  });
+
+  it('союз, разрыв и закрытие прохода доходят до игры, выдуманные дела — нет', () => {
+    const r = game();
+    expect(relation(ok(act(r, A, { type: 'break', side: 'ESP' })).game!, 'R', 'ESP')).toBe('peace');
+    expect(ok(act(r, A, { type: 'ally', side: 'PRU' })).game!.refusals['ally:R>PRU'] ?? relation(r.game!, 'R', 'PRU')).toBeTruthy();
+    for (const type of ['declare', 'ally', 'break', 'passage', 'close']) expect(act(r, A, { type, side: 'XXX' })).toBe('Так ходить нельзя');
+    expect(act(r, A, { type: 'surrender', side: 'ESP' })).toBe('Так ходить нельзя');
+  });
+
   it('через полный круг предложение сгорает', () => {
     let r = ok(act(game(), A, { type: 'peace', side: 'GBR' }));
     const offer = r.game!.offers[0].id;

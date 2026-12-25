@@ -1,6 +1,6 @@
 {
   "name": "roman-conquest",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=6",
+    "test:fast": "vitest run --maxWorkers=6 --exclude src/game/balance.test.js",
+    "test:balance": "vitest run src/game/balance.test.js",
     "typecheck": "tsc --noEmit",
     "map": "node tools/map/project_map.mjs"
   },

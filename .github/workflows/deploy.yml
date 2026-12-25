@@ -38,8 +38,8 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: server
-      # у машины GitHub четыре ядра: четыре части проверки баланса идут одновременно
-      - run: npm test -- --maxWorkers=4
+      # быстрые тесты и баланс; потоков у баланса столько, сколько ядер, но не больше шести
+      - run: npm test
       - run: npx tsc --noEmit
         working-directory: server
       - run: npm run build

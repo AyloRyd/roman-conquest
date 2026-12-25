@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.7.0**
+**Version 2.7.1**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -58,7 +58,9 @@ The room has a chat, in the lobby and during the game (a permanent sidebar on a 
 ```sh
 npm install
 npm run dev           # development
-npm test              # game rules and balance
+npm test              # game rules and balance (about a minute)
+npm run test:fast     # game rules only (a few seconds)
+npm run test:balance  # balance only
 npm run build         # dist/ — the website with offline mode (GitHub Pages)
 npm run build:single  # dist-single/index.html — the whole game in one file
 ```
@@ -92,7 +94,8 @@ server/         Cloudflare Worker: one Durable Object per room
 ```
 
 To change the balance, edit `BALANCE` in `src/game/data.ts` (lands, neighbours and unions are there too);
-the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode with a simple bot and expects it to win regularly but not always.
+the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode with a simple bot and expects it to win regularly but not always:
+in the European campaign between 40% and 62% of the games.
 
 ## Publishing
 

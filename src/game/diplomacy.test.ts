@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE, REGION_IDS, STATES } from './data';
+import { BALANCE, PLAYABLE, REGION_IDS, STATES } from './data';
 import { allied, allyAnswer, atWar, canPass, defence, europeWon, forbidden, landsOf, livingSides, occupied, passageAnswer, peaceAnswer, relation, setRelation, sideOf, termsAnswer, troopsOf, truceLeft, validGive, warCamps } from './diplomacy';
-import { assault, fallback, marchSize, me, migrate, newGame, ownedBy, party, reduce, routes, stands } from './engine';
+import { assault, draftCap, fallback, marchSize, me, migrate, newGame, ownedBy, party, recruitsOf, reduce, routes, stands } from './engine';
 import type { Action, FactionId, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -16,7 +16,7 @@ const give = (s: GameState, owner: FactionId, ids: RegionId[], troops = 3) => {
 };
 const texts = (s: GameState) => s.log.map((l) => l.text).join('\n');
 
-describe('старт 1805 года', () => {
+describe('старт 1803 года', () => {
   it('Роман воюет с коалицией, дружит с Испанией и югом Германии, с остальными мир', () => {
     const s = newGame(1);
     for (const x of ['GBR', 'AUT', 'RUS', 'SWE', 'NAP']) expect(relation(s, 'R', x), x).toBe('war');
@@ -136,6 +136,19 @@ describe('мир и перемирие', () => {
     expect([relation(s, 'BAV', 'AUT'), relation(s, 'R', 'NAP')]).toEqual(['peace', 'war']);
     expect(forbidden({ ...s, turn: s.turn + BALANCE.truceTurns - 1 }, 'declare', 'R', 'AUT')).not.toBeNull();
     expect(forbidden({ ...s, turn: s.turn + BALANCE.truceTurns }, 'declare', 'R', 'AUT')).toBeNull();
+  });
+
+  it('компьютер набирает в провинции за ход не больше, чем даёт население', () => {
+    const s = clear(newGame(1));
+    // у России с врагом одна граница, в Орлеане, и все рекруты хотят туда; дорога домой — через союзную Австрию
+    const home = ownedBy(s, 'RUS');
+    for (const id of REGION_IDS) if (!home.includes(id)) s.regions[id] = { owner: 'AUT', troops: 9 };
+    s.regions.fra = { owner: 'R', troops: 900 };
+    s.regions.orl = { owner: 'RUS', troops: 0 };
+    setRelation(s, 'RUS', 'AUT', 'ally');
+    setRelation(s, 'R', 'RUS', 'war');
+    expect(recruitsOf(s, 'RUS')).toBeGreaterThan(draftCap('orl'));
+    expect(play(s, { type: 'endTurn' }).regions.orl.troops).toBe(draftCap('orl'));
   });
 
   it('компьютер не нападает на того, с кем мир', () => {
@@ -321,6 +334,15 @@ describe('предложения живому игроку', () => {
     const no = play(s, { type: 'answer', offer: s.offers[0].id, accept: false });
     expect([relation(no, 'R', 'RUS'), no.offers.length]).toEqual(['war', 0]);
     expect(forbidden(no, 'peace', 'R', 'RUS')).toContain('Отказ');
+  });
+
+  it('встречное предложение о том же — согласие обоих, но не когда есть требования', () => {
+    const s = play(duel(), { type: 'peace', side: 'RUS' }, { type: 'endTurn' });
+    expect(me(s)).toBe('RUS');
+    const both = play(s, { type: 'peace', side: 'R' });
+    expect([relation(both, 'R', 'RUS'), both.offers.length]).toEqual(['peace', 0]);
+    const asks = play(s, { type: 'peace', side: 'R', demand: ['rhl'] });
+    expect([relation(asks, 'R', 'RUS'), asks.offers.length, asks.regions.rhl.owner]).toEqual(['war', 2, 'R']);
   });
 
   it('сгорает через полный круг и когда отношения изменились', () => {
@@ -535,6 +557,7 @@ describe('армия в земле союзника', () => {
     expect([s.regions.bav, s.guests.bav, s.regions.tir.troops]).toEqual([{ owner: 'NEU', troops: 10 }, { R: 40 }, 0]);
     expect(defence(s, 'bav', 'AUT')).toBe(50);
     expect(marchSize(s, 'bav')).toBe(0); // только пришли
+    expect(troopsOf(s, 'R')).toBe(troopsOf(newGame(1), 'R') + 40); // гости остаются в счёте своей державы
   });
 
   it('к нейтральной стране с правом прохода встать нельзя', () => {
@@ -561,11 +584,16 @@ describe('армия в земле союзника', () => {
   });
 
   it('земля пала — гости разбиты вместе с хозяином', () => {
-    let s = newGame(1, 'europe', ['R', 'AUT']);
-    s.guests = { bav: { R: 5 } };
-    s.regions.oen.troops = 200;
-    s = play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('oen'), tap('bav'));
+    const fight = (guests: GameState['guests']) => {
+      const s = newGame(1, 'europe', ['R', 'AUT']);
+      s.guests = guests;
+      s.regions.oen.troops = 200;
+      return play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('oen'), tap('bav'));
+    };
+    const s = fight({ bav: { R: 5 } });
     expect([s.regions.bav.owner, s.guests]).toEqual(['AUT', {}]);
+    // от разбитых гостей домой доходит та же доля, что и от хозяев
+    expect(troopsOf(s, 'R')).toBe(troopsOf(fight({}), 'R') + Math.floor(5 * BALANCE.withdrawShare));
   });
 
   it('из гостей можно атаковать всеми, вернуться домой и ударить вместе', () => {
@@ -604,14 +632,26 @@ describe('армия в земле союзника', () => {
     setRelation(s, 'AUT', 'R', 'war');
     setRelation(s, 'RUS', 'R', 'war');
     give(s, 'R', ['hun'], 20);
-    s = play(s, { type: 'endTurn' }, { type: 'endTurn' }, { type: 'endTurn' });
+    for (let i = 0; i < 3; i++) {
+      const next = play(s, { type: 'endTurn' });
+      // армия переходит, а не удваивается: прибавились только рекруты
+      expect(troopsOf(next, 'RUS')).toBeLessThanOrEqual(troopsOf(s, 'RUS') + recruitsOf(s, 'RUS'));
+      s = next;
+    }
     expect(Object.values(s.guests).some((g) => g.RUS)).toBe(true);
   });
 
-  it('войска нигде не пропадают и не уходят в минус за долгую партию', () => {
+  it('войска не берутся из ниоткуда и не уходят в минус за долгую партию', () => {
     let s = newGame(9);
     for (let i = 0; i < 40 && !s.over; i++) {
+      const was = s;
       s = play(s, { type: 'closeDialog' }, { type: 'endTurn' });
+      for (const f of PLAYABLE.europe) {
+        if (f === 'R') continue;
+        // земли за ход могли добавиться, а коалиция раз в несколько ходов даёт подкрепления
+        const extra = was.turn % BALANCE.coalitionEvery ? 0 : 3 * BALANCE.coalitionTroops;
+        expect(troopsOf(s, f), `${f}, ход ${was.turn}`).toBeLessThanOrEqual(troopsOf(was, f) + Math.max(recruitsOf(was, f), recruitsOf(s, f)) + extra);
+      }
       for (const id of REGION_IDS) {
         expect(s.regions[id].troops, id).toBeGreaterThanOrEqual(0);
         expect(Number.isInteger(s.regions[id].troops), id).toBe(true);

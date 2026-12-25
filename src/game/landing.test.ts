@@ -53,6 +53,14 @@ describe('десант', () => {
     expect(later.regions.wsx.owner).toBe('GBR');
   });
 
+  it('две волны одним путём за ход плывут вместе', () => {
+    let s = play(duel(), march, { type: 'amount', amount: 10 }, tap('nmd'), { type: 'amount', amount: 10 }, tap('wsx'));
+    expect(s.landings!.map((l) => l.troops)).toEqual([10]);
+    s = play(s, tap('nmd'), tap('wsx'));
+    expect(s.landings!.map((l) => l.troops)).toEqual([40]);
+    expect(s.regions.nmd.troops).toBe(0);
+  });
+
   it('чужим десантом не командуют', () => {
     const s = play(launch(), end);
     expect(me(s)).toBe('GBR');

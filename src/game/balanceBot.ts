@@ -1,41 +1,54 @@
-import { expect, it } from 'vitest';
-import { NEIGHBORS, WINTER_LANDS } from './data';
+
+import { NEIGHBORS, REGION_IDS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
-import { assault, canMarch, crossing, draftRoom, marchSize, newGame, ownedBy, reduce, routes } from './engine';
+import { apply, assault, canMarch, crossing, draftRoom, marchSize, newGame, ownedBy, routes } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
-// только для проверки баланса (balance1–4.test.ts), в саму игру не попадает
+// только для проверки баланса (balance.test.js), в саму игру не попадает
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 
 /**
  * Простой бот: прикрывает Францию, остальное шлёт на слабейшего соседа, тылы подводит к границе.
  * Когда рядом не осталось врагов, объявляет войну самому слабому соседу; если вокруг одни союзники — рвёт союз.
  */
-function botGame(seed: number) {
-  let s = newGame(seed);
+export function botGame(seed: number) {
+  const s = newGame(seed);
   const act = (a: Action) => {
-    s = reduce(s, a);
-    // переключатели земель и отношений не меняют: найденные враги остаются в силе
-    if (['cycleAmount', 'amount', 'mode', 'aside', 'deselect'].includes(a.type)) known.s = s;
+    apply(s, a);
+    // переключатели и выбор армии ничего на карте не меняют: найденные враги остаются в силе
+    if (['cycleAmount', 'amount', 'mode', 'aside', 'deselect'].includes(a.type) || (a.type === 'tap' && s.selected)) return;
+    known.clear();
+    // от рекрутов и отбитых атак меняются только силы: до кого достаём, считаем заново, когда сменились хозяева, отношения или десанты
+    const now = who();
+    if (now === lands) return;
+    lands = now;
+    inReach.clear();
   };
   /** Сколько уже плывёт к этому берегу: второй десант туда не нужен. */
   const sailing = (id: RegionId) => (s.landings ?? []).reduce((sum, l) => sum + (l.owner === 'R' && l.to === id ? l.troops : 0), 0);
   /** Пока враг рядом на суше, армию в море не отправляем: берег останется пустым на целый круг. */
   const landFoe = (id: RegionId) => [...routes(s, id).keys()].some((n) => atWar(s, 'R', sideOf(s, n)) && !crossing(s, id, n));
+  /** Всё, от чего зависит, до каких врагов достаёт армия. */
+  const who = () => REGION_IDS.map((x) => s.regions[x].owner).join() + JSON.stringify([s.relations, s.passages, s.landings, s.current]);
+  let lands = who();
+  const inReach = new Map<RegionId, RegionId[]>();
   const search = (id: RegionId) => {
+    let list = inReach.get(id);
+    if (!list) inReach.set(id, (list = around(id)));
+    return [...list].sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
+  };
+  const around = (id: RegionId) => {
     const enemy = [...routes(s, id)].filter(([n]) => atWar(s, 'R', sideOf(s, n)));
     const bySea = new Set(enemy.filter(([n, way]) => crossing(s, id, n, 'R', way)).map(([n]) => n));
     return enemy
       .map(([n]) => n)
-      .filter((n) => !sailing(n) && (!bySea.has(n) || bySea.size === enemy.length))
-      .sort((a, b) => defence(s, a, 'R') - defence(s, b, 'R'));
+      .filter((n) => !sailing(n) && (!bySea.has(n) || bySea.size === enemy.length));
   };
   // партия меняется только ходом: до него ответ для каждой земли тот же
-  let known = { s, foes: new Map<RegionId, RegionId[]>() };
+  const known = new Map<RegionId, RegionId[]>();
   const foes = (id: RegionId) => {
-    if (known.s !== s) known = { s, foes: new Map() };
-    let found = known.foes.get(id);
-    if (!found) known.foes.set(id, (found = search(id)));
+    let found = known.get(id);
+    if (!found) known.set(id, (found = search(id)));
     return found;
   };
   const findWar = () => {
@@ -118,23 +131,4 @@ function botGame(seed: number) {
     if (!s.over) act({ type: 'endTurn' });
   }
   return s;
-}
-
-/** Доля партий, которые бот выигрывает: партии с номерами от from до to. */
-function winRate(from: number, to: number) {
-  const games = Array.from({ length: to - from }, (_, i) => botGame((from + i) * 7919 + 1));
-  return games.filter((g) => g.dialog === 'victory').length / games.length;
-}
-
-/**
- * Проверка баланса: бот выигрывает не всегда, но регулярно. 200 партий идут долго, поэтому они разложены
- * по четырём файлам: vitest гоняет файлы параллельно. Пороги те же, что были у сотни партий.
- */
-export function checkBalance(from: number, to: number) {
-  it(`баланс: бот выигрывает не всегда, но регулярно (партии ${from + 1}–${to})`, () => {
-    const rate = winRate(from, to);
-    console.log(`доля побед бота: ${Math.round(rate * 100)}%`);
-    expect(rate).toBeGreaterThan(0.2);
-    expect(rate).toBeLessThan(0.7);
-  }, 240_000);
 }

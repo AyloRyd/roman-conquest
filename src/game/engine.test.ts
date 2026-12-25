@@ -121,10 +121,9 @@ describe('правила', () => {
     s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('als'), tap('lyo'), { type: 'amount', amount: 9 });
     expect([marchSize(s, 'als'), marchSize(s, 'lyo')]).toEqual([6, 3]);
     setRelation(s, 'R', 'SWI', 'war');
+    s.regions.swi.troops = 0; // боя нет: видно, сколько вышло из каждой земли
     const after = play(s, tap('swi'));
-    expect([after.regions.als.troops + after.regions.lyo.troops]).not.toEqual([18]);
-    expect(after.regions.als.troops).toBeGreaterThanOrEqual(6);
-    expect(after.regions.lyo.troops).toBeGreaterThanOrEqual(3);
+    expect((['als', 'lyo', 'swi'] as const).map((id) => after.regions[id].troops)).toEqual([6, 3, 9]);
   });
 
   it('за ход провинция даёт рекрутов по населению', () => {

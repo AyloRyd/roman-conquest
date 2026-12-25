@@ -16,7 +16,7 @@ function clone<T>(x: T): T {
 }
 /** Копия партии, которую можно менять. */
 function copy({ regions, ...rest }: GameState): GameState {
-  const lands = { ...regions };
+  const lands = {} as GameState['regions'];
   for (const id of REGION_IDS) {
     const { owner, troops } = regions[id];
     lands[id] = { owner, troops };
@@ -1325,9 +1325,14 @@ export function reduce(state: GameState, action: Action): GameState {
   if (state.over && action.type !== 'closeDialog') return state;
   // записи летописи не меняются: копируем только список, иначе на них уходит почти всё время
   const { log: entries, ...rest } = state;
-  const s: GameState = { ...copy(rest as GameState), log: [...entries] };
+  return apply({ ...copy(rest as GameState), log: [...entries] }, action);
+}
+/** Тот же ход, но прямо в переданной партии, без копии: так проверка баланса играет сотни партий быстрее. Интерфейсу и серверу нужен `reduce`. */
+export function apply(s: GameState, action: Action): GameState {
+  if (s.over && action.type !== 'closeDialog') return s;
   if (s.notice) s.notice.old = true;
-  const chosen = marching(state).join();
+  // чьи армии выбраны, важно только ползунку
+  const chosen = s.send || action.type === 'amount' ? marching(s).join() : '';
   switch (action.type) {
     case 'tap':
       tap(s, action.region);

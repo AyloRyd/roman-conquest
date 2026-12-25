@@ -1,4 +1,4 @@
-import { BALANCE as B, CAPITALS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS } from './data';
+import { BALANCE as B, CAPITALS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS } from './data';
 import { atWar, canPass, guestsIn, sideOf } from './diplomacy';
 import type { FactionId, GameState, RegionId, Side } from './types';
 
@@ -10,12 +10,39 @@ import type { FactionId, GameState, RegionId, Side } from './types';
 const counted = (s: GameState, f: FactionId) => s.scenario === 'europe' && !s.classic && f !== 'NEU';
 const NEAR = SCENARIO_NEIGHBORS.europe;
 
+/** Номера земель и их соседей: обход идёт по числам, это быстрее множества. */
+const INDEX = Object.fromEntries(REGION_IDS.map((id, i) => [id, i])) as Record<RegionId, number>;
+const NEAR_INDEX = REGION_IDS.map((id) => (NEAR[id] ?? []).map((n) => INDEX[n]));
+/** Земли, до которых дошёл обход, в порядке обхода. */
+class Reach {
+  list: RegionId[];
+  mark: Uint8Array;
+  constructor(list: RegionId[] = [], mark = new Uint8Array(REGION_IDS.length)) {
+    this.list = list;
+    this.mark = mark;
+  }
+  has(id: RegionId) {
+    return this.mark[INDEX[id]] === 1;
+  }
+  [Symbol.iterator]() {
+    return this.list[Symbol.iterator]();
+  }
+}
 /** Всё, куда можно дойти из земли по дружественным землям. */
 function spread(from: RegionId, open: (id: RegionId) => boolean) {
-  const seen = new Set([from]);
-  // множество растёт прямо во время обхода
-  for (const id of seen) for (const n of NEAR[id]) if (!seen.has(n) && open(n)) seen.add(n);
-  return seen;
+  const mark = new Uint8Array(REGION_IDS.length); // 1 — дошли, 2 — закрыто
+  mark[INDEX[from]] = 1;
+  const list = [from];
+  for (let i = 0; i < list.length; i++) {
+    const near = NEAR[list[i]];
+    const at = NEAR_INDEX[INDEX[list[i]]];
+    for (let j = 0; j < near.length; j++) {
+      if (mark[at[j]]) continue;
+      mark[at[j]] = open(near[j]) ? 1 : 2;
+      if (mark[at[j]] === 1) list.push(near[j]);
+    }
+  }
+  return new Reach(list, mark);
 }
 /** Проходимы ли земли для обозов державы. Сторон мало: ответ про каждую помним. */
 function roads(s: GameState, f: FactionId) {
@@ -30,14 +57,13 @@ function roads(s: GameState, f: FactionId) {
 const held = (s: GameState, f: FactionId) => SCENARIOS[s.scenario].lands.filter((id) => s.regions[id].owner === f);
 
 /** Земли, куда доходят обозы. Столицу взяли или она одна в осаде — страну снабжает самый богатый из оставшихся кусков. */
-function lifeline(s: GameState, f: FactionId, open: (id: RegionId) => boolean): Set<RegionId> {
+function lifeline(s: GameState, f: FactionId, open: (id: RegionId) => boolean, own = held(s, f)): Reach {
   const capital = CAPITALS[f];
-  const own = held(s, f);
   if (capital && s.regions[capital].owner === f) {
     const line = spread(capital, open);
     if (own.length === 1 || own.some((id) => id !== capital && line.has(id))) return line;
   }
-  let best = new Set<RegionId>();
+  let best = new Reach();
   let most = -1;
   const seen = new Set<RegionId>();
   for (const id of own) {
@@ -65,10 +91,11 @@ export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
   const cut = new Set<RegionId>();
   if (!counted(s, f)) return cut;
   const open = roads(s, f);
-  const line = lifeline(s, f, open);
+  const own = held(s, f);
   const guests = (Object.keys(s.guests) as RegionId[]).filter((id) => s.guests[id]?.[f]);
+  const line = lifeline(s, f, open, own);
   const seen = new Set<RegionId>();
-  for (const id of [...held(s, f), ...guests]) {
+  for (const id of [...own, ...guests]) {
     if (line.has(id) || seen.has(id)) continue;
     const pocket = spread(id, open);
     let foe = false;

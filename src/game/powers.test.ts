@@ -119,6 +119,14 @@ describe('мир с требованиями', () => {
     expect(ownedBy(s, 'R').reduce((sum, id) => sum + s.regions[id].troops, 0)).toBe(army);
   });
 
+  it('свои законные земли возвращают сверх обычной уступки', () => {
+    const s = winning();
+    const mine = ['sil', 'pom', 'wpr', 'epr', 'ppl'] as RegionId[];
+    give(s, 'R', mine);
+    expect(termsAnswer(s, 'R', 'PRU', mine)).toMatchObject({ yes: true });
+    expect(termsAnswer(s, 'R', 'PRU', ['rhl', 'blg', 'als', 'pic', 'bur']).yes).toBe(false);
+  });
+
   it('чужое, повторы и последнюю землю потребовать нельзя', () => {
     const s = winning();
     expect(validDemand(s, 'R', ['rhl', 'rhl'])).toBe(false);
