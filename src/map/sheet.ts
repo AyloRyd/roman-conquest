@@ -202,7 +202,11 @@ export class Sheet {
     }
     // место земли на карте — середина нижней строки, а у поделённого края — черта
     const shifts = split ? [-SIDE - boxes[0].right, SIDE - boxes[1].left] : [-(boxes[0].left + boxes[0].right) / 2];
-    columns.forEach((column, i) => column.forEach((row) => (row.x = shifts[i])));
+    // армии одной стороны стоят друг под другом по общей середине, какой бы ширины ни были числа
+    columns.forEach((column, i) => {
+      const middle = shifts[i] + (boxes[i].left + boxes[i].right) / 2;
+      for (const row of column) row.x = middle - (row.right - row.radius - ring(row.gold)) / 2;
+    });
     const rect = { left: boxes[0].left + shifts[0], right: boxes.at(-1)!.right + shifts.at(-1)!, top: Math.min(...boxes.map((box) => box.top)), bottom: Math.max(...boxes.map((box) => box.bottom)) };
     return { post, rows: columns.flat(), rect, half: this.ctx.measureText(post.name).width / 2 };
   }
