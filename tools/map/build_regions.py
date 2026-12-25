@@ -704,7 +704,7 @@ for st, info in STATES.items():
     assert not missing, (st, missing)
 for k in fin:
     assert sum(k in info['parts'] for info in STATES.values()) == 1, ('province in no state or in two', k)
-res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in fin.items()] + splits.borders(fin, STATES)
+res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in fin.items()] + splits.borders(fin, STATES, splits.ground(H))
 res.append({'type': 'Feature', 'id': 'lakes', 'properties': {}, 'geometry': mapping(MultiPolygon(lakes))})
 json.dump({'type': 'FeatureCollection', 'features': res}, open(sys.argv[2], 'w'))
 

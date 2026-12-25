@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.9.0**
+**Version 2.10.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,12 +16,12 @@ zoom in or tap the label and it flies apart into provinces. A region split betwe
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-243 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+261 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
-recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Florence, Rome, Ancona) and the Confederation of the Rhine
-(Germany, Bavaria, Saxony, Hanover).
+recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
+(Germany, Bavaria, Saxony, Hanover, Swedish Pomerania).
 
-Several provinces can strike one target together: switch on "Несколько провинций" (several provinces), mark your lands, then tap the enemy one. An army marches through at most one province, its own or an ally's, in a single move.
+Several provinces can strike one target together: switch on "Несколько провинций" (several provinces), mark your lands, then tap the enemy one. An army may cross one province of its own, or an occupied one that borders its own land, in a single move; through allied lands and by right of passage it goes one province a turn.
 A game opens with the armies where they stood in 1803, on the borders, in the capitals and in a few big cities; the other provinces are empty and carry no label. Every soldier may leave a province, but an enemy takes an empty one without a fight.
 To raise recruits, tap your province, set the number with the slider and press "Рекрутировать" (recruit); a tap on the map alone hires no one. The same slider sets how many soldiers march, in steps of 10,000. How many recruits a province can raise in a turn depends on its population.
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.

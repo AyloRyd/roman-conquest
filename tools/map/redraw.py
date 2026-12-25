@@ -10,11 +10,15 @@ RU, UA, TR, IQ, SY, SE, FI, NO = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria',
 # {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
 RUSSIA = {
     'rus': {RU: ['Moskva', 'Moskovskaya']},
-    'smo': {RU: ['Smolensk', 'Bryansk', 'Kaluga']},
-    'krs': {RU: ['Tula', 'Orel', 'Kursk', 'Lipetsk']},
-    'tam': {RU: ['Tambov', 'Voronezh']},
+    'smo': {RU: ['Smolensk', 'Kaluga']},
+    'std': {RU: ['Bryansk']},
+    'krs': {RU: ['Orel', 'Kursk']},
+    'tul': {RU: ['Tula', 'Lipetsk']},
+    'tam': {RU: ['Tambov']},
+    'vrn': {RU: ['Voronezh']},
     'ryz': {RU: ["Ryazan'"]},
-    'yar': {RU: ["Yaroslavl'", 'Vladimir', 'Ivanovo', 'Kostroma']},
+    'yar': {RU: ["Yaroslavl'", 'Kostroma']},
+    'vla': {RU: ['Vladimir', 'Ivanovo']},
     'tve': {RU: ["Tver'"]},
     # the capital is only the city inside today's limits
     'spb': {RU: ['City of St. Petersburg']},
@@ -26,12 +30,17 @@ RUSSIA = {
     'arh': {RU: ["Arkhangel'sk", 'Nenets', 'Komi']},
     'vlg': {RU: ['Vologda']},
     'niz': {RU: ['Nizhegorod', 'Mordovia']},
-    'vol': {RU: ['Kirov', 'Tatarstan', 'Mariy-El', 'Udmurt', 'Chuvash', "Ul'yanovsk"]},
-    'srt': {RU: ['Saratov', 'Samara', 'Penza'], 'Kazakhstan': ['West Kazakhstan']},
+    'vol': {RU: ['Tatarstan', 'Mariy-El', 'Chuvash']},
+    'vya': {RU: ['Kirov', 'Udmurt']},
+    'sim': {RU: ["Ul'yanovsk", 'Samara']},
+    'srt': {RU: ['Saratov', 'Penza'], 'Kazakhstan': ['West Kazakhstan']},
     'ast': {RU: ["Astrakhan'", 'Kalmyk'], 'Kazakhstan': ['Atyrau', 'Mangghystau']},
     'don': {RU: ['Rostov']},
     'vgd': {RU: ['Volgograd']},
-    'kub': {RU: ['Krasnodar', 'Adygey', "Stavropol'", 'Karachay-Cherkess', 'Kabardin-Balkar', 'North Ossetia', 'Ingush', 'Chechnya', 'Dagestan'], 'Azerbaijan': None},
+    'kub': {RU: ['Krasnodar', 'Adygey']},
+    'stv': {RU: ["Stavropol'", 'Karachay-Cherkess']},
+    'kab': {RU: ['Kabardin-Balkar', 'North Ossetia', 'Ingush', 'Chechnya']},
+    'dag': {RU: ['Dagestan'], 'Azerbaijan': None},
     'gru': {'Georgia': None, 'Armenia': None},
     'ura': {RU: ["Perm'", 'Sverdlovsk']},
     'orb': {RU: ['Orenburg', 'Bashkortostan', 'Chelyabinsk'], 'Kazakhstan': ['Aqtöbe', 'Qostanay']},
@@ -42,7 +51,8 @@ RUSSIA = {
     # Ukraine by its oblasts, some of them in pairs. Only the Russian part: Austrian Galicia, Bukovina and Ottoman Bessarabia
     # keep the state borders of 1803, so pieces of today's Ternopil and Chernivtsi oblasts and Transnistria are Russian
     'ukr': {UA: ['Kiev', 'Kiev City']},
-    'chk': {UA: ['Cherkasy', 'Kirovohrad']},
+    'chk': {UA: ['Cherkasy']},
+    'eli': {UA: ['Kirovohrad']},
     'vln': {UA: ['Volyn', 'Rivne']},
     'zhi': {UA: ['Zhytomyr']},
     'pod': {UA: ["Khmel'nyts'kyy", "Ternopil'"]},
@@ -210,7 +220,7 @@ def share(geo, group, regions):
     return {k: MultiPolygon([orient(p, -1.0) for p in polygons(unary_union(ps))]) for k, ps in parts.items()}
 
 
-def corners(geo):
+def corners(geo, regions):
     """places drawn by hand after the author of the game"""
     def move(old, area, new):
         piece = geo[old].intersection(area.buffer(0))
@@ -226,6 +236,44 @@ def corners(geo):
     move('osw', Polygon(smooth([(9.38, 47.665), (9.48, 47.68), (9.56, 47.65), (9.66, 47.675), (9.75, 47.66), (9.86, 47.72), (9.95, 47.71)]) + [(9.95, 47.4), (9.38, 47.4)]), 'aug')
     # the city of Geneva was French in 1803, but the province is named after it; the lake goes with it
     move('dau', Polygon(smooth([(5.93, 46.13), (6.08, 46.12), (6.2, 46.15), (6.3, 46.25), (6.42, 46.32), (6.6, 46.35), (6.78, 46.33), (6.95, 46.28)]) + [(6.95, 46.6), (5.93, 46.6)]), 'gva')
+    # the outer border of Switzerland by today's survey; Neuchatel and the Jura beyond Basel stay outside, as they were
+    def hand(piece, ids):
+        for reach in (0.005, 0.01, 0.02, 0.04, 0.08, 0.15, 0.3):
+            for k in ids:
+                if piece.is_empty:
+                    return
+                near = geo[k].intersection(piece.buffer(0.4).envelope).buffer(reach)
+                geo[k] = unary_union([geo[k], piece.intersection(near).buffer(0.0008, join_style=2)])
+                piece = piece.difference(near)
+    swiss = ('swi', 'grb', 'gva', 'bsl', 'zur')
+    outside = ('frc', 'als', 'bad', 'lyo', 'dau', 'pie', 'ita')
+    survey = unary_union([g.buffer(0.001) for (c, name), gs in regions.items() if c == 'Switzerland' and name not in ('Neuchâtel', 'Jura') for g in gs]).buffer(-0.02).buffer(0.02).intersection(
+        unary_union([geo[k] for k in swiss]).buffer(0.13))
+    # neither Lake Geneva, drawn by hand, nor the Rhine at Lindau
+    alps = Polygon([(5.8, 46.12), (5.8, 48.2), (9.33, 48.2), (9.33, 47.2), (10.7, 47.2), (10.7, 45.6), (6.95, 45.6), (6.95, 46.25), (6.5, 46.55), (6.15, 46.3)])
+    old = unary_union([geo[k] for k in swiss])
+    gain, loss = survey.difference(old).intersection(alps), old.difference(survey).intersection(alps)
+    for k in outside + ('tir',):
+        geo[k] = geo[k].difference(gain)
+    for k in swiss:
+        geo[k] = geo[k].difference(loss)
+    hand(gain, swiss)
+    hand(loss, outside + ('tir',))
+    for k in swiss + outside + ('tir',):
+        geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k]) if p.area > 0.0005])
+    move('dau', Polygon([(6.55, 46.38), (6.6, 46.55), (6.95, 46.55), (6.86, 46.35)]), 'gva')
+    # Swedish Pomerania with Ruegen lies across the sea from Scania
+    geo['spo'] = Polygon()
+    for k in ('skn', 'got'):
+        move(k, Polygon([(12, 53.5), (14.3, 53.5), (14.3, 54.9), (12, 54.9)]), 'spo')
+    # Westphalia sent a tail into Berlin, Limousin and Anjou sent theirs between Orleans and Poitou
+    move('wes', Polygon([(12.9, 52.81), (13.5, 52.81), (13.5, 52.4), (12.9, 52.4)]), 'pru')
+    move('wes', Polygon(smooth([(12.86, 52.945), (13.0, 52.985), (13.2, 52.965)]) + [(13.2, 52.76), (12.86, 52.76)]), 'brb')
+    # the coast by Derbent
+    coast = unary_union(regions[RU, 'Dagestan'])
+    geo['dag'] = MultiPolygon([orient(p, -1.0) for p in polygons(unary_union([geo['dag'], coast.difference(unary_union([geo[k] for k in ('ast', 'stv', 'kab')]))]))])
+    move('lim', Polygon([(0.2, 46.85), (0.2, 47.05), (0.66, 47.05), (0.66, 46.85)]), 'poi')
+    move('loi', Polygon([(0.06, 46.9), (0.06, 47.06), (0.33, 47.03), (0.33, 46.9)]), 'orl')
     # the southern tip of Silesia is Austrian: the west of it Moravian, the east Galician
     edge = smooth([(18.2, 49.965), (18.2677, 49.9497), (18.4702, 49.8888), (18.707, 49.849), (18.8772, 49.8536), (19.0373, 49.8874), (19.154, 49.9583), (19.3, 50.08)], 2)
     middle = [(18.707, 49.849), (18.7138, 49.7247), (18.76, 49.64), (18.78, 49.5)]
@@ -239,7 +287,7 @@ def corners(geo):
 
 def redraw(geo, folder):
     regions = {}
-    wanted = {c for group in (RUSSIA, AUSTRIA, NORTH, NORWAY, EAST) for want in group.values() for c in want}
+    wanted = {c for group in (RUSSIA, AUSTRIA, NORTH, NORWAY, EAST) for want in group.values() for c in want} | {'Switzerland'}
     for f in features(folder, 'ne_10m_admin_1_states_provinces'):
         p = f['properties']
         if f['geometry'] and p['admin'] in wanted:
@@ -249,5 +297,5 @@ def redraw(geo, folder):
     tail = geo.pop('tail').buffer(0.004, join_style=2)
     others = unary_union([g for k, g in geo.items() if k != 'svk' and not apart(g, tail, 0.1) and g.distance(tail) < 0.1])
     geo['svk'] = MultiPolygon([orient(Polygon(p.exterior), -1.0) for p in polygons(unary_union([geo['svk'], tail.difference(others)]))])
-    corners(geo)
+    corners(geo, regions)
     return geo

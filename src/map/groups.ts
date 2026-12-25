@@ -14,9 +14,9 @@ export interface Group {
 const of = (...states: string[]) => states.flatMap((state) => STATES[state].parts);
 const RUSSIA: Omit<Group, 'minor'>[] = [
   { name: 'Прибалтика и Беларусь', at: [645, 385], lands: ['est', 'ost', 'kur', 'lit', 'zmu', 'bel', 'grd', 'pol', 'vit', 'mog'] },
-  { name: 'Украина', at: [745, 497], lands: ['ukr', 'chk', 'vln', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'nov', 'nik', 'hrs', 'kry', 'ekt', 'zap'] },
-  { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'niz', 'srt', 'ast', 'ura', 'orb', 'sib'] },
-  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'vgd', 'kub', 'gru'] },
+  { name: 'Украина', at: [745, 497], lands: ['ukr', 'chk', 'eli', 'vln', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'nov', 'nik', 'hrs', 'kry', 'ekt', 'zap'] },
+  { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
+  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru'] },
 ];
 const OTTOMANS: Omit<Group, 'minor'>[] = [
   { name: 'Балканы', at: [612, 668], lands: ['bul', 'sof', 'rum', 'thr', 'dob', 'gre', 'ser', 'kos', 'mac', 'bos', 'hrz', 'alb', 'mng', 'wal', 'olt', 'mol', 'bes'] },
@@ -39,11 +39,11 @@ export const GROUPS: Group[] = [
   ...ISLES,
   { name: 'Голландия', at: [356, 446], lands: of('NED') },
   { name: 'Швейцария', at: [381, 577], lands: of('SWI'), minor: true },
-  { name: 'Германия', at: [420, 500], lands: of('HAN', 'MEC', 'WES', 'THU', 'SAX', 'BAV', 'BAD', 'WUR'), minor: true },
+  { name: 'Германия', at: [420, 500], lands: [...of('HAN', 'MEC', 'WES', 'THU', 'SAX', 'BAV', 'BAD', 'WUR'), 'spo'], minor: true },
   { name: 'Италия', at: [447, 680], lands: of('CIS', 'TUS', 'PAP', 'NAP', 'SAR'), minor: true },
   { name: 'Дания', at: [431, 376], lands: ['den', 'jut', 'sch', 'hol'] },
   { name: 'Норвегия', at: [432, 258], lands: rest('DEN', [{ lands: ['den', 'jut', 'sch', 'hol'] }]) },
-  { name: 'Швеция', at: [518, 268], lands: of('SWE') },
+  { name: 'Швеция', at: [518, 268], lands: rest('SWE', [{ lands: ['spo'] }]) },
   { name: 'Пруссия', at: [527, 443], lands: of('PRU') },
   { name: 'Австрия', at: [548, 562], lands: of('AUT') },
   { name: 'Россия', at: [785, 318], lands: rest('RUS', RUSSIA) },

@@ -1,7 +1,7 @@
 import { men, people } from './men';
-import { BALANCE as B, POPULATION, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PLAYABLE, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, OPEN_GERMANY, OPEN_TO, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS } from './data';
+import { BALANCE as B, POPULATION, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PLAYABLE, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, OPEN_GERMANY, OPEN_TO, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS, occupied } from './data';
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
-import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
+import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps, welcome } from './diplomacy';
 import type { Deed } from './diplomacy';
 import { cutOff, type Pockets, pockets, refuge, resistance, vigour } from './supply';
 import type { Action, FactionId, GameState, Landing, LogKind, News, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
@@ -62,43 +62,33 @@ export function neighbors(s: GameState, id: RegionId): RegionId[] {
   return all;
 }
 /**
- * Куда армия державы f дойдёт из земли за один поход: соседи и земли через одну провинцию — свою или того, кто пропускает.
- * Через свою землю только переходят к себе и к союзнику: нападать нужно с самой границы. Для каждой цели — путь до неё. Встать можно у себя и у союзника; кто просто пропускает, у себя не держит.
+ * Куда армия державы f дойдёт из земли за один поход: соседи и земли через одну свою провинцию, а занятую в войне — если она граничит со своей незанятой.
+ * Через свою землю только переходят к себе, к союзнику и к тому, кто пропускает: нападать нужно с самой границы. Для каждой цели — путь до неё.
  */
 export function routes(s: GameState, from: RegionId, f: FactionId = s.regions[from].owner): Map<RegionId, RegionId[]> {
   const found = new Map<RegionId, RegionId[]>(neighbors(s, from).map((id) => [id, []]));
   if (s.scenario === 'egypt') return found;
   // земель много, а сторон мало: отношения с каждой смотрим один раз
-  const known = new Map<Side, { own: boolean; pass: boolean; ally: boolean; open: boolean }>();
+  const known = new Map<Side, { own: boolean; open: boolean }>();
   const look = (id: RegionId) => {
     const side = sideOf(s, id);
     let host = known.get(side);
-    if (!host) known.set(side, (host = { own: side === f, pass: side === f || canPass(s, f, side), ally: side === f || allied(s, f, side), open: atWar(s, f, side) }));
+    if (!host) known.set(side, (host = { own: side === f, open: side === f || allied(s, f, side) || canPass(s, f, side) }));
     return host;
   };
-  // вместе с путём помним, шёл ли он через свою землю
-  let wave: { path: RegionId[]; own: boolean }[] = [];
-  const crossed = new Set<RegionId>([from]);
-  for (const id of found.keys()) {
-    const host = look(id);
-    if (!host.pass) continue;
-    wave.push({ path: [id], own: host.own });
-    crossed.add(id);
-  }
+  // занятую землю проскочить можно, только если она сама граничит со своей, незанятой: глубже в чужой стране идут по одной
+  const quick = (id: RegionId) => !occupied(id, f) || neighbors(s, id).some((n) => s.regions[n].owner === f && !occupied(n, f));
+  let wave = [...found.keys()].filter((id) => look(id).own && quick(id)).map((id) => [id]);
+  const crossed = new Set<RegionId>([from, ...wave.flat()]);
   for (let step = 0; step < B.passageSteps && wave.length; step++) {
-    const last = step === B.passageSteps - 1;
-    const next: typeof wave = [];
-    for (const { path, own } of wave) {
+    const next: RegionId[][] = [];
+    for (const path of wave)
       for (const id of neighbors(s, path[path.length - 1])) {
-        if (crossed.has(id)) continue;
-        const host = look(id);
-        if (host.pass) {
-          crossed.add(id);
-          if (!found.has(id) && host.ally) found.set(id, path);
-          if (!last) next.push({ path: [...path, id], own: own || host.own });
-        } else if (!found.has(id) && host.open && !own) found.set(id, path);
+        if (crossed.has(id) || !look(id).open) continue;
+        crossed.add(id);
+        if (!found.has(id)) found.set(id, path);
+        if (look(id).own) next.push([...path, id]);
       }
-    }
     wave = next;
   }
   return found;
@@ -380,12 +370,12 @@ function reinforce(s: GameState, f: FactionId, id: RegionId, n: number) {
   if (!Object.keys(here).length) delete s.guests[id];
 }
 
-/** Гости уходят домой, если хозяин земли им больше не союзник. */
+/** Гости уходят домой, если хозяин земли их больше не пускает. */
 function sendHome(s: GameState) {
   for (const id of Object.keys(s.guests) as RegionId[])
     for (const [f, n] of guestsIn(s, id)) {
       const { owner } = s.regions[id];
-      if (owner !== f && allied(s, f, sideOf(s, id))) continue;
+      if (owner !== f && welcome(s, f, sideOf(s, id))) continue;
       delete s.guests[id]![f];
       if (!Object.keys(s.guests[id]!).length) delete s.guests[id];
       if (owner === f) {
@@ -701,7 +691,7 @@ function tap(s: GameState, id: RegionId) {
     return;
   }
   const side = sideOf(s, id);
-  const friendly = own || allied(s, me(s), side);
+  const friendly = own || welcome(s, me(s), side);
   if (!friendly && !atWar(s, me(s), side)) {
     // армия стоит на месте, а карточка земли показывает, что можно сделать
     s.viewed = id;
@@ -715,7 +705,7 @@ function tap(s: GameState, id: RegionId) {
     reinforce(s, me(s), from, -n);
     reinforce(s, me(s), id, n);
     rest(s, id, n);
-    if (!own) return proclaim(s, `🛡️ ${sideName(me(s))}: армия (${men(n)}) встала у союзника, в «${REGIONS[id].name}».`, [me(s), side], 'plain');
+    if (!own) return proclaim(s, `🛡️ ${sideName(me(s))}: армия (${men(n)}) встала ${allied(s, me(s), side) ? 'у союзника, ' : ''}в «${REGIONS[id].name}».`, [me(s), side], 'plain');
     return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }
   const sea = crossing(s, from, id);
@@ -1047,8 +1037,11 @@ function enemiesTurn(s: GameState) {
     const roman = faction === 'R';
     let attacks = roman ? B.romanAiAttacks : 1;
     const foe = (id: RegionId) => atWar(s, faction, sideOf(s, id));
-    const reach = new Map(mine.map((id) => [id, [...routes(s, id).keys()]]));
-    const border = mine.filter((id) => reach.get(id)!.some(foe));
+    // корпуса, которые стоят в чужих землях, бьют оттуда так же, как из своих
+    const camps = s.classic ? [] : (Object.keys(s.guests) as RegionId[]).filter((id) => s.guests[id]?.[faction]);
+    const reach = new Map([...mine, ...camps].map((id) => [id, [...routes(s, id, faction).keys()]]));
+    const around = new Map(mine.map((id) => [id, throughHost(s, faction, id, foe)]));
+    const border = mine.filter((id) => reach.get(id)!.some(foe) || around.get(id)!.length);
     // войны рядом нет — рекруты встают у границ, а не в глубине страны
     const edge = mine.filter((id) => reach.get(id)!.some((n) => sideOf(s, n) !== faction));
     // в окружение подкреплений не привезти
@@ -1077,29 +1070,37 @@ function enemiesTurn(s: GameState) {
       drafted.set(id, (drafted.get(id) ?? 0) + 1);
     }
 
-    for (const id of mine) {
-      const army = at(id);
-      if (army.troops < 4 || landed.has(id)) continue;
+    for (const id of [...mine, ...camps]) {
+      const abroad = at(id).owner !== faction;
+      const troops = force(s, faction, id);
+      if (troops < 4 || landed.has(id)) continue;
       const power = vigour(cut, faction, id);
       const ratioOf = (x: RegionId) => stronghold(s, x) ? B.aiCapitalRatio : B.aiAttackRatio;
       const goals = reach
         .get(id)!
-        .filter(foe)
+        .filter((x) => foe(x) && !(abroad && crossing(s, id, x, faction)))
         .sort((a, b) => wall(a, faction) - wall(b, faction));
       // окружённая армия сначала ищет, где пробиться к своим
-      const out = power < 1 ? goals.find((x) => army.troops * power > wall(x, faction) * ratioOf(x) && neighbors(s, x).some((n) => at(n).owner === faction && !cut(faction).has(n))) : undefined;
-      const targetId = out ?? goals[0];
+      const out = power < 1 ? goals.find((x) => troops * power > wall(x, faction) * ratioOf(x) && neighbors(s, x).some((n) => at(n).owner === faction && !cut(faction).has(n))) : undefined;
+      // враг за землёй, где пропускают: сначала войти в неё, ударить можно только следующим ходом
+      const detour = goals.length ? undefined : throughHost(s, faction, id, foe).sort((a, b) => wall(a.to, faction) - wall(b.to, faction))[0];
+      const targetId = out ?? goals[0] ?? detour?.to;
       if (!targetId) continue;
       const ratio = ratioOf(targetId);
-      const sea = crossing(s, id, targetId, faction);
+      const sea = detour ? null : crossing(s, id, targetId, faction);
       const chance = (sea && s.scenario === 'europe' ? B.aiLanding : 1) * (roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance);
-      if (!out && (army.troops * power <= wall(targetId, faction) * ratio + 2 || random(s) >= chance)) continue;
+      if (!out && (troops * power <= wall(targetId, faction) * ratio + 2 || random(s) >= (detour ? B.aiApproach : chance))) continue;
 
       // пустую землю занимает половина армии, другая прикрывает свою
-      const n = defence(s, targetId, faction) ? army.troops : Math.ceil(army.troops / 2);
+      const n = defence(s, targetId, faction) ? troops : Math.ceil(troops / 2);
       if (sea) embark(s, faction, id, targetId, n, sea);
-      else {
-        army.troops -= n;
+      else if (detour) {
+        reinforce(s, faction, id, -n);
+        reinforce(s, faction, detour.via, n);
+        landed.add(detour.via);
+        continue; // это ещё не атака
+      } else {
+        reinforce(s, faction, id, -n);
         aiStrike(faction, id, n, targetId, power);
       }
       if (--attacks <= 0) break; // обычная держава атакует не больше раза за ход
@@ -1115,6 +1116,15 @@ function enemiesTurn(s: GameState) {
     // слишком большие вражеские армии голодают
     if (!isHuman(s, land.owner) && land.troops > B.supplyLimit) land.troops -= Math.ceil((land.troops - B.supplyLimit) * B.starvation);
   }
+}
+
+/** Враги за соседней чужой землёй, где державу пускают: через какую землю к кому можно выйти посуху. */
+function throughHost(s: GameState, f: FactionId, from: RegionId, foe: (id: RegionId) => boolean) {
+  if (s.classic || s.scenario === 'egypt') return [];
+  const byLand = (a: RegionId, b: RegionId) => !crossing(s, a, b, f, []);
+  return neighbors(s, from)
+    .filter((via) => s.regions[via].owner !== f && welcome(s, f, sideOf(s, via)) && byLand(from, via))
+    .flatMap((via) => neighbors(s, via).filter((to) => foe(to) && byLand(via, to)).map((to) => ({ via, to })));
 }
 
 /** Идёт война — тыловые армии компьютера подтягиваются к границе с врагом. Столичный гарнизон остаётся на месте. */
@@ -1467,8 +1477,11 @@ const PARENT: Record<string, string> = {
   suc: 'buk', uzh: 'zat', tve: 'yar', ryz: 'tam', vgd: 'don', sma: 'got', skn: 'got', jmt: 'nrl', nbt: 'nrl', tav: 'fin', vas: 'oul', lap: 'oul', nno: 'tro',
   // Австрийская Польша и Румелия поделены, Петербург — только город
   lub: 'apo', sof: 'rum', thr: 'rum', ing: 'spb',
-  // Швейцария по кантонам, Генуя, Корсика и Гольштейн отдельно
+  // Швейцария по кантонам, Генуя, Корсика и Гольштейн отдельно, Варшава натрое, Люблин надвое
   gva: 'swi', bsl: 'swi', zur: 'swi', gen: 'pie', cor: 'prv', hol: 'sch',
+  plo: 'ppl', kal: 'ppl', sdl: 'lub',
+  // Россия без двойных названий, Кавказ, Тоскана, Гренландия и Шведская Померания
+  tul: 'krs', vla: 'yar', vrn: 'tam', std: 'smo', vya: 'vol', sim: 'srt', eli: 'chk', stv: 'kub', kab: 'kub', dag: 'kub', pis: 'flo', spo: 'skn', sie: 'flo', grb: 'swi', grl: 'jut',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };

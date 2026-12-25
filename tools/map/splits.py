@@ -9,6 +9,7 @@ from shapely.affinity import scale
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge, unary_union
 from lines import Rivers, bends, features, smooth
+from coast import fit, ground
 from redraw import apart, neighbour, redraw
 
 
@@ -70,9 +71,11 @@ def cuts(folder):
     # by the cantons; Bern keeps the Alps up to the Italian border
     CANTONS = {'gva': ['Genève', 'Vaud', 'Neuchâtel'], 'bsl': ['Basel-Stadt', 'Basel-Landschaft', 'Jura', 'Solothurn', 'Aargau'],
                'zur': ['Zürich', 'Schaffhausen', 'Thurgau', 'Sankt Gallen', 'Appenzell Ausserrhoden', 'Appenzell Innerrhoden', 'Glarus', 'Zug', 'Schwyz'],
-               'swi': ['Bern', 'Fribourg', 'Lucerne', 'Obwalden', 'Nidwalden', 'Uri', 'Valais', 'Ticino', 'Graubünden']}
+               'grb': ['Uri', 'Ticino', 'Graubünden'],
+               'swi': ['Bern', 'Fribourg', 'Lucerne', 'Obwalden', 'Nidwalden', 'Valais']}
     canton = {k: region(('Switzerland',), *names) for k, names in CANTONS.items()}
-    # without the exclaves and the narrow hooks of the Jura
+    # without the exclaves, the narrow hooks of the Jura and the spikes of Vaud
+    canton['gva'] = canton['gva'].buffer(0.06).buffer(-0.13).buffer(0.07)
     canton['bsl'] = canton['bsl'].buffer(0.06).buffer(-0.12).buffer(0.06)
     cut('swi', **{k: g.union(g.buffer(0.15).difference(unary_union([x for j, x in canton.items() if j != k]))) for k, g in canton.items() if k != 'swi'})
     LIGURIA = region(('Italy',), 'Imperia', 'Savona', 'Genova', 'La Spezia')
@@ -99,7 +102,7 @@ def cuts(folder):
                         [(11.05, 54.6), (11.4, 54.55), (11.4, 53), (8.4, 53)]),
         sch=area(B([(7.9, 55.05), (8.45, 55.03), (8.6, 54.91), (8.82, 54.91), (8.95, 54.9), (9.1, 54.86), (9.24, 54.81), (9.36, 54.82), (9.44, 54.8), (9.55, 54.84), (9.66, 54.85), (9.85, 54.83)], 181, 0.1),
                  [(10.2, 54.8), (10.6, 54.6), (10.6, 53), (7.9, 53)]),
-        jut=box(-80, 50, 40, 85).difference(ZEALAND))
+        grl=box(-80, 58, -10, 85), jut=box(-80, 50, 40, 85).difference(ZEALAND))
     cut('nor', opl=box(4, 57, 14, 63).difference(area(B([(9.95, 58.5), (9.7, 59.1), (9.75, 59.6), (10.1, 60.0), (10.3, 60.4), (10.9, 60.55), (11.4, 60.45), (11.9, 60.35), (12.9, 60.3)], 114), [(12.9, 58.5)])))
     cut('fin', hel=area(B([(23.2, 59.5), (23.45, 60.05), (23.9, 60.35), (24.3, 60.62), (25.0, 60.8), (25.8, 60.85), (26.9, 60.9)], 115), [(26.9, 59.5)]))
     # ---------- Italy, Austria, Prussia ----------
@@ -112,6 +115,9 @@ def cuts(folder):
         # Vienna between the Vienna Woods, the Danube and the Leitha lies inside Austria
         oen=box(12, 47, 18, 49.5).difference(area(B([(15.92, 48.02), (15.78, 48.16), (15.9, 48.33), (16.12, 48.36), (16.28, 48.5), (16.55, 48.44), (16.7, 48.3), (16.8, 48.13), (16.55, 48.07), (16.45, 47.92), (16.2, 47.87), (15.92, 48.02)], 179, 0.2))))
     # The papal legations: Bologna, Ferrara and Romagna; Milan keeps Modena and Mantua
+    # Tuscany: Pisa with Lucca, Leghorn and Elba on the coast, Siena with the Maremma in the south, Florence with Arezzo
+    cut('flo', pis=area(B([(10.75, 44.3), (10.72, 43.95), (10.8, 43.75), (10.93, 43.55), (10.97, 43.35), (10.9, 43.15), (10.75, 43.02), (10.62, 42.85)], 186, 0.12), [(10.6, 42.6), (9.5, 42.6), (9.5, 44.8), (10.75, 44.8)]),
+        sie=area(B([(10.6, 43.52), (11.0, 43.5), (11.35, 43.5), (11.58, 43.4), (11.72, 43.22), (11.95, 43.17), (12.3, 43.1)], 187, 0.12), [(12.6, 42.0), (10.4, 42.0)]))
     cut('ita', bol=area(B([(10.75, 43.9), (10.95, 44.3), (11.05, 44.55), (11.1, 44.8), (11.35, 44.95), (11.9, 44.96), (12.7, 44.95)], 180, 0.1), [(13.2, 44.9), (13.2, 43.5), (10.75, 43.5)]))
     # Hungary by its rivers: Transdanubia with Komarno across the Danube up to the Ipel, the lands beyond the Tisza, the Banat with Backa; Buda with Pest keeps the middle
     KOMARNO = area(B([(18.98, 48.3), (18.94, 48.08), (18.84, 47.97), (18.84, 47.8), (18.84, 47.7)], 167, 0.1), [(16.9, 47.7), (16.9, 48.6), (18.98, 48.6)])
@@ -134,7 +140,10 @@ def cuts(folder):
     # the outline of Central Bohemia, but only as big as the land of Vienna
     cut('boh', prg=scale(region(('Czech Republic', 'Czechia'), 'Prague', 'Středočeský'), 0.55, 0.55, origin=(14.42, 50.08)))
     # Austrian Poland along the Vistula: Cracow to the west, Lublin to the east
-    cut('apo', lub=area(west.stream((21.05, 52.3), (21.75, 50.68)), [(21.9, 50.2), (25, 50.2), (25, 53.2), (21.05, 53.2)]))
+    LUBLIN = area(west.stream((21.05, 52.3), (21.75, 50.68)), [(21.9, 50.2), (25, 50.2), (25, 53.2), (21.05, 53.2)])
+    # the north is Podlachia with Siedlce, down the Wieprz and the Tysmenica to the Bug; the south keeps Lublin and Zamosc
+    PODLACHIA = area(B([(21.2, 51.7), (21.8, 51.56), (22.05, 51.62), (22.35, 51.53), (22.6, 51.62), (22.85, 51.55), (23.1, 51.45), (23.35, 51.52), (23.65, 51.5), (24.6, 51.45)], 183, 0.12), [(24.6, 53.2), (21.0, 53.2)])
+    cut('apo', sdl=LUBLIN.intersection(PODLACHIA), lub=LUBLIN)
     # Prussian lands scattered over western and southern Germany are a province of their own
     cut('pru', enk=box(6, 51, 9.1, 53.75) | box(10, 48.9, 12.2, 50.5) | box(11.3, 51.4, 12.1, 51.76) | box(14.0, 51.6, 14.55, 51.885),
         brb=box(5, 48, 18, 55).difference(area(B([(12.5, 51.3), (12.7, 52.0), (12.75, 52.4), (12.95, 52.75), (13.4, 52.95), (13.9, 52.85), (14.1, 52.5), (14.0, 52.15), (13.8, 51.9), (13.75, 51.3)], 120))))
@@ -142,7 +151,10 @@ def cuts(folder):
     cut('ppl', poz=area(B([(19.95, 53.9), (19.65, 53.3), (19.35, 53.12), (19.0, 53.05), (18.72, 52.93), (18.5, 52.8), (18.32, 52.6), (18.2, 52.45), (17.95, 52.3), (17.72, 52.12), (17.83, 51.95), (17.97, 51.8), (18.05, 51.6), (18.16, 51.4), (18.1, 51.2), (17.9, 50.9)], 121, 0.1),
                          [(15, 50.9), (15, 53.9)]),
         # down to the tip of Austrian Poland, so that no tail of Warsaw is left between the two
-        bia=area(B([(21.35, 54.0), (21.65, 53.45), (21.75, 53.12), (21.66, 52.95), (21.72, 52.78), (21.6, 52.4)], 122), [(25, 52), (25, 55.6), (21.35, 55.6)]))
+        bia=area(B([(21.35, 54.0), (21.65, 53.45), (21.75, 53.12), (21.66, 52.95), (21.72, 52.78), (21.6, 52.4)], 122), [(25, 52), (25, 55.6), (21.35, 55.6)]),
+        # Plock north of the Vistula and the Bug, Kalisz with Lodz and Czestochowa in the west; Warsaw keeps the middle
+        plo=area(B([(18.0, 52.62), (18.6, 52.72), (18.95, 52.66), (19.25, 52.6), (19.6, 52.5), (19.95, 52.42), (20.25, 52.4), (20.6, 52.42), (20.85, 52.5), (21.15, 52.53), (21.6, 52.62), (22.2, 52.6)], 184, 0.1), [(22.2, 54.2), (18.0, 54.2)]),
+        kal=area(B([(19.35, 53.2), (19.42, 52.6), (19.5, 52.3), (19.62, 52.1), (19.85, 51.95), (19.95, 51.75), (19.85, 51.55), (20.0, 51.35), (20.2, 51.2)], 185, 0.12), [(20.2, 49.8), (17.0, 49.8), (17.0, 53.2)]))
     # ---------- the Balkans ----------
     # Rumelia south of the Balkan mountains in three: Sofia with the Struma, Thrace beyond the Rhodopes, Plovdiv with Burgas;
     # Dobruja down to today's border of Romania and Bulgaria
@@ -263,7 +275,7 @@ def split(geo, folder):
             mine = unary_union(ps)
             others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
             res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
-    return mend(redraw(res, folder))
+    return fit(mend(redraw(res, folder)), ground(folder))
 
 
 def mend(geo):
@@ -303,12 +315,14 @@ def lines(g):
     return [x for x in getattr(g, 'geoms', [g]) if x.geom_type == 'LineString' and x.length > 0]
 
 
-def borders(geo, states):
+def borders(geo, states, land):
     """features state:X (one outline per state, drawn thicker) and inner:X (the borders between its provinces, each drawn once)"""
-    res = []
+    res = [{'type': 'Feature', 'id': 'base:land', 'properties': {}, 'geometry': mapping(land)}]
     for st, info in states.items():
         # close the seams between the provinces, so that a gap between two data sources is not drawn as a thick dot
         g = unary_union([geo[k].buffer(0.03, join_style=2) for k in info['parts']]).buffer(-0.03, join_style=2)
+        # but the straits stay open
+        g = unary_union([g.intersection(land), *(geo[k] for k in info['parts'])])
         alien = unary_union([geo[k] for k in geo if k not in info['parts']])
         polys = []
         for p in getattr(g, 'geoms', [g]):
@@ -333,7 +347,7 @@ def borders(geo, states):
 
 # key cities of the provinces that were split: each must lie in its own province
 CITIES = {
-    'apo': {'Krakow': (19.94, 50.065), 'Kielce': (20.63, 50.87), 'Radom': (21.15, 51.4)}, 'lub': {'Lublin': (22.57, 51.25), 'Siedlce': (22.27, 52.17), 'Zamosc': (23.25, 50.72)},
+    'apo': {'Krakow': (19.94, 50.065), 'Kielce': (20.63, 50.87), 'Radom': (21.15, 51.4)}, 'lub': {'Lublin': (22.57, 51.25), 'Zamosc': (23.25, 50.72)}, 'sdl': {'Siedlce': (22.27, 52.17), 'Lukow': (22.38, 51.93)},
     'orl': {'Orleans': (1.9, 47.9), 'Tours': (0.69, 47.39)}, 'lim': {'Limoges': (1.26, 45.83), 'Chateauroux': (1.69, 46.81)}, 'loi': {'Nantes': (-1.5, 47.25), 'Angers': (-0.55, 47.47)},
     'poi': {'Poitiers': (0.34, 46.58), 'La Rochelle': (-1.1, 46.17)}, 'lyo': {'Lyon': (4.8, 45.76), 'Clermont': (3.08, 45.78)}, 'dau': {'Grenoble': (5.72, 45.19), 'Chambery': (5.92, 45.57)},
     'als': {'Strasbourg': (7.70, 48.58), 'Colmar': (7.36, 48.08)}, 'lor': {'Metz': (6.18, 49.12), 'Thionville': (6.17, 49.36)}, 'shm': {'Nancy': (6.18, 48.69), 'Epinal': (6.45, 48.17), 'Reims': (4.03, 49.26), 'Troyes': (4.07, 48.3), 'Chaumont': (5.14, 48.11)}, 'bur': {'Dijon': (5.04, 47.32)}, 'frc': {'Besancon': (6.02, 47.24)},
@@ -341,7 +355,7 @@ CITIES = {
     'ned': {'Amsterdam': (4.88, 52.35), 'Rotterdam': (4.6, 51.92), 'Eindhoven': (5.47, 51.44), 'Breda': (4.78, 51.59), 'Middelburg': (3.61, 51.5), 'Nijmegen': (5.86, 51.84)},
     'fri': {'Utrecht': (5.12, 52.09), 'Groningen': (6.56, 53.2), 'Arnhem': (5.9, 51.99), 'Leeuwarden': (5.8, 53.2)},
     'rhl': {'Cologne': (6.9, 50.94), 'Aachen': (6.08, 50.78), 'Bonn': (7.05, 50.72)}, 'gva': {'Geneva': (6.15, 46.21), 'Lausanne': (6.64, 46.53)}, 'bsl': {'Basel': (7.6, 47.54), 'Solothurn': (7.54, 47.21)}, 'zur': {'Zurich': (8.54, 47.38), 'St. Gallen': (9.37, 47.42)},
-    'swi': {'Bern': (7.45, 46.95), 'Zermatt': (7.75, 46.02), 'Lugano': (8.95, 46.03), 'Chur': (9.53, 46.85)}, 'gen': {'Genoa': (8.93, 44.43), 'Savona': (8.47, 44.32)}, 'pie': {'Turin': (7.69, 45.07), 'Alessandria': (8.61, 44.91)}, 'cor': {'Corte': (9.15, 42.31)}, 'prv': {'Aix': (5.45, 43.53), 'Nice': (7.22, 43.75)},
+    'swi': {'Bern': (7.45, 46.95), 'Zermatt': (7.75, 46.02)}, 'grb': {'Lugano': (8.95, 46.03), 'Chur': (9.53, 46.85)}, 'flo': {'Florence': (11.25, 43.77), 'Arezzo': (11.88, 43.46)}, 'pis': {'Pisa': (10.4, 43.72), 'Lucca': (10.5, 43.84), 'Portoferraio': (10.25, 42.78)}, 'sie': {'Siena': (11.33, 43.32), 'Grosseto': (11.11, 42.76)}, 'gen': {'Genoa': (8.93, 44.43), 'Savona': (8.47, 44.32)}, 'pie': {'Turin': (7.69, 45.07), 'Alessandria': (8.61, 44.91)}, 'cor': {'Corte': (9.15, 42.31)}, 'prv': {'Aix': (5.45, 43.53), 'Nice': (7.22, 43.75)},
     'pfz': {'Mainz': (8.2, 49.95), 'Speyer': (8.4, 49.32), 'Saarbruecken': (7.0, 49.23), 'Kreuznach': (7.86, 49.84)},
     'wes': {'Muenster': (7.62, 51.96), 'Paderborn': (8.75, 51.72), 'Duesseldorf': (6.88, 51.23), 'Siegen': (8.02, 50.87), 'Oldenburg': (8.21, 53.14)}, 'hes': {'Kassel': (9.49, 51.31), 'Frankfurt': (8.68, 50.11), 'Darmstadt': (8.65, 49.87), 'Wiesbaden': (8.24, 50.12)},
     'han': {'Hanover': (9.73, 52.37), 'Goettingen': (9.93, 51.53), 'Celle': (10.08, 52.62), 'Osnabrueck': (8.05, 52.28)}, 'brm': {'Bremen': (8.8, 53.08), 'Stade': (9.47, 53.6), 'Lueneburg': (10.41, 53.25), 'Verden': (9.23, 52.92)},
@@ -357,26 +371,26 @@ CITIES = {
     'den': {'Roskilde': (12.08, 55.64), 'Maribo': (11.5, 54.77)}, 'jut': {'Aarhus': (10.1, 56.15), 'Odense': (10.39, 55.4)}, 'sch': {'Schleswig': (9.55, 54.52), 'Husum': (9.05, 54.48)}, 'hol': {'Kiel': (10.13, 54.32), 'Itzehoe': (9.52, 53.93)}, 'nor': {'Oslo': (10.75, 59.95)}, 'opl': {'Kristiansand': (8.0, 58.2), 'Lillehammer': (10.46, 61.11)},
     'tro': {'Trondheim': (10.4, 63.3)}, 'nno': {'Narvik': (17.6, 68.35), 'Karasjok': (25.5, 69.47)},
     'fin': {'Turku': (22.27, 60.45), 'Pori': (21.8, 61.48)}, 'tav': {'Tampere': (23.76, 61.5), 'Lahti': (25.66, 60.98)}, 'vas': {'Vasa': (21.8, 63.05), 'Jyvaskyla': (25.75, 62.24)}, 'oul': {'Oulu': (25.6, 65.0)}, 'lap': {'Inari': (27.03, 68.9), 'Rovaniemi': (25.72, 66.5)}, 'sav': {'Mikkeli': (27.27, 61.69), 'Joensuu': (29.76, 62.6)},
-    'swe': {'Uppsala': (17.64, 59.86), 'Nykoping': (17.0, 58.78)}, 'sve': {'Karlstad': (13.5, 59.45), 'Falun': (15.63, 60.6)}, 'got': {'Gothenburg': (12.05, 57.72)}, 'sma': {'Norrkoping': (16.1, 58.58), 'Visby': (18.4, 57.6), 'Vaxjo': (14.8, 56.88), 'Oland': (16.65, 56.75)}, 'skn': {'Lund': (13.2, 55.7)},
+    'swe': {'Uppsala': (17.64, 59.86), 'Nykoping': (17.0, 58.78)}, 'sve': {'Karlstad': (13.5, 59.45), 'Falun': (15.63, 60.6)}, 'got': {'Gothenburg': (12.05, 57.72)}, 'sma': {'Norrkoping': (16.1, 58.58), 'Visby': (18.4, 57.6), 'Vaxjo': (14.8, 56.88), 'Oland': (16.65, 56.75)}, 'skn': {'Lund': (13.2, 55.7)}, 'spo': {'Stralsund': (13.05, 54.28), 'Ruegen': (13.4, 54.42)},
     'jmt': {'Gavle': (17.05, 60.68), 'Ostersund': (14.6, 63.2)}, 'nrl': {'Umea': (20.2, 63.85)}, 'nbt': {'Lulea': (22.0, 65.62), 'Kiruna': (20.23, 67.85)}, 'hel': {'Helsinki': (24.94, 60.25)}, 'rom': {'Rome': (12.5, 41.9)}, 'anc': {'Ancona': (13.4, 43.55)},
     'aut': {'Vienna': (16.37, 48.21)}, 'oen': {'Linz': (14.29, 48.31), 'St. Poelten': (15.62, 48.2)}, 'prg': {'Prague': (14.42, 50.08)}, 'luz': {'Wittenberg': (12.65, 51.87), 'Luebben': (13.9, 51.94)}, 'bol': {'Bologna': (11.34, 44.49), 'Ravenna': (12.2, 44.42), 'Ferrara': (11.62, 44.83)}, 'sty': {'Graz': (15.44, 47.07), 'Klagenfurt': (14.31, 46.72)}, 'hun': {'Pest': (19.1, 47.5), 'Balassagyarmat': (19.29, 48.05)}, 'zad': {'Pecs': (18.23, 46.07), 'Veszprem': (17.91, 47.09), 'Komarno': (18.12, 47.77), 'Nove Zamky': (18.16, 47.98)},
     'zat': {'Debrecen': (21.63, 47.53), 'Oradea': (21.93, 47.06)}, 'uzh': {'Uzhhorod': (22.35, 48.6)}, 'suc': {'Suceava': (26.2, 47.65)}, 'buk': {'Chernivtsi': (25.94, 48.29)},
     'ega': {'Lviv': (24.03, 49.84)}, 'ter': {'Ternopil': (25.6, 49.55)}, 'sta': {'Stanislau': (24.71, 48.92)}, 'ban': {'Timisoara': (21.23, 45.75), 'Novi Sad': (19.8, 45.35)},
     'ill': {'Pula': (13.88, 44.9), 'Rijeka': (14.44, 45.36), 'Gospic': (15.37, 44.55), 'Knin': (16.2, 44.04)}, 'slv': {'Ljubljana': (14.5, 46.05), 'Maribor': (15.65, 46.53)}, 'cro': {'Zagreb': (15.98, 45.81), 'Karlovac': (15.55, 45.49), 'Osijek': (18.67, 45.53)},
     'pru': {'Berlin': (13.4, 52.52), 'Potsdam': (13.06, 52.4)}, 'brb': {'Magdeburg': (11.7, 52.1), 'Kustrin': (14.9, 52.6)}, 'enk': {'Dortmund': (7.46, 51.51), 'Ansbach': (10.57, 49.3)},
-    'ppl': {'Warsaw': (20.98, 52.23), 'Plock': (19.7, 52.55), 'Czestochowa': (19.12, 50.8)}, 'poz': {'Poznan': (16.93, 52.41), 'Bydgoszcz': (18.0, 53.12), 'Torun': (18.6, 53.01)}, 'bia': {'Bialystok': (23.1, 53.13), 'Suwalki': (22.93, 54.1)},
+    'ppl': {'Warsaw': (20.98, 52.23), 'Lowicz': (19.95, 52.1)}, 'plo': {'Plock': (19.7, 52.56), 'Ciechanow': (20.62, 52.88)}, 'kal': {'Kalisz': (18.09, 51.76), 'Lodz': (19.46, 51.77), 'Czestochowa': (19.12, 50.8)}, 'poz': {'Poznan': (16.93, 52.41), 'Bydgoszcz': (18.0, 53.12), 'Torun': (18.6, 53.01)}, 'bia': {'Bialystok': (23.1, 53.13), 'Suwalki': (22.93, 54.1)},
     'bul': {'Pleven': (24.61, 43.41), 'Ruse': (25.97, 43.83), 'Varna': (27.85, 43.21)}, 'rum': {'Plovdiv': (24.75, 42.15), 'Burgas': (27.4, 42.52)}, 'sof': {'Sofia': (23.32, 42.7)}, 'thr': {'Komotini': (25.4, 41.12)}, 'dob': {'Tulcea': (28.79, 45.17), 'Constanta': (28.55, 44.18)},
     'ser': {'Belgrade': (20.5, 44.75), 'Kragujevac': (20.92, 44.01)}, 'kos': {'Nis': (21.9, 43.32), 'Pristina': (21.17, 42.66)}, 'mac': {'Skopje': (21.43, 42.0), 'Bitola': (21.33, 41.03)},
     'bos': {'Sarajevo': (18.41, 43.86), 'Banja Luka': (17.19, 44.77), 'Travnik': (17.66, 44.23)}, 'hrz': {'Mostar': (17.81, 43.34)}, 'alb': {'Tirana': (19.82, 41.33)}, 'mng': {'Cetinje': (18.95, 42.4)},
     'wal': {'Bucharest': (26.1, 44.43)}, 'olt': {'Craiova': (23.8, 44.32)}, 'mol': {'Iasi': (27.5, 47.16)}, 'bes': {'Chisinau': (28.86, 47.0), 'Akkerman': (30.33, 46.18), 'Izmail': (28.85, 45.4), 'Khotyn': (26.48, 48.48)},
     'ost': {'Riga': (24.3, 57.0), 'Wenden': (25.27, 57.31)}, 'kur': {'Mitau': (23.7, 56.65), 'Libau': (21.05, 56.5)}, 'est': {'Reval': (24.75, 59.4), 'Dorpat': (26.72, 58.38), 'Arensburg': (22.6, 58.4)}, 'lit': {'Vilnius': (25.28, 54.69)}, 'zmu': {'Taurage': (22.4, 55.25), 'Siauliai': (23.3, 55.93)},
     'bel': {'Minsk': (27.56, 53.9)}, 'grd': {'Grodno': (23.9, 53.68)}, 'pol': {'Brest': (23.8, 52.1), 'Pinsk': (26.1, 52.12)}, 'vit': {'Vitebsk': (30.2, 55.19)}, 'mog': {'Mogilev': (30.33, 53.9), 'Gomel': (31.0, 52.45)},
-    'ukr': {'Kyiv': (30.45, 50.45)}, 'chk': {'Cherkasy': (32.0, 49.42), 'Uman': (30.2, 48.75), 'Elisavetgrad': (32.26, 48.5)}, 'vln': {'Lutsk': (25.33, 50.75), 'Rivne': (26.25, 50.62)}, 'zhi': {'Zhytomyr': (28.66, 50.25)}, 'pod': {'Kamianets': (26.6, 48.75)}, 'vin': {'Vinnytsia': (28.47, 49.23)}, 'lev': {'Poltava': (34.5, 49.6)}, 'chg': {'Chernigov': (31.3, 51.5)}, 'sum': {'Konotop': (33.2, 51.24)},
+    'ukr': {'Kyiv': (30.45, 50.45)}, 'chk': {'Cherkasy': (32.0, 49.42), 'Uman': (30.2, 48.75)}, 'vln': {'Lutsk': (25.33, 50.75), 'Rivne': (26.25, 50.62)}, 'zhi': {'Zhytomyr': (28.66, 50.25)}, 'pod': {'Kamianets': (26.6, 48.75)}, 'vin': {'Vinnytsia': (28.47, 49.23)}, 'lev': {'Poltava': (34.5, 49.6)}, 'chg': {'Chernigov': (31.3, 51.5)}, 'sum': {'Konotop': (33.2, 51.24)},
     'slo': {'Kharkov': (36.23, 50.0)}, 'bgd': {'Belgorod': (36.6, 50.6)}, 'stb': {'Starobelsk': (38.9, 49.28), 'Bakhmut': (38.0, 48.6), 'Mariupol': (37.55, 47.15)}, 'nov': {'Odessa': (30.70, 46.55), 'Tiraspol': (29.62, 46.86)}, 'nik': {'Nikolaev': (32.0, 47.1)}, 'hrs': {'Kherson': (32.62, 46.65)}, 'zap': {'Melitopol': (35.37, 46.85)}, 'kry': {'Simferopol': (34.1, 44.95), 'Kerch': (36.35, 45.33)}, 'ekt': {'Ekaterinoslav': (35.0, 48.4)},
-    'rus': {'Moscow': (37.6, 55.75)}, 'smo': {'Smolensk': (32.3, 54.78), 'Bryansk': (34.37, 53.25)}, 'tve': {'Tver': (35.9, 56.9)}, 'yar': {'Yaroslavl': (39.9, 57.62), 'Vladimir': (40.4, 56.13)}, 'krs': {'Kursk': (36.2, 51.73), 'Tula': (37.62, 54.19)}, 'tam': {'Tambov': (41.4, 52.7)}, 'ryz': {'Ryazan': (39.74, 54.6)},
+    'rus': {'Moscow': (37.6, 55.75)}, 'smo': {'Smolensk': (32.3, 54.78)}, 'std': {'Starodub': (32.76, 52.58), 'Bryansk': (34.37, 53.25)}, 'tve': {'Tver': (35.9, 56.9)}, 'yar': {'Yaroslavl': (39.9, 57.62)}, 'vla': {'Vladimir': (40.4, 56.13)}, 'krs': {'Kursk': (36.2, 51.73)}, 'tul': {'Tula': (37.62, 54.19)}, 'vrn': {'Voronezh': (39.2, 51.67)}, 'eli': {'Elisavetgrad': (32.26, 48.51)}, 'vya': {'Vyatka': (49.66, 58.6)}, 'sim': {'Simbirsk': (48.4, 54.32), 'Samara': (50.15, 53.2)}, 'grl': {'Godthab': (-50.5, 64.6)}, 'tam': {'Tambov': (41.4, 52.7)}, 'ryz': {'Ryazan': (39.74, 54.6)},
     'spb': {'Petersburg': (30.4, 59.9)}, 'ing': {'Vyborg': (28.75, 60.75), 'Gatchina': (30.13, 59.5)}, 'psk': {'Pskov': (28.6, 57.75), 'Velikie Luki': (30.52, 56.34)}, 'nvg': {'Novgorod': (31.3, 58.45)}, 'olo': {'Petrozavodsk': (34.0, 61.85)},
-    'arh': {'Archangel': (41.0, 64.3)}, 'kol': {'Kola': (33.5, 68.5)}, 'vlg': {'Vologda': (39.9, 59.25), 'Cherepovets': (37.9, 59.12), 'Ustyug': (46.3, 60.76)}, 'vol': {'Kazan': (49.1, 55.7), 'Vyatka': (49.6, 58.6)}, 'niz': {'Nizhny': (44.0, 56.2)}, 'srt': {'Saratov': (45.8, 51.6), 'Samara': (50.3, 53.2)}, 'ast': {'Astrakhan': (47.9, 46.5)},
-    'don': {'Cherkassk': (40.0, 47.4)}, 'vgd': {'Tsaritsyn': (44.4, 48.75)}, 'kub': {'Stavropol': (42.0, 45.0), 'Ekaterinodar': (39.0, 45.03)}, 'gru': {'Kutaisi': (42.7, 42.27)}, 'ura': {'Perm': (56.2, 57.9)}, 'orb': {'Orenburg': (55.1, 51.8), 'Ufa': (55.97, 54.74)}, 'sib': {'Tobolsk': (68.25, 58.2), 'Irkutsk': (104.3, 52.3), 'Okhotsk': (143.0, 59.5)},
+    'arh': {'Archangel': (41.0, 64.3)}, 'kol': {'Kola': (33.5, 68.5)}, 'vlg': {'Vologda': (39.9, 59.25), 'Cherepovets': (37.9, 59.12), 'Ustyug': (46.3, 60.76)}, 'vol': {'Kazan': (49.1, 55.7), 'Cheboksary': (47.25, 56.1)}, 'niz': {'Nizhny': (44.0, 56.2)}, 'srt': {'Saratov': (45.8, 51.6), 'Penza': (45.0, 53.2)}, 'ast': {'Astrakhan': (47.9, 46.5)},
+    'don': {'Cherkassk': (40.0, 47.4)}, 'vgd': {'Tsaritsyn': (44.4, 48.75)}, 'kub': {'Ekaterinodar': (39.0, 45.03)}, 'stv': {'Stavropol': (42.0, 45.0)}, 'dag': {'Derbent': (48.05, 42.1)}, 'kab': {'Vladikavkaz': (44.67, 43.02)}, 'gru': {'Kutaisi': (42.7, 42.27)}, 'ura': {'Perm': (56.2, 57.9)}, 'orb': {'Orenburg': (55.1, 51.8), 'Ufa': (55.97, 54.74)}, 'sib': {'Tobolsk': (68.25, 58.2), 'Irkutsk': (104.3, 52.3), 'Okhotsk': (143.0, 59.5)},
     'ott': {'Istanbul': (28.9, 41.1), 'Istanbul-Asia': (29.15, 40.98)}, 'brs': {'Bursa': (29.06, 40.19)}, 'izm': {'Smyrna': (27.25, 38.4), 'Antalya': (30.7, 36.95)}, 'ana': {'Ankara': (32.85, 39.93)}, 'krm': {'Konya': (32.48, 37.87), 'Adana': (35.2, 37.05), 'Nicosia': (33.36, 35.17)}, 'trb': {'Trabzon': (39.7, 40.9), 'Sivas': (37.02, 39.75)},
     'arm': {'Erzurum': (41.27, 39.9)}, 'diy': {'Diyarbakir': (40.2, 37.92)}, 'mes': {'Baghdad': (44.4, 33.3)}, 'mos': {'Mosul': (43.13, 36.34)}, 'bsr': {'Basra': (47.78, 30.51), 'Kuwait': (47.8, 29.3)}, 'has': {'Hofuf': (49.6, 25.4)},
     'egy': {'Cairo': (31.24, 30.04), 'Alexandria': (29.92, 31.2), 'El Arish': (33.8, 31.1)}, 'meg': {'Minya': (30.75, 28.1), 'Asyut': (31.18, 27.18)}, 'ueg': {'Luxor': (32.64, 25.7), 'Aswan': (32.9, 24.09)},
@@ -416,7 +430,7 @@ if __name__ == '__main__':
     geo = split({k: shape(f['geometry']) for k, f in old.items() if k != 'lakes' and ':' not in k}, folder)
     res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in geo.items()]
     # dumps, not dump: only the former uses the fast encoder
-    text = json.dumps({'type': 'FeatureCollection', 'features': res + borders(geo, states()) + [old['lakes']]})
+    text = json.dumps({'type': 'FeatureCollection', 'features': res + borders(geo, states(), ground(folder)) + [old['lakes']]})
     with open(dst, 'w') as out:
         out.write(text)
     check(geo)

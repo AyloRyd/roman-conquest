@@ -120,13 +120,13 @@ describe('правила', () => {
   it('ползунок для нескольких армий делит число по их размеру', () => {
     let s = newGame(1);
     s.regions.dau.troops = 12;
-    s.regions.ita.troops = 6;
-    s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('dau'), tap('ita'), { type: 'amount', amount: 9 });
-    expect([marchSize(s, 'dau'), marchSize(s, 'ita')]).toEqual([6, 3]);
+    s.regions.pie.troops = 6;
+    s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('dau'), tap('pie'), { type: 'amount', amount: 9 });
+    expect([marchSize(s, 'dau'), marchSize(s, 'pie')]).toEqual([6, 3]);
     setRelation(s, 'R', 'SWI', 'war');
     s.regions.swi.troops = 0; // боя нет: видно, сколько вышло из каждой земли
     const after = play(s, tap('swi'));
-    expect((['dau', 'ita', 'swi'] as const).map((id) => after.regions[id].troops)).toEqual([6, 3, 9]);
+    expect((['dau', 'pie', 'swi'] as const).map((id) => after.regions[id].troops)).toEqual([6, 3, 9]);
   });
 
   it('за ход провинция даёт рекрутов по населению', () => {

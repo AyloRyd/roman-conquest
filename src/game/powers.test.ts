@@ -131,7 +131,7 @@ describe('мир с требованиями', () => {
     const s = winning();
     expect(validDemand(s, 'R', ['rhl', 'rhl'])).toBe(false);
     expect(validDemand(s, 'R', ['sil'])).toBe(false);
-    expect(validDemand(s, 'SWI', ['swi', 'gva', 'bsl', 'zur'])).toBe(false);
+    expect(validDemand(s, 'SWI', ['swi', 'grb', 'gva', 'bsl', 'zur'])).toBe(false);
   });
 });
 

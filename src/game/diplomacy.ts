@@ -66,6 +66,9 @@ export function canPass(s: GameState, guest: Side, host: Side) {
   return s.passages.includes(passageKey(guest, host));
 }
 
+/** Может ли армия guest встать в землях host: у союзника и у того, кто дал право прохода. */
+export const welcome = (s: GameState, guest: Side, host: Side) => allied(s, guest, host) || canPass(s, guest, host);
+
 /** Меняет черновик. Предложения этой пары сгорают: они были про старые отношения. */
 export function setRelation(s: GameState, a: Side, b: Side, r: Relation) {
   if (r === 'peace') delete s.relations[pair(a, b)];

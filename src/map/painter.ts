@@ -60,6 +60,8 @@ const EVERYWHERE = 'M-9000,-9000L9000,-9000L9000,9000L-9000,9000Z';
 /** Щели между землями не шире этого, в единицах карты; граница той же ширины их закрывает сама. */
 const CRACK = 1.1;
 
+const SEA = '#a9cbe0';
+
 /** Рисует плитки карты. Работает в фоновом потоке, а где его нет — прямо на странице. */
 export class Painter {
   private outlines = new Map<string, Outline>();
@@ -78,28 +80,20 @@ export class Painter {
   }
 
   /** Узор, привязанный к карте: клетка рисуется сразу в нужном масштабе, поэтому не мылится. */
-  private pattern(ctx: Context, name: 'sea' | 'hatch', scale: number) {
+  private pattern(ctx: Context, name: 'hatch', scale: number) {
     if (this.patternScale !== scale) this.patterns.clear();
     this.patternScale = scale;
     let pattern = this.patterns.get(name);
     if (pattern) return pattern;
-    const unit = name === 'sea' ? 40 : 9;
+    const unit = 9;
     const side = Math.max(4, Math.ceil(unit * scale));
     const cell = makeCanvas(side, side);
     const g = cell.getContext('2d') as Context;
     g.scale(side / unit, side / unit);
-    if (name === 'sea') {
-      g.fillStyle = '#a9cbe0';
-      g.fillRect(0, 0, 40, 40);
-      g.strokeStyle = '#93b9d1';
-      g.lineWidth = 2;
-      g.stroke(new Path2D('M4 22q6-5 12 0t12 0'));
-    } else {
-      g.fillStyle = 'rgba(0,0,0,.16)';
-      g.fillRect(0, 0, 3, 9);
-    }
+    g.fillStyle = 'rgba(0,0,0,.16)';
+    g.fillRect(0, 0, 3, 9);
     pattern = ctx.createPattern(cell, 'repeat')!;
-    pattern.setTransform(new DOMMatrix().rotate(name === 'hatch' ? 45 : 0).scale(unit / side));
+    pattern.setTransform(new DOMMatrix().rotate(45).scale(unit / side));
     this.patterns.set(name, pattern);
     return pattern;
   }
@@ -113,7 +107,7 @@ export class Painter {
     for (const op of ops) {
       // под толстой границей щелей и так не видно
       if (op.crack && CRACK * scale < 2.2 * pen) continue;
-      const style = op.fill === 'sea' || op.fill === 'hatch' ? this.pattern(ctx, op.fill, scale) : op.fill;
+      const style = op.fill === 'hatch' ? this.pattern(ctx, op.fill, scale) : op.fill === 'sea' ? SEA : op.fill;
       if (style) ctx.fillStyle = style;
       ctx.globalAlpha = op.alpha ?? 1;
       if (op.fill === 'sea') ctx.fill(this.sea, 'evenodd');

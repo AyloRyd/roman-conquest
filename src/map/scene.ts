@@ -1,7 +1,7 @@
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
 import { lands, me, party, routes, unionOf } from '../game/engine';
-import { allied, atWar, landsOf, sideOf } from '../game/diplomacy';
+import { atWar, landsOf, sideOf, welcome } from '../game/diplomacy';
 import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
 
@@ -9,7 +9,7 @@ import { STANCE, stance } from '../components/Diplomacy';
 export interface Op {
   /** Имена контуров из OUTLINES; у моря пусто: оно всюду, где нет суши. */
   paths: string[];
-  /** Цвет, волны моря или штриховка занятой земли. */
+  /** Цвет, море или штриховка занятой земли. */
   fill?: string | 'sea' | 'hatch';
   stroke?: string;
   width?: number;
@@ -35,7 +35,7 @@ for (const [state, d] of Object.entries(MAP.inner)) OUTLINES['in:' + state] = d;
 for (const [state, d] of Object.entries(MAP.states)) OUTLINES['st:' + state] = d;
 
 /** Сюда можно привести войска миром: своя земля или земля союзника. */
-export const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || allied(game, me(game), sideOf(game, id));
+export const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || welcome(game, me(game), sideOf(game, id));
 
 /** Бледный цвет земли вне кампании: 30% цвета поверх суши. */
 const pale = (color: string) => {

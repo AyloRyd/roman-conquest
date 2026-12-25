@@ -152,7 +152,7 @@ describe('мир и перемирие', () => {
     capital.regions.aut.owner = 'R';
     expect(peaceAnswer(capital, 'AUT', 'R').yes).toBe(true);
     const lands = newGame(1);
-    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'uzh', 'suc', 'ban', 'svk', 'ven', 'tir'], 1);
+    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'uzh', 'suc', 'ban', 'svk', 'ven', 'tir', 'apo'], 1);
     expect(peaceAnswer(lands, 'AUT', 'R').yes).toBe(true);
     const weak = newGame(1);
     weak.regions.fra.troops = 900;
@@ -427,26 +427,35 @@ describe('право прохода', () => {
   /** Проходы, которые касаются Романа: немецкие земли с начала партии открыты Пруссии и Австрии. */
   const mine = (s: GameState) => s.passages.filter((p) => p.split('>').includes('R'));
 
-  it('союзник пропускает сам: через одну его землю можно напасть на Порту', () => {
+  it('союзник пускает к себе, а напасть на Порту можно уже из его земли, следующим ходом', () => {
     const s = newGame(1);
     setRelation(s, 'R', 'POR', 'war');
     s.regions.gsc.troops = 90;
     give(s, 'R', ['ocs'], 90);
-    expect(routes(s, 'ocs').get('opo')).toHaveLength(1);
-    expect(march(s, 'ocs', 'opo').regions.opo.owner).toBe('R');
-    expect(march(s, 'gsc', 'nav').regions.nav.owner).toBe('ESP');
-    // мирная земля за союзником — не цель
-    setRelation(s, 'R', 'POR', 'peace');
     expect(routes(s, 'ocs').has('opo')).toBe(false);
+    const there = march(s, 'ocs', 'leo');
+    expect([there.regions.leo.owner, there.guests.leo]).toEqual(['ESP', { R: 90 }]);
+    expect(march({ ...there, tired: {} }, 'leo', 'opo').regions.opo.owner).toBe('R');
+    expect(march(s, 'gsc', 'nav').regions.nav.owner).toBe('ESP');
+    // мирная земля рядом с армией — не цель
+    setRelation(there, 'R', 'POR', 'peace');
+    expect(march({ ...there, tired: {} }, 'leo', 'opo').regions.opo.owner).toBe('POR');
   });
 
-  it('насквозь армия проходит только одну провинцию, свою или союзную', () => {
+  it('насквозь армия проходит только одну провинцию, и только свою', () => {
     const s = newGame(1);
     for (const id of REGION_IDS) for (const path of routes(s, id).values()) expect(path.length).toBeLessThanOrEqual(BALANCE.passageSteps);
     expect(BALANCE.passageSteps).toBe(1);
-    // из Тироля через Баварию — в Верхний Пфальц, но не в Богемию; из Эльзаса до Вены не достать
+    for (const id of REGION_IDS) for (const [through] of routes(s, id).values()) if (through) expect(s.regions[through].owner).toBe(s.regions[id].owner);
+    // из Тироля в Верхний Пфальц — через свой Линц, а не через союзную Баварию
     setRelation(s, 'AUT', 'BAV', 'ally');
-    expect(routes(s, 'tir').get('obp')).toEqual(['bav']);
+    expect([routes(s, 'tir').get('bav'), routes(s, 'tir').get('obp')]).toEqual([[], ['oen']]);
+    // за союзным Аугсбургом — Вюртемберг: туда за ход не дойти, а через занятый в войне можно
+    setRelation(s, 'AUT', 'WUR', 'ally');
+    expect(routes(s, 'tir').has('wur')).toBe(false);
+    const taken = structuredClone(s);
+    taken.regions.aug.owner = 'AUT';
+    expect(routes(taken, 'tir').get('wur')).toEqual(['aug']);
     expect(routes(s, 'tir').get('boh')).toEqual(['oen']); // только через свою Австрию
     expect(routes(s, 'als').has('aut')).toBe(false);
     // по своим землям — к себе через одну, но не в атаку
@@ -455,18 +464,31 @@ describe('право прохода', () => {
     expect([routes(s, 'als').has('bad'), routes(s, 'shm').has('bad')]).toEqual([true, false]);
   });
 
+  it('через занятую землю проскочить можно, только если она граничит со своей незанятой', () => {
+    const s = newGame(1);
+    give(s, 'R', ['ven', 'slv', 'bol']);
+    // Милан граничит с Пьемонтом: из Пьемонта через него — в Венецию
+    expect(routes(s, 'pie').get('ven')).toEqual(['ita']);
+    // Венеция от своей земли уже далеко: из Милана через неё в Крайну не пройти, только по одной
+    expect(routes(s, 'ita').get('ven')).toEqual([]);
+    expect(routes(s, 'ita').has('slv')).toBe(false);
+    expect(routes(s, 'ven').get('slv')).toEqual([]);
+  });
+
   it('у нейтральной страны проход просят отдельно, союза и войн он не создаёт', () => {
     let s = newGame(1);
     s.regions.frc.troops = 90;
     s.regions.tir.troops = 1;
-    expect(routes(s, 'frc').has('tir')).toBe(false);
+    expect(march(s, 'frc', 'swi').guests).toEqual({});
     s = play(s, { type: 'passage', side: 'SWI' });
     expect(relation(s, 'R', 'SWI')).toBe('peace');
     expect(atWar(s, 'SWI', 'AUT')).toBe(false);
-    expect(routes(s, 'frc').get('tir')).toEqual(['swi']);
-    // право одностороннее
-    expect(routes(s, 'tir').has('frc')).toBe(false);
-    s = march(s, 'frc', 'tir');
+    // за один ход — только в саму Швейцарию, дальше по одной земле за ход — до самого Тироля
+    expect(routes(s, 'frc').has('tir')).toBe(false);
+    s = march(s, 'frc', 'swi');
+    expect([s.regions.swi.owner, s.guests.swi]).toEqual(['NEU', { R: 90 }]);
+    s = march({ ...s, tired: {} }, 'swi', 'zur');
+    s = march({ ...s, tired: {} }, 'zur', 'tir');
     expect([s.regions.tir.owner, s.regions.swi.owner]).toEqual(['R', 'NEU']);
     // война закрывает проход, мир его не возвращает
     s = play(s, { type: 'declare', side: 'SWI' });
@@ -531,7 +553,7 @@ describe('право прохода', () => {
 describe('общая атака', () => {
   const ready = () => {
     const s = newGame(1);
-    for (const id of ['ita', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id].troops = 11;
+    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
     s.regions.swi.troops = 20;
     s.regions.pfz.troops = 0; // достала бы через союзный Баден
     setRelation(s, 'R', 'SWI', 'war');
@@ -540,12 +562,12 @@ describe('общая атака', () => {
 
   it('вместе берут землю, которую по одному не взять', () => {
     const s = ready();
-    expect(assault(s)?.from.sort()).toEqual(['dau', 'frc', 'ita', 'pie']);
-    expect(march(ready(), 'ita', 'swi').regions.swi.owner).toBe('NEU');
+    expect(assault(s)?.from.sort()).toEqual(['dau', 'frc', 'gva', 'pie']);
+    expect(march(ready(), 'gva', 'swi').regions.swi.owner).toBe('NEU');
     const after = play(s, { type: 'assault' });
     expect(after.regions.swi.owner).toBe('R');
     expect(after.regions.swi.troops).toBeLessThanOrEqual(40);
-    for (const id of ['ita', 'dau', 'frc', 'pie'] as RegionId[]) expect(after.regions[id].troops).toBe(0);
+    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) expect(after.regions[id].troops).toBe(0);
     expect(marchSize(after, 'swi')).toBe(0);
   });
 
@@ -554,15 +576,15 @@ describe('общая атака', () => {
     expect(assault(s)?.from).not.toContain('pie');
     expect(play(s, { type: 'assault' }).regions.pie.troops).toBe(11);
     expect(assault(play(s, tap('swi')))?.from).toContain('pie');
-    for (const region of ['ita', 'dau', 'frc'] as RegionId[]) s = play(s, { type: 'aside', region });
+    for (const region of ['gva', 'dau', 'frc'] as RegionId[]) s = play(s, { type: 'aside', region });
     expect(play(s, { type: 'assault' }).regions).toEqual(s.regions);
   });
 
   it('подкрепление к армии у союзника отдыхает, а те, кто там уже стоял, идут дальше', () => {
     const start = newGame(1);
     start.guests = { frk: { R: 11 } };
-    start.regions.pfz.troops = 5;
-    const s = march(start, 'pfz', 'frk');
+    give(start, 'R', ['hes'], 5);
+    const s = march(start, 'hes', 'frk');
     expect([s.guests.frk, marchSize(s, 'frk')]).toEqual([{ R: 16 }, 11]);
     const moved = play(s, tap('frk'), tap('wur'));
     expect([moved.guests.frk, moved.guests.wur]).toEqual([{ R: 5 }, { R: 11 }]);
@@ -577,11 +599,11 @@ describe('общая атака', () => {
     const s = ready();
     s.regions.swi.troops = 500;
     const after = play(s, { type: 'assault' });
-    const home = (['ita', 'dau', 'frc', 'pie'] as RegionId[]).map((id) => after.regions[id].troops);
+    const home = (['gva', 'dau', 'frc', 'pie'] as RegionId[]).map((id) => after.regions[id].troops);
     // отошли: из 44 отрядов уцелела половина
     expect(home.reduce((a, b) => a + b)).toBe(44 * BALANCE.attackSaved);
     expect(Math.max(...home) - Math.min(...home)).toBeLessThanOrEqual(1);
-    expect(marchSize(after, 'ita')).toBe(0);
+    expect(marchSize(after, 'gva')).toBe(0);
   });
 
   it('без войны и в «Наборе» общей атаки нет', () => {
@@ -609,10 +631,16 @@ describe('армия в земле союзника', () => {
     expect(troopsOf(s, 'R')).toBe(troopsOf(newGame(1), 'R') + 40); // гости остаются в счёте своей державы
   });
 
-  it('к нейтральной стране с правом прохода встать нельзя', () => {
-    const s = play(newGame(1), { type: 'passage', side: 'SWI' });
-    s.regions.lyo.troops = 20;
-    expect(march(s, 'ita', 'swi').guests).toEqual({});
+  it('с правом прохода армия стоит в нейтральной земле, а с войной уходит домой', () => {
+    let s = play(newGame(1), { type: 'passage', side: 'SWI' });
+    s.regions.ita.troops = 20;
+    s = march(s, 'ita', 'swi');
+    expect(s.guests.swi).toEqual({ R: 20 });
+    // хозяина с Австрией война не связывает, но мои войска от неё отобьются
+    expect(defence(s, 'swi', 'AUT')).toBe(s.regions.swi.troops + 20);
+    const all = troopsOf(s, 'R');
+    s = play(s, { type: 'declare', side: 'SWI' });
+    expect([s.guests, troopsOf(s, 'R')]).toEqual([{}, all]);
   });
 
   it('вместе отбивают атаку, которую хозяин один не выдержал бы; потери делятся', () => {
@@ -782,32 +810,32 @@ describe('мир с возвратом занятого', () => {
 describe('поход из нескольких провинций', () => {
   const ready = () => {
     const s = newGame(1);
-    for (const id of ['ita', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id].troops = 11;
+    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
     s.regions.swi.troops = 20;
     setRelation(s, 'R', 'SWI', 'war');
     return play(s, { type: 'mode', mode: 'march' }, { type: 'party' });
   };
 
   it('отмечаешь свои земли, нажимаешь вражескую — бьют только отмеченные, вместе', () => {
-    const s = play(ready(), tap('ita'), tap('dau'), tap('pie'), tap('frc'), tap('pie'));
-    expect(party(s).from).toEqual(['ita', 'dau', 'frc']);
+    const s = play(ready(), tap('gva'), tap('dau'), tap('pie'), tap('frc'), tap('pie'));
+    expect(party(s).from).toEqual(['gva', 'dau', 'frc']);
     expect(party(s).goals).toContain('swi');
     const after = play(s, tap('swi'));
     expect(after.regions.swi.owner).toBe('R');
-    expect(['ita', 'dau', 'frc', 'pie'].map((id) => after.regions[id as RegionId].troops)).toEqual([0, 0, 0, 11]);
+    expect(['gva', 'dau', 'frc', 'pie'].map((id) => after.regions[id as RegionId].troops)).toEqual([0, 0, 0, 11]);
     expect(after.party).toEqual([]);
   });
 
   it('кто-то не достаёт — никто не выступает, игра говорит кто', () => {
-    const s = play(ready(), tap('ita'), tap('fra'), tap('swi'));
+    const s = play(ready(), tap('gva'), tap('fra'), tap('swi'));
     expect(s.regions.swi).toEqual({ owner: 'NEU', troops: 20 });
-    expect(party(s).from).toEqual(['ita', 'fra']);
+    expect(party(s).from).toEqual(['gva', 'fra']);
     expect(s.notice?.text).toContain('Париж');
   });
 
   it('переключатель берёт уже выбранную армию и выключается сам в новом ходу', () => {
-    const s = play(ready(), { type: 'party' }, tap('ita'), { type: 'party' });
-    expect([s.party, s.selected]).toEqual([['ita'], null]);
+    const s = play(ready(), { type: 'party' }, tap('gva'), { type: 'party' });
+    expect([s.party, s.selected]).toEqual([['gva'], null]);
     expect(play(s, { type: 'mode', mode: 'deploy' }).party).toBeUndefined();
     expect(play(s, { type: 'endTurn' }).party).toBeUndefined();
   });
@@ -860,4 +888,12 @@ describe('отступить или стоять насмерть', () => {
     const s = clear(newGame(1));
     expect([stands(s, 'boh'), stands(s, 'aut')]).toEqual([false, true]);
   });
+});
+
+it('из Исландии плывут в Гренландию, и больше к ней пути нет', () => {
+  const s = newGame(1);
+  expect([...routes(s, 'grl').keys()]).toEqual(['ice']);
+  give(s, 'R', ['ice'], 20);
+  setRelation(s, 'R', 'DEN', 'war');
+  expect(march(s, 'ice', 'grl').landings).toMatchObject([{ owner: 'R', from: 'ice', to: 'grl' }]);
 });
