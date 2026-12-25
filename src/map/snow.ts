@@ -3,33 +3,70 @@ import type { Frame } from './tiles';
 
 /** Область маски на карте: числа из tools/map/snow_mask.py. */
 const AREA = { x: 380, y: -950, w: 1400, h: 1650 };
-/** Хлопья двух слоёв: сторона плитки в единицах карты, кружки [x, y, r], прозрачность, сдвиг за цикл и его длина в мс. */
+/** Столько единиц карты в одной точке маски: снег тает к соседям плавно, точнее не нужно. */
+const COARSE = 10;
+/**
+ * Снежинки двух слоёв, дальние и ближние. Одна на клетку: сторона клетки и радиус в пикселях экрана,
+ * прозрачность, скорость вниз и вбок в клетках за секунду.
+ */
 const FLAKES = [
-  { side: 44, dots: [[10, 30, 1.3], [31, 12, 1.1], [36, 38, 1.2]], alpha: 0.63, move: [-44, 88], time: 5000 },
-  { side: 60, dots: [[8, 10, 2.6], [38, 22, 2.1], [22, 44, 2.4], [52, 52, 1.8]], alpha: 0.9, move: [60, 120], time: 3200 },
+  { side: 26, r: 1, alpha: 0.7, fall: 0.9, drift: -0.25 },
+  { side: 40, r: 1.6, alpha: 0.95, fall: 1, drift: 0.3 },
 ];
-/** Плотнее снег рисовать незачем: хлопья и так размытые. */
-const DENSITY = 1.5;
+/** Сторона картинки со снежинкой в точках. */
+const DOT = 16;
+/** Кадр снега раз в столько мс: для медленных хлопьев чаще не нужно, а процессор отдыхает. */
+export const SNOW_EVERY = 40;
+
+/** Случайное, но всегда одно и то же число от 0 до 1 для клетки. */
+const dice = (i: number, j: number) => {
+  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+};
 
 /** Падающий снег над Россией: гуще всего над ней и тает к соседям. Только для красоты — зима бьёт одну Россию. */
 export class Snow {
   readonly canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d')!;
   private mask = new Image();
-  private cells: CanvasPattern[] = [];
-  private cellScale = 0;
+  /** Одна готовая снежинка: картинку видеокарта штампует тысячами, а контуры считала бы по одному. */
+  private dot = document.createElement('canvas');
+  /** Густота снега по клеткам маски, от 0 до 255; null — картинка ещё едет. */
+  private thick: Uint8Array | null = null;
+  private cols = Math.ceil(AREA.w / COARSE);
+  private rows = Math.ceil(AREA.h / COARSE);
   private dpr = 1;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(host: HTMLElement, onReady: () => void) {
     this.canvas.className = 'snow';
     host.append(this.canvas);
-    this.mask.onload = onReady;
+    this.dot.width = this.dot.height = DOT;
+    const g = this.dot.getContext('2d')!;
+    g.fillStyle = '#fff';
+    g.arc(DOT / 2, DOT / 2, DOT / 2 - 1, 0, Math.PI * 2);
+    g.fill();
+    this.mask.onload = () => {
+      this.read();
+      onReady();
+    };
     this.mask.src = mask;
   }
 
+  /** Маску читаем один раз: дальше густота — просто число из таблицы. */
+  private read() {
+    const small = document.createElement('canvas');
+    small.width = this.cols;
+    small.height = this.rows;
+    const g = small.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(this.mask, 0, 0, this.cols, this.rows);
+    const { data } = g.getImageData(0, 0, this.cols, this.rows);
+    this.thick = Uint8Array.from({ length: this.cols * this.rows }, (_, i) => data[i * 4 + 3]);
+  }
+
   resize(w: number, h: number) {
-    this.dpr = Math.min(devicePixelRatio, DENSITY);
+    this.dpr = Math.min(devicePixelRatio, 1.5);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
   }
@@ -41,45 +78,39 @@ export class Snow {
 
   /** Рисует снег в этом кадре. Россия за краем экрана — не рисует и возвращает false. */
   draw({ scale, left, top, size }: Frame, now: number) {
-    const { ctx, dpr } = this;
-    const [x, y] = [AREA.x * scale - left, AREA.y * scale - top];
-    const seen = x < size.w && y < size.h && x + AREA.w * scale > 0 && y + AREA.h * scale > 0;
+    const { ctx, dpr, thick, cols, rows } = this;
+    // видимая часть России в пикселях карты
+    const [x0, y0] = [Math.max(AREA.x * scale, left), Math.max(AREA.y * scale, top)];
+    const [x1, y1] = [Math.min((AREA.x + AREA.w) * scale, left + size.w), Math.min((AREA.y + AREA.h) * scale, top + size.h)];
+    const seen = x0 < x1 && y0 < y1;
     this.canvas.hidden = !seen;
-    if (!seen || !this.mask.complete || !this.mask.naturalWidth) return false;
-    // клетку с хлопьями перерисовываем, только когда масштаб сильно изменился
-    const want = 2 ** Math.round(Math.log2(scale * dpr));
-    if (want !== this.cellScale) {
-      this.cellScale = want;
-      this.cells = FLAKES.map(({ side, dots }) => {
-        const cell = document.createElement('canvas');
-        cell.width = cell.height = Math.max(8, Math.round(side * want));
-        const g = cell.getContext('2d')!;
-        g.scale(cell.width / side, cell.width / side);
-        g.fillStyle = '#fff';
-        for (const [cx, cy, r] of dots) {
-          g.beginPath();
-          g.arc(cx, cy, r, 0, Math.PI * 2);
-          g.fill();
-        }
-        return ctx.createPattern(cell, 'repeat')!;
-      });
-    }
-    const time = this.falling ? now : 0;
+    if (!seen || !thick) return false;
+    const time = this.falling ? now / 1000 : 0;
+    // клетки привязаны к карте, а на экране почти одного размера: при большом изменении масштаба сетка меняется
+    const zoom = scale / 2 ** Math.round(Math.log2(scale));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, -left * dpr, -top * dpr);
-    FLAKES.forEach(({ side, alpha, move, time: cycle }, i) => {
-      const p = (time % cycle) / cycle;
-      const k = side / Math.max(8, Math.round(side * this.cellScale));
-      this.cells[i].setTransform(new DOMMatrix().translate(move[0] * p, move[1] * p).scale(k));
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = this.cells[i];
-      ctx.fillRect(left / scale, top / scale, size.w / scale, size.h / scale);
+    ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
+    FLAKES.forEach(({ side, r, alpha, fall, drift }, layer) => {
+      const cell = side * zoom;
+      const [dx, dy] = [time * drift, time * fall];
+      const [i0, i1] = [Math.floor(x0 / cell - dx) - 1, Math.ceil(x1 / cell - dx)];
+      const [j0, j1] = [Math.floor(y0 / cell - dy) - 1, Math.ceil(y1 / cell - dy)];
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const a = dice(i + layer * 5003, j);
+          const x = (i + a + dx) * cell;
+          const y = (j + dice(j, i + layer * 7001) + dy) * cell;
+          const [col, row] = [Math.floor((x / scale - AREA.x) / COARSE), Math.floor((y / scale - AREA.y) / COARSE)];
+          if (col < 0 || row < 0 || col >= cols || row >= rows) continue;
+          const thickness = thick[row * cols + col] / 255;
+          if (thickness < 0.05) continue;
+          const size = r * (0.8 + 0.4 * a) * (DOT / (DOT - 2));
+          ctx.globalAlpha = thickness * alpha;
+          ctx.drawImage(this.dot, x - size, y - size, size * 2, size * 2);
+        }
     });
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(this.mask, AREA.x, AREA.y, AREA.w, AREA.h);
-    ctx.globalCompositeOperation = 'source-over';
     return true;
   }
 

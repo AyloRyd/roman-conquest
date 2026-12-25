@@ -5,7 +5,7 @@ import { between, type Box, clampView, fitBox, groupScale, labelScale, maxWidth,
 import { type Line, Pins } from './pins';
 import type { Look } from './sheet';
 import { type Op, OUTLINES } from './scene';
-import { Snow } from './snow';
+import { Snow, SNOW_EVERY } from './snow';
 import { getStudio } from './studio';
 import { type Frame, Tiles } from './tiles';
 
@@ -71,6 +71,8 @@ export class MapView {
   private ground: Tiles;
   private lit: Tiles;
   private snow: Snow;
+  /** Следующий кадр снега над неподвижной картой. */
+  private flurry = 0;
   private pins: Pins;
   private scene: Scene | null = null;
 
@@ -129,6 +131,7 @@ export class MapView {
     this.observer.disconnect();
     cancelAnimationFrame(this.raf);
     clearTimeout(this.settle);
+    clearTimeout(this.flurry);
     this.raf = -1;
     for (const layer of [this.ground, this.lit, this.snow, this.pins]) layer.destroy();
   }
@@ -309,7 +312,10 @@ export class MapView {
 
   private snowfall(now: number, frame = this.frame()) {
     if (!this.scene?.snow) this.snow.canvas.hidden = true;
-    else if (this.snow.draw(frame, now) && this.snow.falling) this.wake();
+    else if (this.snow.draw(frame, now) && this.snow.falling) {
+      clearTimeout(this.flurry);
+      this.flurry = window.setTimeout(() => this.wake(), SNOW_EVERY - 8);
+    }
   }
 
   /** Отдаёт фоновому потоку следующие плитки: сначала то, что на виду. */

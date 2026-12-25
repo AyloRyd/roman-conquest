@@ -280,7 +280,41 @@ def split(geo, folder):
             others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
             res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
     land = ground(folder)
-    return seams(fit(mend(redraw(res, folder)), land), land)
+    return seams(fit(mend(steppe(redraw(res, folder), folder, land)), land), land)
+
+
+def steppe(geo, folder, land):
+    """Russia ends in the steppe where it did in 1800: at the Ural river up to its bend at Verkhneuralsk, then at the forts
+    of the Uy, Tobol and Ishim lines as far as Omsk, and then at the Irtysh"""
+    rivers = Rivers(folder, box(48, 46, 86, 56))
+    ural = rivers.stream((51.9, 46.95), (59.2, 53.85), 0.06)
+    irtysh = rivers.stream((73.75, 54.6), (82.6, 49.95), 0.06)
+    forts = bends([ural[-1], (60.2, 54.0), (61.55, 54.06), (62.7, 54.25), (63.9, 54.3), (64.87, 54.44), (66.5, 54.72), (68.0, 54.78), (69.15, 54.85), (71.0, 54.95), (72.3, 54.92), (73.2, 54.85), irtysh[0]], 192, 0.07)
+    line = smooth(ural, 1) + forts[1:-1] + smooth(irtysh, 1)
+    south = Polygon([(51.75, 45.5), (51.8, 46.7)] + line + [(84.0, 49.5), (85.5, 49.2), (87.5, 49.1), (87.5, 40), (51.75, 40)]).buffer(0)
+    geo = dict(geo)
+    ids = ('ast', 'srt', 'orb', 'sib')
+    old = {k: geo[k] for k in ids}
+    for k in ids:
+        geo[k] = MultiPolygon(polygons(geo[k].difference(south)))
+    # land on the Russian bank goes to the province it lies along
+    others = unary_union([g for g in geo.values() if g.intersects(box(45, 44, 90, 58))])
+    zone = Polygon([(50.0, 46.5)] + line + [(84.0, 58), (50.0, 58)]).buffer(0)
+    bank = land.intersection(zone).difference(south).difference(others)
+    # Astrakhan and Saratov meet at the river where they met before
+    lat = max(c[1] for g in polygons(old['ast']) for c in g.exterior.coords if c[0] > 50.7)
+    for p in polygons(bank.intersection(box(50, 40, 90, lat))) + polygons(bank.intersection(box(50, lat, 90, 60))):
+        rim = p.buffer(0.002)
+        k = max(ids, key=lambda k: old[k].boundary.intersection(rim).length)
+        if p.area > 1e-5:
+            geo[k] = MultiPolygon(polygons(unary_union([geo[k], p.buffer(0.0008, join_style=2).difference(south)])))
+    # the tongue of Saratov between Simbirsk and the river is Orenburg's
+    tongue = geo['srt'].intersection(box(51.75, 51, 53, 52.3))
+    geo['srt'], geo['orb'] = geo['srt'].difference(tongue.buffer(0.0005)), unary_union([geo['orb'], tongue.buffer(0.0008, join_style=2).difference(unary_union([south, geo['sim']]))])
+    for k in ids:
+        # scraps cut off on the far bank or at the bends are not islands
+        geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k]) if p.area > 0.02 or not p.intersects(box(50.5, 47.5, 87, 56))])
+    return geo
 
 
 def seams(geo, land):
