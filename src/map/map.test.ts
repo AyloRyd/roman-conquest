@@ -39,14 +39,16 @@ function hidden(scale: number, size: typeof DESKTOP, list = posts(game(), false)
 }
 
 describe('масштаб карты', () => {
-  it('чем ближе карта, тем тоньше границы и меньше ярлыки', () => {
+  it('чем ближе карта, тем тоньше границы, а ярлыки вблизи крупнее', () => {
     for (const size of [DESKTOP, PHONE]) {
       const scales = [1, 1.5, 2, 3, 4].map((k) => overviewScale(size) * k).filter((s) => s <= size.w / MIN_WIDTH);
-      for (const of of [penOf, labelScale]) {
-        const values = scales.map((s) => of(s, size));
-        expect(values).toEqual([...values].sort((a, b) => b - a));
-        expect(new Set(values).size).toBe(values.length);
-      }
+      const pens = scales.map((s) => penOf(s, size));
+      expect(pens).toEqual([...pens].sort((a, b) => b - a));
+      expect(new Set(pens).size).toBe(pens.length);
+      // на обзорной карте размер прежний, вплотную — на четверть больше, а между ними ярлыки почти не мельчают
+      const labels = scales.map((s) => labelScale(s, size));
+      expect(labelScale(size.w / MIN_WIDTH, size) / labels[0]).toBeGreaterThan(1.15);
+      expect(Math.min(...labels) / labels[0]).toBeGreaterThan(0.9);
     }
   });
 

@@ -524,6 +524,21 @@ describe('общая атака', () => {
     expect(play(s, { type: 'assault' }).regions).toEqual(s.regions);
   });
 
+  it('подкрепление к армии у союзника отдыхает, а те, кто там уже стоял, идут дальше', () => {
+    const start = newGame(1);
+    start.guests = { frk: { R: 11 } };
+    start.regions.pfz.troops = 5;
+    const s = march(start, 'pfz', 'frk');
+    expect([s.guests.frk, marchSize(s, 'frk')]).toEqual([{ R: 16 }, 11]);
+    const moved = play(s, tap('frk'), tap('wur'));
+    expect([moved.guests.frk, moved.guests.wur]).toEqual([{ R: 5 }, { R: 11 }]);
+    // остались только пришедшие: до следующего хода они стоят, и игра говорит почему
+    const stuck = play(moved, tap('frk'));
+    expect([stuck.selected, stuck.viewed]).toEqual([null, 'frk']);
+    expect(stuck.notice?.text).toMatch(/на следующем/);
+    expect(marchSize(play(moved, { type: 'endTurn' }), 'frk')).toBeGreaterThan(0);
+  });
+
   it('после поражения уцелевшие расходятся по домам и отдыхают', () => {
     const s = ready();
     s.regions.swi.troops = 500;
@@ -598,7 +613,7 @@ describe('армия в земле союзника', () => {
 
   it('из гостей можно атаковать всеми, вернуться домой и ударить вместе', () => {
     let s = helped();
-    s.arrived = [];
+    Object.assign(s, { arrived: [], tired: {} }); // как в начале следующего хода
     s.regions.oen = { owner: 'AUT', troops: 1 };
     const won = march(s, 'bav', 'oen');
     expect([won.regions.oen.owner, won.regions.bav.troops, won.guests]).toEqual(['R', 10, {}]);

@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { besieged, canMarch, force, crossing, fallback, frozen, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
+import { besieged, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
 import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
@@ -159,6 +159,17 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
   if (game.viewed)
     return (
       <LandCard game={game} viewer={viewer} id={game.viewed} onCountry={onCountry}>
+        {game.mode === 'march' && viewer === me(game) && game.regions[game.viewed].owner !== viewer && force(game, viewer, game.viewed) > 0 && (
+          <p className="route">
+            {canMarch(game, game.viewed) ? (
+              <>
+                Твоя армия здесь может выступить: <b>{men(ready(game, game.viewed))}</b> Нажми на эту землю ещё раз, чтобы выбрать её.
+              </>
+            ) : (
+              `${idle(game, game.viewed)}.`
+            )}
+          </p>
+        )}
         {game.mode === 'deploy' && game.regions[game.viewed].owner === me(game) && viewer === me(game) && (
           <p className="route">
             {draftCap(game.viewed) ? (

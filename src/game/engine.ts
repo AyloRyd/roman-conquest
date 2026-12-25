@@ -167,7 +167,7 @@ export const conquered = (s: GameState, f: FactionId) =>
   Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
 /** Союз, в который входит земля. */
 export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
-/** Сколько войск земли ещё может пойти в этом ходу: если сюда пришли войска — никто; отступившие отдыхают. Увести можно всех: земля остаётся своей и пустой. */
+/** Сколько войск земли ещё может пойти в этом ходу: если в свою землю пришли войска — никто, у союзника отдыхают только сами пришедшие; отступившие тоже отдыхают. Увести можно всех: земля остаётся своей и пустой. */
 export const ready = (s: GameState, id: RegionId) => {
   if ((s.regions[id].owner !== me(s) && !s.guests[id]) || s.arrived.includes(id)) return 0;
   const rested = force(s, me(s), id) - (s.tired[id] ?? 0);
@@ -602,7 +602,7 @@ function stepAshore(s: GameState, l: Landing) {
   if (s.regions[l.to].owner !== l.owner && !allied(s, l.owner, sideOf(s, l.to))) return false;
   leaveSea(s, [l]);
   reinforce(s, l.owner, l.to, l.troops);
-  if (l.owner === me(s)) s.arrived.push(l.to);
+  if (l.owner === me(s)) settle(s, l.to, l.troops);
   log(s, `⛵ ${FACTIONS[l.owner].name}: десант (${men(l.troops)}) сошёл на берег, «${REGIONS[l.to].name}».`);
   return true;
 }
@@ -622,9 +622,15 @@ function settleLandings(s: GameState) {
 
 /* ---------- ход игрока ---------- */
 
+/** Войска ходящего игрока пришли в землю и до следующего хода отдыхают. У союзника те, кто там уже стоял, идти могут. */
+function settle(s: GameState, id: RegionId, n: number) {
+  if (s.regions[id].owner === me(s)) s.arrived.push(id);
+  else s.tired[id] = (s.tired[id] ?? 0) + n;
+}
+
 /** Почему армия этой земли сейчас никуда не пойдёт. */
-const idle = (s: GameState, id: RegionId) =>
-  s.regions[id].troops < 1 ? 'Здесь нет войск: их можно поставить в «Наборе» или привести из соседней земли' : s.arrived.includes(id) ? 'Сюда только что пришли войска, дальше — на следующем ходу' : 'Эти войска уже ходили в этом ходу';
+export const idle = (s: GameState, id: RegionId) =>
+  force(s, me(s), id) < 1 ? 'Здесь нет войск: их можно поставить в «Наборе» или привести из соседней земли' : s.arrived.includes(id) ? 'Сюда только что пришли войска, дальше — на следующем ходу' : 'Эти войска уже ходили в этом ходу, дальше — на следующем';
 
 /** Поход из нескольких провинций: свои земли отмечают, а нажатие на вражескую бьёт по ней всеми сразу. */
 function gather(s: GameState, id: RegionId) {
@@ -684,7 +690,7 @@ function tap(s: GameState, id: RegionId) {
   if (s.party) return gather(s, id);
   if (!s.selected) {
     if (canMarch(s, id)) return void Object.assign(s, { selected: id, viewed: null });
-    if (own) notify(s, idle(s, id));
+    if (own || force(s, me(s), id)) notify(s, idle(s, id));
     return void (s.viewed = id);
   }
   // второе нажатие снимает выбор; у союзника — открывает карточку его земли
@@ -709,7 +715,7 @@ function tap(s: GameState, id: RegionId) {
   if (friendly) {
     reinforce(s, me(s), from, -n);
     reinforce(s, me(s), id, n);
-    s.arrived.push(id);
+    settle(s, id, n);
     if (!own) return proclaim(s, `🛡️ ${sideName(me(s))}: армия (${men(n)}) встала у союзника, в «${REGIONS[id].name}».`, [me(s), side], 'plain');
     return log(s, `Переброска войск (${men(n)}): ${REGIONS[from].name} → ${REGIONS[id].name}.`);
   }

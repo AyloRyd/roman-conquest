@@ -71,7 +71,12 @@ const closeness = (scale: number, size: Size) => clamp(Math.log2(scale / overvie
 export const penOf = (scale: number, size: Size) => clamp(overviewScale(size), 0.6, 0.95) * (1 - 0.5 * closeness(scale, size));
 /** Размер ярлыков на обзорной карте. На телефоне мельче: вся Европа там с ладонь. */
 export const overviewLabel = (size: Size) => clamp(0.46 + 0.7 * overviewScale(size), 0.68, 1);
-/** Размер ярлыков войск: чем ближе карта, тем они меньше. */
-export const labelScale = (scale: number, size: Size) => overviewLabel(size) * (1 - 0.18 * closeness(scale, size));
+/** С какой близости ярлыки начинают расти: дальше земли тесные, и ярлыки, наоборот, чуть уступают место. */
+const ROOMY = 0.45;
+/** Размер ярлыков войск: вблизи места много, и они крупнее, чем на обзорной карте. */
+export const labelScale = (scale: number, size: Size) => {
+  const near = closeness(scale, size);
+  return overviewLabel(size) * (1 - 0.18 * near + 0.44 * (Math.max(0, near - ROOMY) / (1 - ROOMY)));
+};
 /** До этого масштаба вместо провинций видны целые края. С обзорной карты к провинциям ведут два нажатия на «плюс» или 3–4 щелчка колеса. */
 export const groupScale = (size: Size) => Math.max(overviewScale(size) * 1.66, 0.92);
