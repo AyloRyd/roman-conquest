@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.14.4**
+**Version 2.14.5**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -18,8 +18,8 @@ The game itself is in Russian.
 
 264 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
-recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
-(Germany, Bavaria, Saxony, Hanover, Swedish Pomerania and the Prussian enclaves). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
+recruits every turn while they last: the Duchy of Warsaw (Prussian Poland; Austrian Poland is optional and joins once taken), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
+(Germany, Bavaria, Saxony, Hanover; the Prussian enclaves and Swedish Pomerania are optional and join once taken). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
 
 Several provinces can strike one target together: switch on "Несколько провинций" (several provinces), mark your lands, then tap the enemy one. An army may cross one province of its own, or an occupied one that borders its own land, in a single move; through allied lands and by right of passage it goes one province a turn.
 A game opens with the armies where they stood in 1803, on the borders, in the capitals and in a few big cities; the other provinces are empty and carry no label. Every soldier may leave a province, but an enemy takes an empty one without a fight.

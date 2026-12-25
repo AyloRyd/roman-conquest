@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, CAPITALS, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
 import { setRelation, troopsOf } from './diplomacy';
-import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year, levies } from './engine';
+import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, united, year, levies } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -173,12 +173,18 @@ describe('правила', () => {
   it('союз провозглашается, когда взяты все его земли, и даёт рекрутов', () => {
     const s = newGame(1);
     for (const id of UNIONS.warsaw.parts) s.regions[id] = { owner: 'R', troops: 40 };
-    s.regions.apo = { owner: 'AUT', troops: 1 };
+    s.regions.bia = { owner: 'PRU', troops: 1 };
+    setRelation(s, 'R', 'PRU', 'war');
     const before = income(s);
-    const after = play(s, { type: 'mode', mode: 'march' }, tap('ppl'), tap('apo'));
-    expect(after.regions.apo.owner).toBe('R');
+    const after = play(s, { type: 'mode', mode: 'march' }, tap('plo'), tap('bia'));
+    expect(after.regions.bia.owner).toBe('R');
     expect(after.unions).toEqual(['warsaw']);
-    expect(income(after)).toBe(before + REGIONS.apo.income + UNIONS.warsaw.bonus);
+    expect(income(after)).toBe(before + REGIONS.bia.income + UNIONS.warsaw.bonus);
+    // австрийская Польша не обязательна, но занятая входит в союз
+    expect(united(after, 'ppl')).toBe(true);
+    expect(united(after, 'apo')).toBe(false);
+    after.regions.apo = { owner: 'R', troops: 1 };
+    expect(united(after, 'apo')).toBe(true);
   });
 
   it('Королевство Италия складывается из шести земель, союзники не в счёт', () => {
@@ -203,10 +209,14 @@ describe('правила', () => {
   it('в Рейнский союз входят и земли союзников; разрыв союза его распускает', () => {
     const s = play(almostRhine(), { type: 'mode', mode: 'march' }, tap('thu'), tap('sax'));
     expect(s.unions).toEqual(['rhine']);
-    // без прусских анклавов союза нет
-    const holed = structuredClone(s);
-    holed.regions.enk.owner = 'PRU';
-    expect(play(holed, { type: 'endTurn' }).unions).not.toContain('rhine');
+    // анклавы и Шведская Померания чужие — союз есть и без них, а занятые входят в него
+    for (const id of ['enk', 'spo'] as const) {
+      expect(s.regions[id].owner).not.toBe('R');
+      expect(united(s, id)).toBe(false);
+      const taken = structuredClone(s);
+      taken.regions[id].owner = 'R';
+      expect(united(taken, id)).toBe(true);
+    }
     expect(s.regions.bav.owner).toBe('NEU');
     const broken = play(s, { type: 'break', side: 'BAV' });
     expect(broken.unions).toEqual([]);

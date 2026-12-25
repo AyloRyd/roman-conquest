@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { besieged, canDraft, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
+import { besieged, canDraft, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, united, unionOf } from '../game/engine';
 import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
@@ -84,7 +84,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
             на время от союзника: {FACTIONS[game.lent[id]!.from].name}
           </Tag>
         )}
-        {union && <Tag icon="eagle" kind={game.unions.includes(union) ? 'gold' : ''}>{UNIONS[union].name}</Tag>}
+        {union && <Tag icon="eagle" kind={united(game, id) ? 'gold' : ''}>{UNIONS[union].name}</Tag>}
         {cut.length > 0 && <Tag icon="warn" kind="war">в окружении{starving || (cut.length === 1 && cut[0] === owner) ? '' : `: ${cut.map(sideName).join(', ')}`}</Tag>}
         {frozen(game, id) && <Tag icon="snow">зима: при атаке −35% армии</Tag>}
         {guests.length > 0 && (

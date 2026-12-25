@@ -4,7 +4,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
-from lines import features, ragged, smooth
+from lines import Rivers, bends, features, ragged, smooth
 
 RU, UA, TR, IQ, SY, SE, FI, NO = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria', 'Sweden', 'Finland', 'Norway'
 # {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
@@ -220,7 +220,7 @@ def share(geo, group, regions):
     return {k: MultiPolygon([orient(p, -1.0) for p in polygons(unary_union(ps))]) for k, ps in parts.items()}
 
 
-def corners(geo, regions):
+def corners(geo, regions, folder):
     """places drawn by hand after the author of the game"""
     def move(old, area, new):
         piece = geo[old].intersection(area.buffer(0))
@@ -288,6 +288,16 @@ def corners(geo, regions):
     healed = geo['zur'].buffer(0.012).buffer(-0.012).intersection(box(8.3, 47.5, 8.8, 47.85))
     geo['zur'] = unary_union([geo['zur'], healed.difference(unary_union([geo[k] for k in ('bsl', 'grb', 'swi')]))])
     geo['bad'] = geo['bad'].difference(geo['zur'])
+    # New East Prussia against Russia, 1795-1807: down the Neman from Lithuania to Grodno, then between the Prussian districts of Sokolka,
+    # Bialystok and Bielsk and the Russian ones of Grodno, Volkovysk, Pruzhany and Brest (Krynki, Jalowka, Lewkowo and Rogacze are Russian), to the Bug
+    neman = Rivers(folder, box(22, 52, 26, 55)).stream((23.94, 54.02), (23.79, 53.7), 0.012)
+    east = neman + bends([(23.78, 53.68), (23.74, 53.6), (23.72, 53.52), (23.78, 53.45), (23.79, 53.4), (23.75, 53.34), (23.71, 53.27), (23.72, 53.2), (23.76, 53.12), (23.75, 53.03), (23.68, 52.96),
+                          (23.62, 52.88), (23.62, 52.8), (23.6, 52.73), (23.54, 52.66), (23.42, 52.59), (23.3, 52.55), (23.18, 52.54), (23.13, 52.47), (23.13, 52.38), (23.12, 52.2)], 193, 0.12)
+    prussia, russia = (Polygon(east + [(x, 52.2), (x, east[0][1])]).buffer(0) for x in (22.6, 24.4))
+    for k in ('grd', 'pol'):
+        move(k, prussia, 'bia')
+    move('bia', russia.intersection(box(22, 52.8, 25, 54.02)), 'grd')
+    move('bia', russia, 'pol')
     # the last bit of Baden between Lake Constance and Lindau
     move('bad', Polygon([(9.41, 47.675), (9.329, 47.63), (9.3, 47.5), (9.46, 47.5), (9.46, 47.675)]), 'aug')
     geo['bad'] = MultiPolygon([orient(p, -1.0) for p in polygons(geo['bad']) if p.area > 0.001])
@@ -319,5 +329,5 @@ def redraw(geo, folder):
     tail = geo.pop('tail').buffer(0.004, join_style=2)
     others = unary_union([g for k, g in geo.items() if k != 'svk' and not apart(g, tail, 0.1) and g.distance(tail) < 0.1])
     geo['svk'] = MultiPolygon([orient(Polygon(p.exterior), -1.0) for p in polygons(unary_union([geo['svk'], tail.difference(others)]))])
-    corners(geo, regions)
+    corners(geo, regions, folder)
     return geo

@@ -1,6 +1,6 @@
 import { MAP } from '../assets/map';
 import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
-import { lands, me, party, routes, unionOf } from '../game/engine';
+import { lands, me, party, routes, united as joined } from '../game/engine';
 import { atWar, landsOf, sideOf, welcome } from '../game/diplomacy';
 import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
@@ -54,10 +54,7 @@ const border = (state: string): Op => ({ paths: ['st:' + state], stroke: INK, wi
 
 function brushes(game: GameState, diplomacy: Side | null) {
   const active = new Set(lands(game));
-  const united = (id: RegionId) => {
-    const union = unionOf(id);
-    return union !== undefined && game.unions.includes(union);
-  };
+  const united = (id: RegionId) => joined(game, id);
   const color = (id: RegionId) => (diplomacy ? STANCE[stance(game, diplomacy, id)] : FACTIONS[game.regions[id].owner].color);
   /** Заливка земли; тонкий контур того же цвета, чтобы между соседями не было щелей. */
   const land = (id: RegionId, outline?: Partial<Op>): Op => {
@@ -87,12 +84,15 @@ export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
     ...Object.keys(STATES).map(border),
     // объединение — одна страна: общий контур, свой цвет, вместо прежних границ внутри — пунктир между провинциями
     ...game.unions.flatMap((union): Op[] => {
-      const { parts } = UNIONS[union];
+      const extra = (UNIONS[union].extra ?? []).filter((id) => joined(game, id));
+      const parts = [...UNIONS[union].parts, ...extra];
+      // границы необязательных земель лежат отдельно, «союз:земля»: видны, пока все названные земли в союзе
+      const inside = Object.keys(MAP.unions).filter((key) => key.split(':').every((x, i) => (i ? extra.includes(x as RegionId) : x === union)));
       return [
         { paths: parts, stroke: INK, width: 5 },
         // на карте отношений свои земли и земли союзников остаются разного цвета
         ...parts.map((id): Op => ({ paths: [id], fill: diplomacy ? color(id) : UNITED, stroke: diplomacy ? color(id) : UNITED, width: 1.6 })),
-        dashes('un:' + union),
+        ...inside.map((key) => dashes('un:' + key)),
       ];
     }),
     LAKES,

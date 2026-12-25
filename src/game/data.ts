@@ -1009,10 +1009,10 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['sin', 'hej'],
 ];
 
-/** Союзы: возьми все их земли — и они провозглашаются сами. В Рейнский союз земли союзников входят и без захвата. */
+/** Союзы: возьми все их земли — и они провозглашаются сами. Земли из extra не обязательны, но занятые входят в союз. В Рейнский союз земли союзников входят и без захвата. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
-  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'plo', 'kal', 'poz', 'bia', 'apo', 'lub', 'sdl'], bonus: 3 },
-  rhine: { name: 'Рейнский союз', parts: ['wes', 'hes', 'thu', 'bad', 'wur', 'osw', 'han', 'brm', 'mec', 'spo', 'bav', 'aug', 'obp', 'frk', 'sax', 'luz', 'tir', 'slz', 'enk'], withAllies: true, bonus: 7 },
+  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'plo', 'kal', 'poz', 'bia'], extra: ['apo', 'lub', 'sdl'], bonus: 3 },
+  rhine: { name: 'Рейнский союз', parts: ['wes', 'hes', 'thu', 'bad', 'wur', 'osw', 'han', 'brm', 'mec', 'bav', 'aug', 'obp', 'frk', 'sax', 'luz', 'tir', 'slz'], extra: ['enk', 'spo'], withAllies: true, bonus: 7 },
   italy: { name: 'Королевство Италия', parts: ['ita', 'bol', 'ven', 'flo', 'pis', 'sie', 'rom', 'anc'], bonus: 3 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];

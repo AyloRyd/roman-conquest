@@ -162,7 +162,12 @@ export const recruitsOf = (s: GameState, f: FactionId) => (s.players.includes(f)
 export const conquered = (s: GameState, f: FactionId) =>
   Object.keys(STATES).filter((state) => STATES[state].home !== f && STATES[state].parts.every((id) => s.regions[id].owner === f));
 /** Союз, в который входит земля. */
-export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id));
+export const unionOf = (id: RegionId): UnionId | undefined => UNION_IDS.find((u) => UNIONS[u].parts.includes(id) || UNIONS[u].extra?.includes(id));
+/** Входит ли земля в провозглашённый союз: обязательная — всегда, необязательная — пока она у Романа. */
+export const united = (s: GameState, id: RegionId) => {
+  const union = unionOf(id);
+  return union !== undefined && s.unions.includes(union) && (UNIONS[union].parts.includes(id) || s.regions[id].owner === 'R');
+};
 /** Сколько войск земли ещё может пойти в этом ходу: из только что взятой — никто, а пришедшие и отступившие отдыхают. Увести можно всех: земля остаётся своей и пустой. */
 export const ready = (s: GameState, id: RegionId) => {
   if ((s.regions[id].owner !== me(s) && !s.guests[id]) || s.arrived.includes(id)) return 0;

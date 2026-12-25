@@ -189,7 +189,7 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
             <Icon name="eagle" /> Объединения земель
           </h5>
           {UNION_IDS.map((id) => {
-            const { name, parts, bonus, withAllies } = UNIONS[id];
+            const { name, parts, extra, bonus, withAllies } = UNIONS[id];
             const left = parts.filter((p) => game.regions[p].owner !== 'R' && !(withAllies && allied(game, 'R', sideOf(game, p))));
             return (
               <div key={id} className="union">
@@ -200,6 +200,7 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
                 <small>
                   {left.length ? `Не хватает: ${left.slice(0, 4).map((p) => REGIONS[p].name).join(', ')}${left.length > 4 ? ` и ещё ${left.length - 4}` : ''}. ` : ''}
                   {left.length ? `Даст` : 'Даёт'} +{men(bonus)} рекрутов в ход
+                  {extra && `. Не обязательны, но войдут, если их занять: ${extra.map((p) => REGIONS[p].name).join(', ')}`}
                 </small>
               </div>
             );

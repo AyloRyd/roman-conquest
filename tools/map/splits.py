@@ -424,8 +424,15 @@ def borders(geo, states, land):
         res.append({'type': 'Feature', 'id': 'state:' + st, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
         if inner := between(geo, info['parts']):
             res.append({'type': 'Feature', 'id': 'inner:' + st, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
-    for union, parts in unions().items():
-        res.append({'type': 'Feature', 'id': 'union:' + union, 'properties': {}, 'geometry': mapping(MultiLineString(between(geo, parts)))})
+    for union, (parts, extra) in unions().items():
+        sets = {union: between(geo, parts)}
+        # an optional land has its borders apart, union:X:land, and so has a pair of them: the game shows them once both are in
+        for i, k in enumerate(extra):
+            sets[f'{union}:{k}'] = [x for p in parts for x in between(geo, [p, k])]
+            sets.update({f'{union}:{k}:{j}': between(geo, [k, j]) for j in extra[i + 1:]})
+        for name, inner in sets.items():
+            if inner:
+                res.append({'type': 'Feature', 'id': 'union:' + name, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
     return res
 
 
@@ -521,10 +528,10 @@ def check(geo):
 
 
 def unions():
-    """the unions of the game: {id: provinces}"""
+    """the unions of the game: {id: (provinces, optional provinces)}"""
     data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'game', 'data.ts')).read()
     block = re.search(r'export const UNIONS\b.*?\n};', data, re.S).group()
-    return {k: re.findall(r"'(\w+)'", parts) for k, parts in re.findall(r"^  (\w+): \{.*?parts: \[(.*?)\]", block, re.S | re.M)}
+    return {k: (re.findall(r"'(\w+)'", parts), re.findall(r"'(\w+)'", extra)) for k, parts, extra in re.findall(r"^  (\w+): \{.*?parts: \[(.*?)\](?:, extra: \[(.*?)\])?", block, re.M)}
 
 
 def states():
