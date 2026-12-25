@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.11.0**
+**Version 2.11.1**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -12,7 +12,7 @@ The interface is Roman's campaign tent: striped canvas, green leather and brass,
 on its side, tablet, computer and wide screen. Orders sit in one side panel with tabs for powers, headquarters and chronicle (and the chat online); one button slides it away.
 Every army on the map is a flag with its strength next to it; allied armies in one province stand in a column, the biggest at the bottom.
 On a zoomed-out map the armies are added up into one label per large region (`src/map/groups.ts`: France, Austria, the Balkans, Turkey…), like clusters on a property search map;
-zoom in or tap the label and it flies apart into provinces. When enemies stand in one region, its label is divided by a vertical line: each camp gets its own column, on the side it came from. The small German, Italian and Swiss armies show up only close by.
+zoom in or tap the label and it flies apart into provinces. When enemies stand in one region, its label is divided by a vertical line: each camp gets its own column, on the side it came from. The small German, Dutch, Italian and Swiss armies show up only close by.
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
