@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.8.1**
+**Version 2.9.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. A region split betwe
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-237 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+243 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Florence, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover).
@@ -141,6 +141,7 @@ The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pac
 
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
 Egypt is the Ottoman part of Africa in the 1800 data, cut off from Palestine along today's Sinai border.
+Switzerland is split by cantons into Geneva, Basel, Zurich and Bern with the Alps; Genoa is today's Liguria. Bavaria reaches Switzerland at Lindau, so Austria borders neither Baden nor Swabia.
 Palestine (today's Israel, Palestine and Jordan) is cut from the Ottoman Empire by modern borders. Syria is today's Syria
 and Lebanon west of the desert, plus Hatay (old Antioch). Mecca and Medina are the Hejaz: today's Tabuk, Medina, Mecca
 and Al Bahah provinces. No Ottoman lands in Africa besides Egypt.

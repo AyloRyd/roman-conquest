@@ -211,7 +211,7 @@ def share(geo, group, regions):
 
 
 def corners(geo):
-    """two places drawn by hand by the author of the game"""
+    """places drawn by hand after the author of the game"""
     def move(old, area, new):
         piece = geo[old].intersection(area.buffer(0))
         geo[old] = geo[old].difference(area.buffer(0))
@@ -219,6 +219,13 @@ def corners(geo):
         for k in (old, new):
             geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k])])
 
+    # Lindau: a strip of Bavaria along Lake Constance reaches Switzerland and keeps Austria away from Baden and Swabia
+    shore = smooth([(9.47, 47.4), (9.53, 47.47), (9.6, 47.5), (9.7, 47.515), (9.8, 47.54), (9.93, 47.53)])
+    move('tir', Polygon([(9.0, 47.4), (9.0, 47.9), (9.43, 47.9), (9.43, 47.4)]), 'bad')
+    move('tir', Polygon(shore + [(9.93, 47.8), (9.43, 47.8), (9.43, 47.4)]), 'aug')
+    move('osw', Polygon(smooth([(9.38, 47.665), (9.48, 47.68), (9.56, 47.65), (9.66, 47.675), (9.75, 47.66), (9.86, 47.72), (9.95, 47.71)]) + [(9.95, 47.4), (9.38, 47.4)]), 'aug')
+    # the city of Geneva was French in 1803, but the province is named after it; the lake goes with it
+    move('dau', Polygon(smooth([(5.93, 46.13), (6.08, 46.12), (6.2, 46.15), (6.3, 46.25), (6.42, 46.32), (6.6, 46.35), (6.78, 46.33), (6.95, 46.28)]) + [(6.95, 46.6), (5.93, 46.6)]), 'gva')
     # the southern tip of Silesia is Austrian: the west of it Moravian, the east Galician
     edge = smooth([(18.2, 49.965), (18.2677, 49.9497), (18.4702, 49.8888), (18.707, 49.849), (18.8772, 49.8536), (19.0373, 49.8874), (19.154, 49.9583), (19.3, 50.08)], 2)
     middle = [(18.707, 49.849), (18.7138, 49.7247), (18.76, 49.64), (18.78, 49.5)]

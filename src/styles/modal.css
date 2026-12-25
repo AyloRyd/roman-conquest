@@ -51,6 +51,19 @@
 .letter-body > p + p {
   margin-top: 10px;
 }
+/* письмо об объявлении войны: новые враги с флагами и силами */
+.foes {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.foes li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .letter > footer {
   flex: none;
   display: flex;

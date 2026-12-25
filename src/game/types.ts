@@ -39,6 +39,7 @@ export type RegionId =
   | 'rou'
   | 'rge'
   | 'prv'
+  | 'cor'
   | 'lyo'
   | 'dau'
   | 'bre'
@@ -54,6 +55,7 @@ export type RegionId =
   | 'bur'
   | 'frc'
   | 'pie'
+  | 'gen'
   | 'sar'
   | 'spa'
   | 'man'
@@ -103,6 +105,9 @@ export type RegionId =
   | 'sax'
   | 'luz'
   | 'swi'
+  | 'gva'
+  | 'bsl'
+  | 'zur'
   | 'ita'
   | 'bol'
   | 'ven'
@@ -116,6 +121,7 @@ export type RegionId =
   | 'den'
   | 'jut'
   | 'sch'
+  | 'hol'
   | 'nor'
   | 'opl'
   | 'ber'
@@ -333,12 +339,19 @@ export interface Landing {
   sea: [RegionId, RegionId];
 }
 
+export interface News {
+  to: Side[];
+  text: string;
+  /** Началась война: кто её объявил (у коалиции — никто один) и какие стороны теперь воюют, нападающий первым. */
+  war?: { by?: Side; pairs: [Side, Side][] };
+}
+
 export interface Notice {
   id: number;
   text: string;
   vibrate?: number[];
   /** Дипломатические новости: каждую видят только те, кого она касается. */
-  news?: { to: Side[]; text: string }[];
+  news?: News[];
   /** Показано в прошлом действии: новые новости сюда не дописываем. */
   old?: boolean;
 }

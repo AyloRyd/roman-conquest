@@ -59,10 +59,25 @@ def cuts(folder):
     # Bremen with Verden, Stade and Lueneburg north of the Weser and the Aller; the lands on the Ems go with Hanover
     cut('han', brm=area(B([(8.45, 53.05), (8.75, 52.99), (9.1, 52.87), (9.35, 52.79), (9.7, 52.74), (10.05, 52.68), (10.35, 52.59), (10.8, 52.55)], 169, 0.1), [(11.4, 52.55), (11.4, 54.1), (8.13, 54.1), (8.13, 53.05)]))
     # Augsburg west of the Lech, the Upper Palatinate with Regensburg and Nuremberg north of the Danube
-    LECH = B([(10.75, 47.2), (10.8, 47.6), (10.9, 47.9), (10.98, 48.3), (10.95, 48.75), (10.85, 49.05), (10.8, 49.3)], 170, 0.1)
+    # today's Bavarian Swabia: past Fuessen and Kaufbeuren, then over the Lech to Aichach
+    LECH = B([(10.95, 47.2), (10.88, 47.53), (10.78, 47.7), (10.7, 47.85), (10.8, 47.97), (10.77, 48.1), (10.87, 48.2), (11.03, 48.23), (11.1, 48.34), (11.27, 48.4),
+              (11.28, 48.51), (11.12, 48.58), (11.05, 48.68), (10.9, 48.77), (10.9, 48.88), (10.75, 48.97), (10.8, 49.3)], 170, 0.1)
     cut('bav', aug=area(LECH, [(9.4, 49.3), (9.4, 47.2)]), obp=area(west.stream((10.7, 48.72), (13.6, 48.55)), [(14.2, 48.5), (14.2, 50.3), (10.7, 50.3)]))
-    # Upper Swabia with the Black Forest and Ulm's back country, south of the Alb
-    cut('wur', osw=area(B([(8.0, 48.5), (8.6, 48.62), (9.1, 48.6), (9.6, 48.6), (10.1, 48.66), (10.7, 48.7)], 171, 0.1), [(10.7, 47.4), (8.0, 47.4)]))
+    # Upper Swabia with the Black Forest: down the Neckar past Tuebingen, up the Fils and over the Alb to Ulm
+    cut('wur', osw=area(B([(8.0, 48.5), (8.25, 48.58), (8.42, 48.52), (8.55, 48.56), (8.66, 48.45), (8.78, 48.48), (8.84, 48.56), (8.97, 48.6), (9.1, 48.56), (9.17, 48.62), (9.28, 48.62), (9.36, 48.71),
+                                (9.5, 48.73), (9.62, 48.68), (9.74, 48.68), (9.83, 48.6), (9.82, 48.51), (9.93, 48.44), (10.03, 48.44), (10.12, 48.38), (10.7, 48.3)], 171, 0.12), [(10.7, 47.4), (8.0, 47.4)]))
+    # ---------- Switzerland, Genoa, Corsica ----------
+    # by the cantons; Bern keeps the Alps up to the Italian border
+    CANTONS = {'gva': ['Genève', 'Vaud', 'Neuchâtel'], 'bsl': ['Basel-Stadt', 'Basel-Landschaft', 'Jura', 'Solothurn', 'Aargau'],
+               'zur': ['Zürich', 'Schaffhausen', 'Thurgau', 'Sankt Gallen', 'Appenzell Ausserrhoden', 'Appenzell Innerrhoden', 'Glarus', 'Zug', 'Schwyz'],
+               'swi': ['Bern', 'Fribourg', 'Lucerne', 'Obwalden', 'Nidwalden', 'Uri', 'Valais', 'Ticino', 'Graubünden']}
+    canton = {k: region(('Switzerland',), *names) for k, names in CANTONS.items()}
+    # without the exclaves and the narrow hooks of the Jura
+    canton['bsl'] = canton['bsl'].buffer(0.06).buffer(-0.12).buffer(0.06)
+    cut('swi', **{k: g.union(g.buffer(0.15).difference(unary_union([x for j, x in canton.items() if j != k]))) for k, g in canton.items() if k != 'swi'})
+    LIGURIA = region(('Italy',), 'Imperia', 'Savona', 'Genova', 'La Spezia')
+    cut('pie', gen=LIGURIA.union(LIGURIA.buffer(0.2).difference(region(('Italy',), 'Cuneo', 'Asti', 'Alessandria', 'Piacenza', 'Parma', 'Pavia'))))
+    cut('prv', cor=box(8.3, 41.2, 9.7, 43.2))
     # ---------- Spain, Britain ----------
     cut('spa', man=box(-82, 15, 1, 42).difference(area(B([(-4.45, 41.4), (-4.55, 40.5), (-4.45, 40.2), (-4.1, 40.05), (-3.6, 40.0), (-3.15, 40.12), (-3.05, 40.45), (-3.25, 40.9), (-3.3, 41.4)], 106))))
     cut('ocs', leo=area(B([(-4.7, 43.8), (-4.85, 43.1), (-5.1, 42.6), (-5.0, 42.1), (-4.85, 41.6), (-4.95, 41.1), (-5.1, 40.6), (-4.95, 39.9)], 107), [(-7.5, 39.9), (-7.5, 43.8)]),
@@ -78,8 +93,12 @@ def cuts(folder):
     # ---------- Scandinavia ----------
     # Copenhagen has Zealand, Lolland, Falster and Bornholm; Jutland the rest
     ZEALAND = Polygon([(11.0, 54.4), (10.97, 55.0), (10.93, 55.35), (10.85, 55.7), (10.95, 55.95), (11.4, 56.2), (12.5, 56.2), (12.9, 55.5), (12.7, 54.3)]).union(box(14.5, 54.8, 15.4, 55.5))
-    # Schleswig and Holstein south of the Kongeaa; Funen stays with Jutland
-    cut('den', sch=area(B([(8.0, 55.38), (8.65, 55.39), (9.1, 55.43), (9.5, 55.42), (9.72, 55.3)], 181, 0.1), [(9.8, 55.02), (10.2, 54.85), (11.05, 54.6), (11.3, 54.3), (11.3, 53), (8, 53)]),
+    # Funen stays with Jutland
+    # the Eider and the canal of Kiel part Holstein from Schleswig, today's border of Germany parts Schleswig from Jutland
+    cut('den', hol=area(B([(8.4, 54.22), (8.85, 54.28), (8.95, 54.34), (9.08, 54.37), (9.2, 54.31), (9.35, 54.3), (9.5, 54.34), (9.66, 54.31), (9.8, 54.36), (9.97, 54.38), (10.12, 54.41), (10.2, 54.55)], 182, 0.1),
+                        [(11.05, 54.6), (11.4, 54.55), (11.4, 53), (8.4, 53)]),
+        sch=area(B([(7.9, 55.05), (8.45, 55.03), (8.6, 54.91), (8.82, 54.91), (8.95, 54.9), (9.1, 54.86), (9.24, 54.81), (9.36, 54.82), (9.44, 54.8), (9.55, 54.84), (9.66, 54.85), (9.85, 54.83)], 181, 0.1),
+                 [(10.2, 54.8), (10.6, 54.6), (10.6, 53), (7.9, 53)]),
         jut=box(-80, 50, 40, 85).difference(ZEALAND))
     cut('nor', opl=box(4, 57, 14, 63).difference(area(B([(9.95, 58.5), (9.7, 59.1), (9.75, 59.6), (10.1, 60.0), (10.3, 60.4), (10.9, 60.55), (11.4, 60.45), (11.9, 60.35), (12.9, 60.3)], 114), [(12.9, 58.5)])))
     cut('fin', hel=area(B([(23.2, 59.5), (23.45, 60.05), (23.9, 60.35), (24.3, 60.62), (25.0, 60.8), (25.8, 60.85), (26.9, 60.9)], 115), [(26.9, 59.5)]))
@@ -262,7 +281,7 @@ def mend(geo):
         return known[key]
     for p in polygons(land):
         for hole in (Polygon(h) for h in p.interiors):
-            if not 1e-5 < hole.area < 0.03:
+            if not 1e-5 < hole.area < 0.06:
                 continue
             x0, y0, x1, y1 = hole.buffer(0.06).bounds
             close = np.flatnonzero((boxes[:, 0] <= x1) & (boxes[:, 2] >= x0) & (boxes[:, 1] <= y1) & (boxes[:, 3] >= y0))
@@ -321,10 +340,12 @@ CITIES = {
     'blg': {'Antwerp': (4.4, 51.2), 'Brussels': (4.35, 50.85), 'Liege': (5.57, 50.63)}, 'lux': {'Luxembourg': (6.13, 49.61), 'Bastogne': (5.72, 50.0)},
     'ned': {'Amsterdam': (4.88, 52.35), 'Rotterdam': (4.6, 51.92), 'Eindhoven': (5.47, 51.44), 'Breda': (4.78, 51.59), 'Middelburg': (3.61, 51.5), 'Nijmegen': (5.86, 51.84)},
     'fri': {'Utrecht': (5.12, 52.09), 'Groningen': (6.56, 53.2), 'Arnhem': (5.9, 51.99), 'Leeuwarden': (5.8, 53.2)},
-    'rhl': {'Cologne': (6.9, 50.94), 'Aachen': (6.08, 50.78), 'Bonn': (7.05, 50.72)}, 'pfz': {'Mainz': (8.2, 49.95), 'Speyer': (8.4, 49.32), 'Saarbruecken': (7.0, 49.23), 'Kreuznach': (7.86, 49.84)},
+    'rhl': {'Cologne': (6.9, 50.94), 'Aachen': (6.08, 50.78), 'Bonn': (7.05, 50.72)}, 'gva': {'Geneva': (6.15, 46.21), 'Lausanne': (6.64, 46.53)}, 'bsl': {'Basel': (7.6, 47.54), 'Solothurn': (7.54, 47.21)}, 'zur': {'Zurich': (8.54, 47.38), 'St. Gallen': (9.37, 47.42)},
+    'swi': {'Bern': (7.45, 46.95), 'Zermatt': (7.75, 46.02), 'Lugano': (8.95, 46.03), 'Chur': (9.53, 46.85)}, 'gen': {'Genoa': (8.93, 44.43), 'Savona': (8.47, 44.32)}, 'pie': {'Turin': (7.69, 45.07), 'Alessandria': (8.61, 44.91)}, 'cor': {'Corte': (9.15, 42.31)}, 'prv': {'Aix': (5.45, 43.53), 'Nice': (7.22, 43.75)},
+    'pfz': {'Mainz': (8.2, 49.95), 'Speyer': (8.4, 49.32), 'Saarbruecken': (7.0, 49.23), 'Kreuznach': (7.86, 49.84)},
     'wes': {'Muenster': (7.62, 51.96), 'Paderborn': (8.75, 51.72), 'Duesseldorf': (6.88, 51.23), 'Siegen': (8.02, 50.87), 'Oldenburg': (8.21, 53.14)}, 'hes': {'Kassel': (9.49, 51.31), 'Frankfurt': (8.68, 50.11), 'Darmstadt': (8.65, 49.87), 'Wiesbaden': (8.24, 50.12)},
     'han': {'Hanover': (9.73, 52.37), 'Goettingen': (9.93, 51.53), 'Celle': (10.08, 52.62), 'Osnabrueck': (8.05, 52.28)}, 'brm': {'Bremen': (8.8, 53.08), 'Stade': (9.47, 53.6), 'Lueneburg': (10.41, 53.25), 'Verden': (9.23, 52.92)},
-    'bav': {'Munich': (11.58, 48.14), 'Landshut': (12.15, 48.54), 'Rosenheim': (12.13, 47.86)}, 'aug': {'Augsburg': (10.88, 48.37), 'Kempten': (10.32, 47.73)}, 'obp': {'Regensburg': (12.1, 49.05), 'Nuremberg': (11.08, 49.45), 'Amberg': (11.86, 49.44)},
+    'bav': {'Munich': (11.58, 48.14), 'Landshut': (12.15, 48.54), 'Rosenheim': (12.13, 47.86)}, 'aug': {'Augsburg': (10.88, 48.37), 'Kempten': (10.32, 47.73), 'Lindau': (9.69, 47.55)}, 'obp': {'Regensburg': (12.1, 49.05), 'Nuremberg': (11.08, 49.45), 'Amberg': (11.86, 49.44)},
     'wur': {'Stuttgart': (9.18, 48.78), 'Heilbronn': (9.22, 49.14), 'Hall': (9.74, 49.11)}, 'osw': {'Tuebingen': (9.06, 48.52), 'Rottweil': (8.62, 48.17), 'Ravensburg': (9.61, 47.78)},
     'gui': {'Bordeaux': (-0.58, 44.84), 'Agen': (0.62, 44.2)}, 'gsc': {'Bayonne': (-1.45, 43.48), 'Pau': (-0.37, 43.3), 'Mont-de-Marsan': (-0.5, 43.89)}, 'lan': {'Montpellier': (3.88, 43.62), 'Nimes': (4.36, 43.84)},
     'rou': {'Perpignan': (2.87, 42.7), 'Foix': (1.6, 42.97), 'Carcassonne': (2.35, 43.21)}, 'rge': {'Rodez': (2.57, 44.35), 'Cahors': (1.44, 44.45), 'Albi': (2.15, 43.93)}, 'tls': {'Toulouse': (1.44, 43.6), 'Auch': (0.59, 43.65), 'Tarbes': (0.08, 43.23)},
@@ -333,7 +354,7 @@ CITIES = {
     'grn': {'Granada': (-3.6, 37.18), 'Murcia': (-1.13, 37.99)}, 'gal': {'Santiago': (-8.54, 42.88)}, 'asu': {'Oviedo': (-5.85, 43.36)},
     'mid': {'Birmingham': (-1.9, 52.48), 'Oxford': (-1.26, 51.78)}, 'ean': {'Norwich': (1.29, 52.63), 'Cambridge': (0.12, 52.2)}, 'nen': {'Newcastle': (-1.61, 54.97), 'Durham': (-1.6, 54.78)},
     'yrk': {'York': (-1.08, 53.96), 'Manchester': (-2.24, 53.55)}, 'sco': {'Edinburgh': (-3.2, 55.9), 'Glasgow': (-4.25, 55.86)}, 'abe': {'Aberdeen': (-2.2, 57.15), 'Perth': (-3.43, 56.4)}, 'hig': {'Skye': (-6.2, 57.3), 'Ullapool': (-5.1, 57.9)},
-    'den': {'Roskilde': (12.08, 55.64), 'Maribo': (11.5, 54.77)}, 'jut': {'Aarhus': (10.1, 56.15), 'Odense': (10.39, 55.4)}, 'sch': {'Kiel': (10.13, 54.32), 'Schleswig': (9.55, 54.52)}, 'nor': {'Oslo': (10.75, 59.95)}, 'opl': {'Kristiansand': (8.0, 58.2), 'Lillehammer': (10.46, 61.11)},
+    'den': {'Roskilde': (12.08, 55.64), 'Maribo': (11.5, 54.77)}, 'jut': {'Aarhus': (10.1, 56.15), 'Odense': (10.39, 55.4)}, 'sch': {'Schleswig': (9.55, 54.52), 'Husum': (9.05, 54.48)}, 'hol': {'Kiel': (10.13, 54.32), 'Itzehoe': (9.52, 53.93)}, 'nor': {'Oslo': (10.75, 59.95)}, 'opl': {'Kristiansand': (8.0, 58.2), 'Lillehammer': (10.46, 61.11)},
     'tro': {'Trondheim': (10.4, 63.3)}, 'nno': {'Narvik': (17.6, 68.35), 'Karasjok': (25.5, 69.47)},
     'fin': {'Turku': (22.27, 60.45), 'Pori': (21.8, 61.48)}, 'tav': {'Tampere': (23.76, 61.5), 'Lahti': (25.66, 60.98)}, 'vas': {'Vasa': (21.8, 63.05), 'Jyvaskyla': (25.75, 62.24)}, 'oul': {'Oulu': (25.6, 65.0)}, 'lap': {'Inari': (27.03, 68.9), 'Rovaniemi': (25.72, 66.5)}, 'sav': {'Mikkeli': (27.27, 61.69), 'Joensuu': (29.76, 62.6)},
     'swe': {'Uppsala': (17.64, 59.86), 'Nykoping': (17.0, 58.78)}, 'sve': {'Karlstad': (13.5, 59.45), 'Falun': (15.63, 60.6)}, 'got': {'Gothenburg': (12.05, 57.72)}, 'sma': {'Norrkoping': (16.1, 58.58), 'Visby': (18.4, 57.6), 'Vaxjo': (14.8, 56.88), 'Oland': (16.65, 56.75)}, 'skn': {'Lund': (13.2, 55.7)},

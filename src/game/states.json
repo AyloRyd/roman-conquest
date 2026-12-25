@@ -1,5 +1,5 @@
 {
-  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "tls", "rou", "rge", "prv", "lyo", "dau", "nmd", "bre", "gui", "gsc", "blg", "lux", "rhl", "pfz", "als", "lor", "shm", "bur", "frc", "pie"] },
+  "FRA": { "name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "tls", "rou", "rge", "prv", "cor", "lyo", "dau", "nmd", "bre", "gui", "gsc", "blg", "lux", "rhl", "pfz", "als", "lor", "shm", "bur", "frc", "pie", "gen"] },
   "SAR": { "name": "Сардинское королевство", "home": "NEU", "parts": ["sar"] },
   "CIS": { "name": "Итальянская республика", "home": "NEU", "parts": ["ita", "bol"] },
   "TUS": { "name": "Королевство Этрурия", "home": "NEU", "parts": ["flo"] },
@@ -13,8 +13,8 @@
   "POR": { "name": "Португалия", "home": "POR", "parts": ["por", "opo", "ale"] },
   "GBR": { "name": "Британия", "home": "GBR", "parts": ["gbr", "wsx", "mid", "ean", "nen", "yrk", "wls", "sco", "abe", "hig", "irl", "uls", "mun", "mlt"] },
   "NED": { "name": "Батавская республика", "home": "NEU", "parts": ["ned", "fri"] },
-  "SWI": { "name": "Гельветическая республика", "home": "NEU", "parts": ["swi"] },
-  "DEN": { "name": "Дания-Норвегия", "home": "NEU", "parts": ["den", "jut", "sch", "nor", "opl", "ber", "tro", "nno", "ice"] },
+  "SWI": { "name": "Гельветическая республика", "home": "NEU", "parts": ["swi", "gva", "bsl", "zur"] },
+  "DEN": { "name": "Дания-Норвегия", "home": "NEU", "parts": ["den", "jut", "sch", "hol", "nor", "opl", "ber", "tro", "nno", "ice"] },
   "SWE": { "name": "Швеция", "home": "SWE", "parts": ["swe", "got", "sma", "skn", "sve", "jmt", "nrl", "nbt", "fin", "hel", "tav", "vas", "sav", "oul", "lap"] },
   "HAN": { "name": "Ганновер", "home": "NEU", "parts": ["han", "brm"] },
   "MEC": { "name": "Мекленбург", "home": "NEU", "parts": ["mec"] },

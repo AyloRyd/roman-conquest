@@ -4,7 +4,7 @@ import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './t
 import { allied, allyAnswer, atWar, canPass, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps } from './diplomacy';
 import type { Deed } from './diplomacy';
 import { cutOff, type Pockets, pockets, refuge, resistance, vigour } from './supply';
-import type { Action, FactionId, GameState, Landing, LogKind, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
+import type { Action, FactionId, GameState, Landing, LogKind, News, Notice, OfferKind, RegionId, RegionState, ScenarioId, Side, UnionId } from './types';
 
 /** Копия простых данных. В партии только они: числа, строки, списки и таблицы, а structuredClone на них в разы медленнее. */
 function clone<T>(x: T): T {
@@ -235,10 +235,10 @@ function notify(s: GameState, text: string, vibrate?: number[]) {
 /** Уведомление этого действия: одно на все новости. */
 const freshNotice = (s: GameState): Notice => (s.notice && !s.notice.old ? s.notice : { id: (s.notice?.id ?? 0) + 1, text: '' });
 /** Дипломатическая новость: летопись видят все, уведомление — только те, кого она касается. */
-function proclaim(s: GameState, text: string, to: Side[], kind: LogKind = 'event') {
+function proclaim(s: GameState, text: string, to: Side[], kind: LogKind = 'event', war?: News['war']) {
   log(s, text, kind);
   const notice = freshNotice(s);
-  s.notice = { ...notice, news: [...(notice.news ?? []), { to, text: tidy(text) }] };
+  s.notice = { ...notice, news: [...(notice.news ?? []), { to, text: tidy(text), ...(war?.pairs.length && { war }) }] };
 }
 /** Названия земель через запятую; длинный хвост — числом. */
 const someLands = (ids: RegionId[]) => ids.slice(0, 3).map((id) => `«${REGIONS[id].name}»`).join(', ') + (ids.length > 3 ? ` и ещё ${ids.length - 3}` : '');
@@ -735,14 +735,16 @@ function strike(s: GameState, from: Army[], to: RegionId, fleet: Army[] = []) {
 
 const names = (sides: Side[]) => sides.map(sideName).join(', ');
 
-/** Начинает войну и втягивает союзников с обеих сторон. */
+/** Начинает войну и втягивает союзников с обеих сторон. Возвращает, кто с кем теперь воюет. */
 function startWar(s: GameState, a: Side, v: Side, quiet = false) {
   const { attackers, defenders } = warCamps(s, a, v);
   const drawn = new Set<Side>();
+  const pairs: [Side, Side][] = [];
   for (const x of attackers)
     for (const y of defenders) {
       if (relation(s, x, y) !== 'peace' || truceLeft(s, x, y)) continue;
       setRelation(s, x, y, 'war');
+      pairs.push([x, y]);
       drawn.add(x).add(y);
     }
   const joined = (camp: Side[], leader: Side) => camp.filter((x) => x !== leader && drawn.has(x));
@@ -754,7 +756,8 @@ function startWar(s: GameState, a: Side, v: Side, quiet = false) {
   const kind = drawn.has('R') && a !== 'R' ? 'bad' : 'event';
   // о коалиции игрокам расскажет одно общее уведомление
   if (quiet) log(s, text, kind);
-  else proclaim(s, text, [...drawn], kind);
+  else proclaim(s, text, [...drawn], kind, { by: a, pairs });
+  return pairs;
 }
 
 /** Земля меняет хозяина по договору: гарнизон уходит домой, земля остаётся пустой. */
@@ -830,12 +833,14 @@ function makeAlliance(s: GameState, a: Side, b: Side, why = '') {
   setRelation(s, a, b, 'ally');
   // компьютер вступает в войны нового союзника; человек решает сам
   const entered: Side[] = [];
+  const pairs: [Side, Side][] = [];
   for (const [x, friend] of [[a, b], [b, a]]) {
     if (s.players.includes(x as FactionId)) continue;
     for (const foe of livingSides(s))
       if (foe !== x && atWar(s, friend, foe) && relation(s, x, foe) === 'peace' && !truceLeft(s, x, foe)) {
         setRelation(s, x, foe, 'war');
         entered.push(foe);
+        pairs.push([x, foe]);
       }
   }
   proclaim(
@@ -843,6 +848,7 @@ function makeAlliance(s: GameState, a: Side, b: Side, why = '') {
     `🤝 Союз: ${sideName(a)} и ${sideName(b)}${why && ` (${why})`}.` + (entered.length ? ` Новый союзник вступает в войну: ${names(entered)}.` : ''),
     [a, b, ...entered],
     'good',
+    { pairs },
   );
   checkVictory(s);
 }
@@ -868,7 +874,7 @@ function diplomacy(s: GameState, deed: Deed, side: Side, demand: RegionId[] = []
   if (no) return notify(s, no);
   if (!validDemand(s, side, demand)) return notify(s, 'Такие земли потребовать нельзя');
   if (!validGive(s, f, side, give)) return notify(s, 'Эти земли вернуть нельзя');
-  if (deed === 'declare') return startWar(s, f, side);
+  if (deed === 'declare') return void startWar(s, f, side);
   if (deed === 'break') {
     setRelation(s, f, side, 'peace');
     return proclaim(s, `💔 Союз разорван: ${sideName(f)} и ${sideName(side)}. Теперь между ними мир.`, [f, side]);
@@ -915,18 +921,19 @@ function gatherCoalition(s: GameState): FactionId[] {
   const against = target === 'R' ? 'против Романа' : `против державы «${FACTIONS[target].name}»`;
   const powers = bots(s).filter((f) => ownedBy(s, f).length);
   const joined: FactionId[] = [];
+  const pairs: [Side, Side][] = [];
   for (const f of powers) {
     // союзники цели и союзники её союзников в коалицию не идут
     if (relation(s, f, target) !== 'peace' || truceLeft(s, f, target) || livingSides(s).some((x) => allied(s, x, target) && allied(s, x, f))) continue;
     if (random(s) >= B.coalitionJoin) continue;
-    startWar(s, f, target, true);
+    pairs.push(...startWar(s, f, target, true));
     joined.push(f);
   }
   const members = powers.filter((f) => atWar(s, f, target));
   for (const a of members) for (const b of members) if (a < b && !allied(s, a, b) && !clash(s, a, b)) setRelation(s, a, b, 'ally');
   if (joined.length) {
     s.coalitions++;
-    proclaim(s, `📜 Собрана ${s.coalitions}-я коалиция ${against}! Вступили: ${names(joined)}. Все участники: ${names(members)}.`, [...s.players], 'bad');
+    proclaim(s, `📜 Собрана ${s.coalitions}-я коалиция ${against}! Вступили: ${names(joined)}. Все участники: ${names(members)}.`, [...s.players], 'bad', { pairs });
   } else if (members.length) log(s, `📜 Коалиция ${against} держится (${names(members)}) и получает подкрепления.`, 'bad');
   return members;
 }
@@ -1460,6 +1467,8 @@ const PARENT: Record<string, string> = {
   suc: 'buk', uzh: 'zat', tve: 'yar', ryz: 'tam', vgd: 'don', sma: 'got', skn: 'got', jmt: 'nrl', nbt: 'nrl', tav: 'fin', vas: 'oul', lap: 'oul', nno: 'tro',
   // Австрийская Польша и Румелия поделены, Петербург — только город
   lub: 'apo', sof: 'rum', thr: 'rum', ing: 'spb',
+  // Швейцария по кантонам, Генуя, Корсика и Гольштейн отдельно
+  gva: 'swi', bsl: 'swi', zur: 'swi', gen: 'pie', cor: 'prv', hol: 'sch',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };

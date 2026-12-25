@@ -13,6 +13,7 @@ import { Orders } from './Orders';
 import { Powers, Staff } from './Staff';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
+import { WarLetter } from './WarLetter';
 
 /** Что открыто рядом с картой: закладка и, на телефоне, шторка с ней. */
 export function useDesk(first: TabId) {
@@ -130,6 +131,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
           </div>
         </>
       )}
+      <WarLetter game={game} viewer={viewer} />
       {children}
     </div>
   );
