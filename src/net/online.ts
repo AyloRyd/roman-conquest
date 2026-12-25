@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Action, FactionId, GameState, ScenarioId } from '../game/types';
+import type { Action, FactionId, GameState, ScenarioId, Terms } from '../game/types';
 import type { Reaction } from './emoji';
 
 /** Адрес сервера задаётся при сборке; без него игры по сети нет. */
@@ -31,7 +31,7 @@ export type ClientMsg =
   | { t: 'start' }
   | { t: 'act'; action: Action }
   /** Ответ на предложение мира или союза: можно и не в свой ход. */
-  | { t: 'answer'; offer: number; accept: boolean }
+  | { t: 'answer'; offer: number; accept: boolean; counter?: Terms }
   | { t: 'skip' }
   | { t: 'chat'; text: string }
   /** Поставить реакцию или снять свою. */

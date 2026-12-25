@@ -340,8 +340,16 @@ export interface Offer {
   to: FactionId;
   /** Мир с условием: какие земли адресат отдаёт. */
   demand?: RegionId[];
-  /** Мир с возвратом: какие занятые земли отправитель отдаёт назад. */
+  /** Какие земли отправитель отдаёт: занятые возвращает, свои уступает. */
   give?: RegionId[];
+  /** Мир сразу со всем альянсом адресата: вступит в силу, когда согласятся все живые игроки в нём. */
+  all?: boolean;
+  /** Общий номер у предложений одного такого мира. */
+  pact?: number;
+  /** Адресат уже согласился, ждут остальных. */
+  agreed?: boolean;
+  /** Ответ на чужое предложение своими условиями. */
+  counter?: boolean;
 }
 
 /** Десант в море: вышел в один ход, высаживается в следующий. */
@@ -355,6 +363,12 @@ export interface Landing {
   turn: number;
   /** Морской путь, на котором он сейчас стоит. */
   sea: [RegionId, RegionId];
+}
+
+/** Условия мира: какие земли отдаёт другая сторона и какие — та, что предлагает. */
+export interface Terms {
+  demand: RegionId[];
+  give: RegionId[];
 }
 
 export interface News {
@@ -377,6 +391,12 @@ export interface Notice {
 export interface GameState {
   /** Отношения пар сторон, ключ — `pair(a, b)`. Чего нет — мир. */
   relations: Record<string, 'war' | 'ally'>;
+  /** Сколько рекрутов каждая сторона набрала с начала партии. */
+  levied?: Record<Side, number>;
+  /** Войны: на каком ходу началась у пары сторон и сколько рекрутов у каждой было к тому времени. Нет записи — воюют с самого начала счёта. */
+  since?: Record<string, { turn: number; at: Record<Side, number> }>;
+  /** С какого хода ведётся счёт рекрутов: в старых партиях не с первого. */
+  counted?: number;
   /** Перемирия: на каком ходу снова можно объявить войну. */
   truces: Record<string, number>;
   /** Партия начата до дипломатии: все против людей, и силы компьютера прежние. */
@@ -467,8 +487,8 @@ export type Action =
   | { type: 'amount'; amount: DeployStep }
   | { type: 'endTurn' }
   | { type: 'declare' | 'ally' | 'break' | 'passage' | 'close'; side: Side }
-  /** Мир; demand — какие ещё земли должна отдать та сторона, give — какие занятые вернутся к ней. */
-  | { type: 'peace'; side: Side; demand?: RegionId[]; give?: RegionId[] }
+  /** Мир; demand — какие ещё земли должна отдать та сторона, give — какие отдашь ей ты, all — сразу со всем её альянсом. */
+  | { type: 'peace'; side: Side; demand?: RegionId[]; give?: RegionId[]; all?: boolean }
   /** Отдать свою землю союзнику на время и вернуть её. */
   | { type: 'lend'; region: RegionId; to: FactionId }
   | { type: 'reclaim'; region: RegionId }
@@ -484,5 +504,6 @@ export type Action =
   /** Десант: высадить сейчас или вернуть домой. */
   | { type: 'land' | 'recall'; landing: number }
   /** Ответ на предложение. Кто отвечает, проверяет сервер. */
-  | { type: 'answer'; offer: number; accept: boolean }
+  /** counter — отказ со своими условиями: что должен отдать тот, кто предлагал, и что получит он. */
+  | { type: 'answer'; offer: number; accept: boolean; counter?: Terms }
   | { type: 'closeDialog' };

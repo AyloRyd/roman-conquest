@@ -321,6 +321,7 @@ function egyptBot(seed: number) {
       .sort((a, b) => s.regions[b].troops - s.regions[a].troops);
     if (s.reserve > 0 && front[0]) act(recruit(front[0]));
     act({ type: 'mode', mode: 'march' });
+    act({ type: 'deselect' });
     for (const id of ownedBy(s, 'R')) {
       if (s.over || !canMarch(s, id)) continue;
       const goal = foes(id).find((n) => SCENARIOS.egypt.goals.includes(n));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../game/engine';
-import { REGION_IDS, REGIONS } from '../game/data';
+import { REGION_IDS } from '../game/data';
 import { armyText, groupPosts, postKey, posts, stack } from './armies';
 import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';
 import { GROUPS } from './groups';
@@ -99,24 +99,29 @@ describe('большие края', () => {
     expect(label(s, 'Германия')).toBeUndefined();
     expect(label(s, 'Италия')!.armies.map((a) => a.side)).toEqual(['R']);
     s.guests = { bav: { R: 4 }, sax: { AUT: 6 } };
-    // враги в одном краю — у каждого своя метка, на своей земле
-    const mine = groupPosts(s).filter((post) => ['bav', 'sax'].includes(post.id));
-    expect(mine.map((post) => post.armies.map((a) => [a.side, a.troops]))).toEqual(expect.arrayContaining([[['AUT', 6]], [['R', 4]]]));
+    // враги в одном краю: столбики по обе стороны черты, Роман западнее
+    s.regions.bav.troops = 0;
+    expect(label(s, 'Германия')).toMatchObject({ split: 1, armies: [{ side: 'R', troops: 4 }, { side: 'AUT', troops: 6 }] });
   });
 
-  it('край поделён врагами: у каждого метка на своей части, союзники вместе', () => {
+  it('в краю враги: метка одна, на своём месте, а лагеря по разные стороны черты', () => {
     const s = game();
     const [x, y] = [label(s, 'Австрия')!.x, label(s, 'Австрия')!.y];
+    expect(label(s, 'Австрия')!.split).toBeUndefined();
     for (const id of ['tir', 'ven', 'slz'] as const) s.regions[id] = { owner: 'R', troops: 20 };
-    s.guests = { boh: { RUS: 14 } };
-    expect(label(s, 'Австрия')).toMatchObject({ x, y });
-    expect(label(s, 'Австрия')!.armies.map((a) => a.side)).toEqual(['AUT', 'RUS']);
-    const taken = groupPosts(s).find((post) => post.lands?.includes('tir'))!;
-    expect(taken.armies.map((a) => [a.side, a.troops])).toEqual([['R', 60]]);
-    expect(taken.lands!.map((id) => REGIONS[id].pos)).toContainEqual([taken.x, taken.y]);
-    // помирились — снова одна метка
+    s.guests = { boh: { RUS: 400 }, tir: { ESP: 3 } };
+    const all = () => groupPosts(s).filter((post) => post.lands?.includes('tir'));
+    expect(all()).toMatchObject([{ name: 'Австрия', x, y, split: 2 }]);
+    // Роман вторгся с запада — он слева; в столбике самая большая армия снизу, даже если она союзная
+    expect(all()[0].armies.map((a) => a.side)).toEqual(['R', 'ESP', 'RUS', 'AUT']);
+    // вторгся с востока — справа
+    for (const id of ['tir', 'ven', 'slz'] as const) s.regions[id] = { owner: 'AUT', troops: 5 };
+    s.guests = {};
+    for (const id of ['zat', 'uzh', 'tra'] as const) s.regions[id] = { owner: 'R', troops: 20 };
+    expect(all()[0].armies.map((a) => a.side)).toEqual(['AUT', 'R']);
+    // помирились — черты нет
     s.relations = {};
-    expect(groupPosts(s).filter((post) => post.lands?.includes('tir')).map((post) => post.name)).toEqual(['Австрия']);
+    expect(all()).toMatchObject([{ name: 'Австрия', split: undefined }]);
   });
 
   it('у десанта свой ярлык, хотя он плывёт к той же земле', () => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Side } from '../game/types';
 import { Face } from './Flag';
 import { Icon, iconLine, plain } from './Icon';
@@ -14,6 +14,8 @@ export interface ModalProps {
   /** Окно пошире: в нём карта. */
   roomy?: boolean;
   extra?: { label: string; onClick: () => void };
+  /** Escape закрывает окно. У правил и меню это и так «Закрыть»; у остальных без этого Escape ничего не делает. */
+  onEscape?: () => void;
   /** Чьё лицо на письме; по умолчанию Роман. */
   face?: Side;
   /** Настройки под заголовком. */
@@ -37,9 +39,24 @@ function RuleLine({ line }: { line: string }) {
   );
 }
 
-export function Modal({ title, text, sections, button, disabled, roomy, onOk, extra, face = 'R', children }: ModalProps) {
+export function Modal({ title, text, sections, button, disabled, roomy, onOk, onEscape = sections && onOk, extra, face = 'R', children }: ModalProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const escape = useRef(onEscape);
+  useEffect(() => {
+    escape.current = onEscape;
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => {
+      // окон бывает несколько: отвечает только верхнее
+      if (e.key !== 'Escape' || e.defaultPrevented || root.current !== [...document.querySelectorAll('.modal')].at(-1)) return;
+      e.preventDefault();
+      escape.current?.();
+    };
+    addEventListener('keydown', listen, true);
+    return () => removeEventListener('keydown', listen, true);
+  }, []);
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label={plain(title)}>
+    <div ref={root} className="modal" role="dialog" aria-modal="true" aria-label={plain(title)}>
       <div className={sections ? 'letter wide' : roomy ? 'letter roomy' : 'letter'}>
         <header>
           <Face side={face} />

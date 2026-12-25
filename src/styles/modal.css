@@ -81,16 +81,26 @@
 .letter.roomy {
   width: min(100%, 720px);
 }
-/* карта страны в окне мира */
+/* карта переговоров в окне мира */
+.peace-box {
+  position: relative;
+  margin: 10px 0;
+}
 .peace-map {
   display: block;
   width: 100%;
   max-height: 44dvh;
-  margin: 10px 0;
   border-radius: 6px;
   background: #a9cbe0;
   user-select: none;
-  touch-action: manipulation;
+  touch-action: none;
+  cursor: grab;
+}
+.peace-map:active {
+  cursor: grabbing;
+}
+.peace-map path {
+  vector-effect: non-scaling-stroke;
 }
 .peace-map .abroad {
   fill: #e6dfcd;
@@ -101,12 +111,23 @@
 }
 .peace-map [role='button'] {
   stroke: #1c2621;
+  stroke-width: 1px;
   stroke-linejoin: round;
   cursor: pointer;
 }
 .peace-map [role='button']:focus-visible {
   outline: none;
   stroke: #ffd400;
+  stroke-width: 3px;
+}
+.peace-map .mark {
+  pointer-events: none;
+}
+.peace-map .wanted {
+  fill: none;
+  stroke: #c4231f;
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .peace-map text {
   fill: #1c2621;
@@ -116,6 +137,208 @@
   font-weight: 600;
   text-anchor: middle;
   pointer-events: none;
+}
+.peace-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--leather);
+  color: var(--on);
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.peace-zoom button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.peace-zoom button + button {
+  border-top: 1px solid var(--seam);
+}
+.peace-zoom button:disabled .icon {
+  opacity: 0.35;
+}
+.peace-zoom button:focus-visible {
+  outline-offset: -4px;
+}
+.scope {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--canvas-dim);
+}
+.scope button {
+  flex: 1;
+  min-height: 40px;
+  padding: 4px 8px;
+  justify-content: center;
+  text-align: center;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.scope button[aria-pressed='true'] {
+  background: var(--leather);
+  color: var(--on);
+}
+/* ответ виден всегда, даже когда условия длинные */
+.letter .verdict {
+  position: sticky;
+  bottom: 0;
+  padding-block: 8px 4px;
+  background: var(--canvas);
+}
+.peace-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.peace-key i,
+.war-key i,
+.war-stats li i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.peace-key .handed {
+  background: repeating-linear-gradient(45deg, #fff 0 2px, #6f7f77 2px 5px);
+}
+.peace-key .wanted {
+  box-shadow: inset 0 0 0 3px #c4231f;
+}
+.letter .soft {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+/* статистика войны */
+.war-stats dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.war-stats dl div {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--canvas-dim);
+}
+.war-stats dt {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.war-stats dd {
+  font-size: 20px;
+  font-weight: 700;
+}
+.war-stats h3 {
+  margin: 20px 0 6px;
+}
+.war-key {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.war-key i:not(:first-child) {
+  margin-left: 12px;
+}
+.war-stats .me {
+  background: #3d68d8;
+}
+.war-stats .ally {
+  background: #43a06a;
+}
+.war-stats .foe {
+  background: #d0464d;
+}
+.war-stats em {
+  font-style: normal;
+  color: var(--ink-soft);
+}
+.war-stats details {
+  border-bottom: 1px solid #c1ccc5;
+}
+.war-stats summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.war-stats summary::-webkit-details-marker {
+  display: none;
+}
+.war-stats summary b::after {
+  content: ' ▾';
+  color: var(--ink-soft);
+}
+.war-stats details[open] summary b::after {
+  content: ' ▴';
+}
+.war-stats summary > span:nth-child(2) {
+  text-align: right;
+  font-size: 14px;
+}
+.war-stats .balance,
+.war-stats .sums {
+  grid-column: 1 / -1;
+}
+.war-stats .sums {
+  font-size: 14px;
+}
+.war-stats .balance {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.war-stats details ul {
+  padding: 0 0 10px 14px;
+  font-size: 14px;
+}
+.war-stats li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.war-stats table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+.war-stats table + table {
+  margin-top: 18px;
+}
+.war-stats :is(th, td) {
+  padding: 6px 0 6px 10px;
+  border-bottom: 1px solid #c1ccc5;
+  text-align: right;
+}
+.war-stats th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.war-stats tbody th {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.war-stats tbody small {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.war-stats tfoot {
+  font-weight: 700;
 }
 .letter.wide {
   width: min(100%, 980px);

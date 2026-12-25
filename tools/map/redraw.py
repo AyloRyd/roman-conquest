@@ -1,7 +1,7 @@
 """Province borders inside Russia, Ukraine, Scandinavia, Turkey and Mesopotamia follow today's regions: those keep to rivers, watersheds and the
 old governorates, so they look natural. The outline of the whole area, its coasts and state borders stay as they are."""
 import shapely
-from shapely.geometry import MultiPolygon, Point, Polygon, shape
+from shapely.geometry import MultiPolygon, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from lines import features, ragged, smooth
@@ -283,6 +283,28 @@ def corners(geo, regions):
     move('sil', tip, 'apl')
     # Slovakia ends where Hungary, the land beyond the Tisza and Transcarpathia meet
     move('svk', Polygon([(21.7429, 48.4906), (21.86, 48.508), (21.975, 48.5094), (22.06, 48.485), (22.1442, 48.4508), (22.25, 48.44), (22.25, 48.1), (21.55, 48.1), (21.6, 48.34), (21.69, 48.46)]), 'zat')
+    # Schaffhausen is a plain bulge: the Baden tongue under it and the thin cuts go to Zurich
+    move('bad', Polygon([(8.455, 47.642), (8.442, 47.583), (8.5, 47.56), (8.65, 47.56), (8.65, 47.69), (8.5, 47.67)]), 'zur')
+    healed = geo['zur'].buffer(0.012).buffer(-0.012).intersection(box(8.3, 47.5, 8.8, 47.85))
+    geo['zur'] = unary_union([geo['zur'], healed.difference(unary_union([geo[k] for k in ('bsl', 'grb', 'swi')]))])
+    geo['bad'] = geo['bad'].difference(geo['zur'])
+    # the last bit of Baden between Lake Constance and Lindau
+    move('bad', Polygon([(9.41, 47.675), (9.329, 47.63), (9.3, 47.5), (9.46, 47.5), (9.46, 47.675)]), 'aug')
+    geo['bad'] = MultiPolygon([orient(p, -1.0) for p in polygons(geo['bad']) if p.area > 0.001])
+    for k in ('osw', 'aug'):
+        move(k, Polygon([(9.402, 47.6705), (9.329, 47.63), (9.32, 47.675)]), 'bad')
+    # the saw between Solothurn and Bern becomes a plain line
+    move('bsl', Polygon([(7.36, 47.314), (7.354, 47.2), (7.28, 47.2), (7.28, 47.3)]), 'swi')
+    move('swi', Polygon([(7.36, 47.314), (7.354, 47.2), (7.41, 47.2), (7.41, 47.31)]), 'bsl')
+    # a speck of Tyrol north of Salzburg
+    move('tir', box(12.6, 48.0, 12.8, 48.2), 'slz')
+    # hair-thin hooks by Basel and Lindau; seams() hands them to the neighbours
+    for k, spot in (('als', box(7.5, 47.5, 7.68, 47.65)), ('aug', box(9.3, 47.6, 9.45, 47.72))):
+        thick = geo[k].buffer(-0.008, join_style=2).buffer(0.008, join_style=2)
+        geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k].difference(geo[k].difference(thick).intersection(spot)))])
+    nick = Polygon([(9.402, 47.6705), (9.329, 47.63), (9.34, 47.668)])
+    geo['bad'] = MultiPolygon([orient(p, -1.0) for p in polygons(unary_union([geo['bad'], nick.difference(geo['osw'])]))])
+    geo['aug'] = MultiPolygon([orient(p, -1.0) for p in polygons(geo['aug'].difference(nick))])
 
 
 def redraw(geo, folder):

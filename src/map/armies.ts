@@ -28,6 +28,8 @@ export interface Post {
   y: number;
   /** Снизу вверх: самая большая — первая. */
   armies: Army[];
+  /** В краю стоят враги: столько первых армий — слева от черты, остальные справа, каждый лагерь своим столбиком. */
+  split?: number;
   /** Чья это столица; `held` — хозяин на месте, иначе флаг серый. */
   seat: { side: Side; held: boolean; power: boolean } | null;
   snow: boolean;
@@ -111,16 +113,11 @@ function camps(game: GameState, sums: Army[]): Army[][] {
   return list;
 }
 
-const gap = (id: RegionId, [x, y]: readonly [number, number]) => Math.hypot(REGIONS[id].pos[0] - x, REGIONS[id].pos[1] - y);
-const nearest = (list: RegionId[], at: readonly [number, number]) => list.reduce((a, b) => (gap(b, at) < gap(a, at) ? b : a));
-/** Земля посередине куска. */
-const middle = (list: RegionId[]) => nearest(list, [0, 1].map((i) => list.reduce((sum, id) => sum + REGIONS[id].pos[i], 0) / list.length) as [number, number]);
-
 /**
- * Метки края: сколько в нём войск у каждой стороны. Обычно метка одна, а если край поделили враги —
- * у каждого лагеря своя, на той части, которую он держит. Нечего показать издалека — меток нет.
+ * Метка края: сколько в нём войск у каждой стороны. Если в краю стоят враги, между ними черта:
+ * слева лагерь, который держит запад края, справа — восток. Нечего показать издалека — метки нет.
  */
-function groupPost(game: GameState, { name, at, lands, minor }: Group, cut: Set<RegionId>): Post[] {
+function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group, cut: Set<RegionId>): Post[] {
   const sums = new Map<Side, Army>();
   for (const id of lands)
     for (const army of stack(game, id)) {
@@ -128,35 +125,26 @@ function groupPost(game: GameState, { name, at, lands, minor }: Group, cut: Set<
       if (sum) sum.troops += army.troops;
       else if (!minor || (army.side in FACTIONS && army.side !== 'NEU')) sums.set(army.side, { ...army });
     }
-  const sides = camps(game, [...sums.values()].sort((a, b) => b.troops - a.troops));
-  // чей это кусок: хозяина земли, у ничьей для войны земли — самого сильного гостя, иначе главного лагеря
-  const campOf = (id: RegionId) => {
-    const here = [sideOf(game, id), ...stack(game, id).map((army) => army.side)];
-    for (const side of here) {
-      const camp = sides.findIndex((list) => list.some((army) => army.side === side));
-      if (camp >= 0) return camp;
-    }
-    return 0;
+  const all = [...sums.values()].sort((a, b) => b.troops - a.troops);
+  if (!all.length) return [];
+  /** Середина лагеря с запада на восток: по его землям, а если он только гостит — по тем, где стоит. */
+  const west = (camp: Army[]) => {
+    const ours = (side: Side) => camp.some((army) => army.side === side);
+    const held = lands.filter((id) => ours(sideOf(game, id)));
+    const part = held.length ? held : lands.filter((id) => stack(game, id).some((army) => ours(army.side)));
+    return part.reduce((sum, id) => sum + REGIONS[id].pos[0], 0) / part.length;
   };
-  const owners = lands.map(campOf);
-  // имя и привычное место — у того, кто держит середину края
-  const heart = campOf(nearest(lands, at));
-  return sides.map((all, camp): Post => {
-    let part = lands.filter((_, i) => owners[i] === camp);
-    // лагерь только гостит в чужих землях
-    if (!part.length) part = lands.filter((id) => stack(game, id).some((army) => all.some(({ side }) => side === army.side)));
-    const armies = all.filter((army) => army.troops > 0);
-    // столицы мелких государств издалека не видны, как и их армии
-    const seat = minor ? null : (part.map((id) => seatOf(game, id)).find(Boolean) ?? null);
-    const main = part.filter((id) => sideOf(game, id) === all[0].side);
-    const id = main.find((x) => SEATS[x]) ?? main[0] ?? part.find((x) => stack(game, x).some((army) => army.side === all[0].side)) ?? part[0];
-    const snow = part.filter((x) => frozen(game, x)).length * 2 > part.length;
-    const [x, y] = camp === heart ? at : REGIONS[middle(part)].pos;
-    const title = camp === heart ? name : '';
-    return { id, lands: part.length > 1 ? part : undefined, name: title, x, y, armies: armies.length ? armies : [all[0]], seat, snow, cut: part.some((x) => cut.has(x)), dim: false, rank: rankOf(seat) };
-  });
+  // бывает и третий лагерь, враждебный обоим: он встаёт к первому с востока
+  const [first, ...others] = camps(game, all).sort((a, b) => west(a) - west(b));
+  const armies = [...first, ...others.flat().sort((a, b) => b.troops - a.troops)];
+  // столицы мелких государств издалека не видны, как и их армии
+  const seat = minor ? null : (lands.map((id) => seatOf(game, id)).find(Boolean) ?? null);
+  const main = lands.filter((id) => sideOf(game, id) === all[0].side);
+  const id = main.find((l) => SEATS[l]) ?? main[0] ?? lands.find((l) => stack(game, l).some((army) => army.side === all[0].side)) ?? lands[0];
+  const snow = lands.filter((l) => frozen(game, l)).length * 2 > lands.length;
+  return [{ id, lands: lands.length > 1 ? lands : undefined, name, x, y, armies, split: others.length ? first.length : undefined, seat, snow, cut: lands.some((l) => cut.has(l)), dim: false, rank: rankOf(seat) }];
 }
-/** Ярлыки издалека: по одному на край, а у поделённого врагами — по одному на каждый лагерь. В Египетском походе земель мало, там края не нужны. */
+/** Ярлыки издалека: по одному на край. В Египетском походе земель мало, там края не нужны. */
 export function groupPosts(game: GameState): Post[] {
   if (game.scenario === 'egypt') return [];
   const cut = trapped(game);

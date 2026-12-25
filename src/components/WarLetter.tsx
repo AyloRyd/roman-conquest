@@ -29,6 +29,7 @@ export function WarLetter({ game, viewer }: { game: GameState; viewer: FactionId
       text={wars.map((w) => w.text).join('\n')}
       button="К оружию!"
       onOk={() => setWars([])}
+      onEscape={() => setWars([])}
     >
       <ul className="foes" aria-label="Новые враги">
         {foes.map((x) => (

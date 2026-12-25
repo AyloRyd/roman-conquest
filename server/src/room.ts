@@ -1,8 +1,8 @@
 // Комната игры по сети: чистая логика без Cloudflare, чтобы её можно было проверять тестами.
 import { FACTIONS, PLAYABLE, REGION_IDS } from '../../src/game/data';
-import { forbidden, livingSides, validDemand, validGive } from '../../src/game/diplomacy';
+import { bloc, forbidden, livingSides, validDemand, validGive } from '../../src/game/diplomacy';
 import { join, joinBar, me, newGame, reduce } from '../../src/game/engine';
-import type { Action, FactionId, GameState, RegionId, ScenarioId } from '../../src/game/types';
+import type { Action, FactionId, GameState, RegionId, ScenarioId, Terms } from '../../src/game/types';
 import { type Reaction, REACTIONS } from '../../src/net/emoji';
 
 export interface Seat {
@@ -56,7 +56,7 @@ export type ClientMsg =
   | { t: 'pick'; faction: FactionId | null }
   | { t: 'start' }
   | { t: 'act'; action: Action }
-  | { t: 'answer'; offer: number; accept: boolean }
+  | { t: 'answer'; offer: number; accept: boolean; counter?: Terms }
   | { t: 'skip' }
   | { t: 'chat'; text: string }
   | { t: 'react'; line: number; emoji: Reaction };
@@ -82,6 +82,13 @@ export const CHAT_KEEP = 100;
 export const CHAT_MAX = 300;
 /** Не чаще одного сообщения в секунду с одного места. */
 const CHAT_GAP = 1000;
+/** Условия мира из сообщения: только настоящие земли. Чьи они и можно ли их отдать, решает движок. */
+function termsOf(raw: unknown): Terms | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { demand = [], give = [] } = raw as Record<string, unknown>;
+  const lands = (x: unknown): x is RegionId[] => Array.isArray(x) && x.length <= REGION_IDS.length && x.every((id) => REGION_IDS.includes(id));
+  return lands(demand) && lands(give) ? { demand, give } : null;
+}
 /** Ход игрока из сообщения: только то, что можно делать в свой ход, и только с настоящими значениями. Окна закрывает каждый у себя. */
 function move(game: GameState, action: unknown): Action | null {
   if (!action || typeof action !== 'object') return null;
@@ -100,11 +107,10 @@ function move(game: GameState, action: unknown): Action | null {
   if (a.type === 'stand' && land(a.region)) return { type: 'stand', region: a.region as RegionId };
   if (a.type === 'reclaim' && land(a.region)) return { type: 'reclaim', region: a.region as RegionId };
   if (a.type === 'peace' && typeof a.side === 'string' && livingSides(game).includes(a.side)) {
-    const demand = a.demand ?? [];
-    if (!Array.isArray(demand) || !demand.every(land) || !validDemand(game, a.side, demand)) return null;
-    const give = a.give ?? [];
-    if (!Array.isArray(give) || !give.every(land) || !validGive(game, me(game), a.side, give)) return null;
-    return { type: 'peace', side: a.side, demand, give };
+    const terms = termsOf(a);
+    const foes = a.all === true ? bloc(game, me(game), a.side) : a.side;
+    if (!terms || !validDemand(game, foes, terms.demand) || !validGive(game, me(game), foes, terms.give)) return null;
+    return { type: 'peace', side: a.side, ...terms, ...(a.all === true ? { all: true } : {}) };
   }
   // сторона — только из тех, что есть на карте; можно ли это сейчас, решает движок
   if ((a.type === 'declare' || a.type === 'ally' || a.type === 'break' || a.type === 'passage' || a.type === 'close') && typeof a.side === 'string' && livingSides(game).includes(a.side))
@@ -276,7 +282,10 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     if (!offer) return 'Предложение уже не действует';
     if (seat.faction !== offer.to) return 'Это предложение не тебе';
     if (typeof msg.accept !== 'boolean') return 'Непонятное сообщение';
-    return { ...room, game: reduce(game, { type: 'answer', offer: offer.id, accept: msg.accept }) };
+    if (msg.counter === undefined) return { ...room, game: reduce(game, { type: 'answer', offer: offer.id, accept: msg.accept }) };
+    const counter = termsOf(msg.counter);
+    if (!counter || msg.accept) return 'Непонятное сообщение';
+    return { ...room, game: reduce(game, { type: 'answer', offer: offer.id, accept: false, counter }) };
   }
 
   if (msg.t === 'act') {

@@ -10,6 +10,11 @@
 .sheet .dock {
   border-top: 0;
 }
+/* высоту стола задают приказы, а не длинная летопись */
+.tablet .dock {
+  height: 0;
+  min-height: 100%;
+}
 .dock > header {
   display: flex;
   align-items: center;
@@ -369,4 +374,17 @@
     transform: translateY(40px);
     opacity: 0;
   }
+}
+.war-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  background: var(--leather-lift);
+  box-shadow: inset 0 0 0 1px var(--brass);
 }

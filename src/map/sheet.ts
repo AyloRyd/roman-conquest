@@ -19,6 +19,8 @@ const NAME = 11;
 const DOT: Rect = { left: -FLAG - 1, right: FLAG + 1, top: -FLAG - 1, bottom: FLAG + 1 };
 /** Строки столбика не слипаются. */
 const GAP = 1.5;
+/** Столбики врагов отступают от черты между ними. */
+const SIDE = 5;
 
 interface Row {
   /** Чей флаг; портрет — Роман в своей столице. */
@@ -31,7 +33,8 @@ interface Row {
   portrait: boolean;
   /** Столицу заняли: флаг прежнего хозяина серый и без числа. */
   grey: boolean;
-  /** Середина строки по высоте относительно нижней. */
+  /** Середина флага: по высоте — относительно нижней строки. */
+  x: number;
   y: number;
   right: number;
 }
@@ -147,7 +150,7 @@ export class Sheet {
     this.ctx.font = font(FONT);
     const was = new Map(this.pins.map((pin) => [postKey(pin.post), pin]));
     this.pins = posts.map((post, index) => {
-      const look = JSON.stringify([post.name, post.armies, post.seat, post.snow, post.cut]);
+      const look = JSON.stringify([post.name, post.armies, post.split, post.seat, post.snow, post.cut]);
       const old = was.get(postKey(post));
       was.delete(postKey(post));
       if (old?.look === look) return Object.assign(old, { post, index });
@@ -161,7 +164,7 @@ export class Sheet {
   }
 
   private layout(post: Post) {
-    const { seat, armies } = post;
+    const { seat, armies, split } = post;
     const rows = armies.map((army): Row => {
       const own = !!seat?.held && army.side === seat.side;
       const portrait = own && seat.side === 'R';
@@ -169,24 +172,30 @@ export class Sheet {
       const text = armyText(army);
       // место под все цифры одинаковое: число сменилось — ярлык и соседи не дрогнут
       const width = this.ctx.measureText(text.replace(/\d/g, '0')).width;
-      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, y: 0, right: radius + ring(own) + (text ? 2.5 + width + 5 : 0) };
+      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, x: 0, y: 0, right: radius + ring(own) + (text ? 2.5 + width + 5 : 0) };
     });
+    const columns = split ? [rows.slice(0, split), rows.slice(split)] : [rows];
     if (seat && !seat.held) {
       const radius = seat.power ? 9 : 7;
-      rows.push({ side: seat.side, text: '', color: '', radius, gold: false, portrait: false, grey: true, y: 0, right: radius + ring(false) });
+      // флаг потерянной столицы — над столбиком её хозяина
+      const own = columns.find((column) => column.some((row) => row.side === seat.side)) ?? columns[0];
+      own.push({ side: seat.side, text: '', color: '', radius, gold: false, portrait: false, grey: true, x: 0, y: 0, right: radius + ring(false) });
     }
     // пустая земля: ярлыка нет, видно только название
-    if (!rows.length) return { post, rows, rect: { left: 0, right: 0, top: 0, bottom: -NAME / 2 }, half: this.ctx.measureText(post.name).width / 2 };
+    if (!columns[0].length) return { post, rows, rect: { left: 0, right: 0, top: 0, bottom: -NAME / 2 }, half: this.ctx.measureText(post.name).width / 2 };
     const half = (row: Row) => Math.max(row.radius + ring(row.gold), row.text ? PILL / 2 : 0);
     // треуголка выше портрета: следующей строке нужно место над ней
     const tall = (row: Row) => half(row) + (row.portrait ? 7.5 : 0);
-    rows.forEach((row, i) => (row.y = i ? rows[i - 1].y - tall(rows[i - 1]) - half(row) - GAP : 0));
-    const left = -Math.max(...rows.map((row) => row.radius + ring(row.gold)));
-    const right = Math.max(...rows.map((row) => row.right));
-    const top = rows.at(-1)!.y - half(rows.at(-1)!);
-    // место земли на карте — середина нижней строки
-    const middle = (left + right) / 2;
-    return { post, rows, rect: { left: left - middle, right: right - middle, top, bottom: half(rows[0]) }, half: this.ctx.measureText(post.name).width / 2 };
+    const boxes = columns.map((column) => {
+      column.forEach((row, i) => (row.y = i ? column[i - 1].y - tall(column[i - 1]) - half(row) - GAP : 0));
+      const last = column.at(-1)!;
+      return { left: -Math.max(...column.map((row) => row.radius + ring(row.gold))), right: Math.max(...column.map((row) => row.right)), top: last.y - half(last), bottom: half(column[0]) };
+    });
+    // место земли на карте — середина нижней строки, а у поделённого края — черта
+    const shifts = split ? [-SIDE - boxes[0].right, SIDE - boxes[1].left] : [-(boxes[0].left + boxes[0].right) / 2];
+    columns.forEach((column, i) => column.forEach((row) => (row.x = shifts[i])));
+    const rect = { left: boxes[0].left + shifts[0], right: boxes.at(-1)!.right + shifts.at(-1)!, top: Math.min(...boxes.map((box) => box.top)), bottom: Math.max(...boxes.map((box) => box.bottom)) };
+    return { post, rows: columns.flat(), rect, half: this.ctx.measureText(post.name).width / 2 };
   }
 
   /** Место на листе под картинку с такими краями. */
@@ -202,7 +211,7 @@ export class Sheet {
   }
   private cutLabel({ rect, rows, post }: Pin, k: number, old?: Sprite) {
     const hat = rows.some((row) => row.portrait) ? 16 : 2;
-    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (badge(post) ? 15 : 3), top: rect.top - (badge(post) ? Math.max(hat, 6) : hat), bottom: rect.bottom + 3 }, k, old);
+    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (badge(post) ? 15 : 3), top: rect.top - (badge(post) ? Math.max(hat, post.split ? 16 : 6) : hat), bottom: rect.bottom + 3 }, k, old);
   }
   /** Сворачиваются только простые ярлыки: столицы, столбики, десанты и окружённые видны всегда. */
   private folds = ({ rows, post }: Pin) => this.folding && rows.length === 1 && !post.rank && !post.cut;
@@ -285,12 +294,23 @@ export class Sheet {
       g.arc(0, y, r, 0, Math.PI * 2);
       g.fill();
     };
-    // флаги встают в одну линию по левому краю ярлыка
-    const lead = Math.max(...rows.map((row) => row.radius + ring(row.gold)));
-    g.translate(rect.left + lead, 0);
+    if (post.split) {
+      // черта между врагами
+      g.lineCap = 'round';
+      for (const [color, width] of [['#fff', 4], ['#1c2621', 2]] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        g.moveTo(0, rect.top);
+        g.lineTo(0, rect.bottom);
+        g.stroke();
+      }
+    }
     // верхние строки ложатся первыми: нижняя, главная, поверх них
     for (const row of [...rows].reverse()) {
-      const { y, radius, gold, right } = row;
+      const { x, y, radius, gold, right } = row;
+      g.save();
+      g.translate(x, 0);
       const pill = (grow: number, shift: number) => {
         // правый край скруглён, левый прячется под флагом
         const r = PILL / 2 - 1 + grow;
@@ -315,11 +335,14 @@ export class Sheet {
       }
       disc(y, radius + ring(gold), gold ? GOLD : '#fff');
       this.drawFace(g, row);
+      g.restore();
     }
     const mark = badge(post);
     if (mark) {
       g.save();
-      g.translate(rect.right - rect.left - lead - 1, rect.top - 5);
+      // у поделённого края значок сидит на верхушке черты
+      if (post.split) g.translate(-6.5, rect.top - 14);
+      else g.translate(rect.right - 1, rect.top - 5);
       g.scale(13 / 24, 13 / 24);
       g.lineCap = g.lineJoin = 'round';
       for (const [color, width] of [['#fff', 7], [mark.color, 2.8]] as const) {

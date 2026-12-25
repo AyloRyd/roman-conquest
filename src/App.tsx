@@ -69,7 +69,7 @@ export function App() {
       {started ? (
         <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, game.players[0]) }} onMenu={() => setPanel('menu')}>
           {game.dialog && (
-            <Modal face={game.players[0]} {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} />
+            <Modal face={game.players[0]} {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} onEscape={game.over ? undefined : () => dispatch({ type: 'closeDialog' })} />
           )}
         </Field>
       ) : (

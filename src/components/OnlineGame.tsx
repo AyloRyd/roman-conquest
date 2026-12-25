@@ -182,7 +182,7 @@ export function OnlineGame({ room, you, personal, status, error, send, onLeave }
         !game.over && (
           <>
             <Claims room={room} you={you} send={send} />
-            <Offers offers={game.offers.filter((o) => o.to === mine)} names={names} onAnswer={(offer, accept) => send({ t: 'answer', offer, accept })} />
+            {mine && <Offers game={game} viewer={mine} names={names} onAnswer={(offer, accept, counter) => send({ t: 'answer', offer, accept, ...(counter ? { counter } : {}) })} />}
           </>
         )
       }

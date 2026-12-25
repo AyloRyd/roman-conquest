@@ -287,6 +287,22 @@ describe('дипломатия', () => {
     expect([r.game!.regions.sco.owner, relation(r.game!, 'R', 'GBR')]).toEqual(['GBR', 'peace']);
   });
 
+  it('мир со всем альянсом и встречные условия: лишнего сервер не пропускает', () => {
+    let r = game();
+    expect(act(r, A, { type: 'peace', side: 'GBR', demand: ['ven'] })).toBe('Так ходить нельзя');
+    r.game!.regions.fra.troops = 4000;
+    r = ok(act(r, A, { type: 'peace', side: 'GBR', all: true, demand: ['ven', 'wsx'] }));
+    const [offer] = r.game!.offers;
+    expect(offer).toMatchObject({ to: 'GBR', all: true, demand: ['ven', 'wsx'] });
+    for (const counter of [null, 'нет', { demand: ['xxx'], give: [] }, { demand: 'blg' }]) expect(handle(r, B, { t: 'answer', offer: offer.id, accept: false, counter: counter as never }, none, 1)).toBe('Непонятное сообщение');
+    expect(handle(r, A, { t: 'answer', offer: offer.id, accept: false, counter: { demand: [], give: [] } }, none, 1)).toBe('Это предложение не тебе');
+    r = ok(handle(r, B, { t: 'answer', offer: offer.id, accept: false, counter: { demand: [], give: ['ven'] } }, none, 1));
+    const [back] = r.game!.offers;
+    expect(back).toMatchObject({ from: 'GBR', to: 'R', give: ['ven'], counter: true, all: true });
+    r = ok(handle(r, A, { t: 'answer', offer: back.id, accept: true }, none, 1));
+    expect([r.game!.regions.ven.owner, r.game!.regions.wsx.owner, relation(r.game!, 'R', 'GBR'), relation(r.game!, 'R', 'AUT')]).toEqual(['R', 'GBR', 'peace', 'peace']);
+  });
+
   it('третья доля и передача земли: лишнего сервер не пропускает', () => {
     const r = game();
     expect(ok(act(r, A, { type: 'share', share: 'third' })).game!.share).toBe('third');

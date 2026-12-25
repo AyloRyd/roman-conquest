@@ -21,7 +21,7 @@ export function JoinGame({ room, you, send, onClose }: { room: LiveRoom; you: nu
   const chief = room.seats[room.chief];
   const about = (f: FactionId) => `Земель: ${ownedBy(game, f).length}`;
   return (
-    <Modal title="Партия уже идёт" face={game.players[0]} button="Просто смотреть" onOk={onClose}>
+    <Modal title="Партия уже идёт" face={game.players[0]} button="Просто смотреть" onOk={onClose} onEscape={onClose}>
       <div className="join-game">
         <h3>Сядь за державу компьютера</h3>
         {free.length ? (

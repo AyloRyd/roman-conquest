@@ -516,7 +516,7 @@
   gap: 8px;
 }
 .phone .brief {
-  max-height: 38dvh;
+  max-height: 62dvh;
   gap: 8px;
 }
 .phone .paper h2 {
@@ -620,10 +620,11 @@
 .tablet .brief {
   flex: 1;
 }
+/* карточка земли видна целиком: место уступает панель под ней, от неё остаются закладки */
 .desktop .orders,
 .wide .orders {
   flex: none;
-  max-height: 62%;
+  max-height: calc(100% - 52px);
 }
 .orders .border {
   padding: 6px 2px 0;

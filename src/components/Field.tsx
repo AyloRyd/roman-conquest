@@ -1,4 +1,4 @@
-import { type CSSProperties, type Dispatch, type ReactNode, useState } from 'react';
+import { type CSSProperties, type Dispatch, type ReactNode, useEffect, useRef, useState } from 'react';
 import { loadHidden, saveHidden } from '../game/storage';
 import { me } from '../game/engine';
 import { landsOf, sideOf } from '../game/diplomacy';
@@ -76,6 +76,24 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
     if (diplo) setPicked(region && sideOf(game, region));
     else dispatch(region ? { type: 'tap', region } : { type: 'deselect' });
   };
+
+  /** Escape: сначала закрывает панель, потом снимает выбор на карте. Окна поверх карты разбираются сами. */
+  const escape = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    escape.current = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal')) return;
+      if (e.target instanceof HTMLElement && e.target.matches('textarea, input:not([type=range])')) return e.target.blur();
+      if (sheet && !docked(layout)) setSheet(false);
+      else if (diplo) setPicked(null);
+      else if (shown.selected || shown.viewed) dispatch({ type: 'deselect' });
+      else if (shown.party) dispatch({ type: 'party' });
+    };
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => escape.current(e);
+    addEventListener('keydown', listen);
+    return () => removeEventListener('keydown', listen);
+  }, []);
 
   const all: Record<TabId, Tab | null> = {
     powers: { id: 'powers', title: 'Державы', icon: 'flag', body: <Powers game={game} viewer={viewer} names={names} /> },

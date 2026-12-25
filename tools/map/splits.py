@@ -275,7 +275,32 @@ def split(geo, folder):
             mine = unary_union(ps)
             others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
             res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
-    return fit(mend(redraw(res, folder)), ground(folder))
+    land = ground(folder)
+    return seams(fit(mend(redraw(res, folder)), land), land)
+
+
+def seams(geo, land):
+    """narrow strips of land left between two provinces go to the one they lie along: otherwise the border there is drawn as two lines"""
+    geo = dict(geo)
+    # where two provinces overlap, the smaller one keeps the land
+    order = sorted(geo, key=lambda k: geo[k].area)
+    tree = shapely.STRtree([geo[k] for k in order])
+    for i, j in sorted(zip(*tree.query([geo[k] for k in order], predicate='intersects').tolist())):
+        if i < j and geo[order[i]].intersection(geo[order[j]]).area > 0:
+            geo[order[j]] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[order[j]].difference(geo[order[i]]))])
+    u = unary_union(list(geo.values()))
+    gaps = u.buffer(0.03, join_style=2).buffer(-0.03, join_style=2).intersection(land).difference(u)
+    for gap in polygons(gaps):
+        if gap.area < 1e-6:
+            continue
+        rim = gap.buffer(0.001)
+        along = {k: g.boundary.intersection(rim).length for k, g in geo.items() if g.envelope.intersects(rim) and g.intersects(rim)}
+        # a strip along the sea is coast, not a seam
+        if len(along) > 1:
+            k = max(along, key=along.get)
+            others = unary_union([geo[x] for x in along if x != k])
+            geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(unary_union([geo[k], gap.buffer(0.0008, join_style=2).difference(others)]))])
+    return geo
 
 
 def mend(geo):
@@ -324,6 +349,8 @@ def borders(geo, states, land):
         # but the straits stay open
         g = unary_union([g.intersection(land), *(geo[k] for k in info['parts'])])
         alien = unary_union([geo[k] for k in geo if k not in info['parts']])
+        # closing also fills small notches that belong to a neighbour: without this the border there is drawn twice
+        g = g.difference(alien)
         polys = []
         for p in getattr(g, 'geoms', [g]):
             if isinstance(p, Polygon) and p.area > 0.002:

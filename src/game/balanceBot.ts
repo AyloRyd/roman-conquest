@@ -84,6 +84,7 @@ export function botGame(seed: number) {
       for (const id of front.length ? front : (['fra'] as RegionId[])) if (s.reserve > 0) act({ type: 'recruit', region: id });
     }
     act({ type: 'mode', mode: 'march' });
+    act({ type: 'deselect' }); // открытая земля при смене режима остаётся выбранной
     for (const id of ownedBy(s, 'R')) {
       if (s.over || !canMarch(s, id)) continue;
       // из одной земли — в несколько сторон: половиной, если её хватает, иначе всеми (Париж — только половиной)

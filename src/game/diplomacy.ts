@@ -71,6 +71,8 @@ export const welcome = (s: GameState, guest: Side, host: Side) => allied(s, gues
 
 /** Меняет черновик. Предложения этой пары сгорают: они были про старые отношения. */
 export function setRelation(s: GameState, a: Side, b: Side, r: Relation) {
+  if (r !== 'war') delete s.since?.[pair(a, b)];
+  else if (!atWar(s, a, b)) (s.since ??= {})[pair(a, b)] = { turn: s.turn, at: { [a]: s.levied?.[a] ?? 0, [b]: s.levied?.[b] ?? 0 } };
   if (r === 'peace') delete s.relations[pair(a, b)];
   else s.relations[pair(a, b)] = r;
   s.offers = s.offers.filter((o) => pair(o.from, o.to) !== pair(a, b));
@@ -118,6 +120,14 @@ export function europeWon(s: GameState) {
   );
 }
 
+/** Вражеский альянс: side и все, кто через союзы связан с ней и тоже воюет с f. Первой идёт сама side, потом державы. */
+export function bloc(s: GameState, f: Side, side: Side): Side[] {
+  const foes = livingSides(s).filter((x) => x !== side && atWar(s, x, f));
+  const all = [side];
+  for (const x of all) all.push(...foes.filter((y) => !all.includes(y) && allied(s, x, y)));
+  return [side, ...all.slice(1).sort((a, b) => Number(isPower(b)) - Number(isPower(a)) || troopsOf(s, b) - troopsOf(s, a))];
+}
+
 /* ---------- ответы компьютера ---------- */
 
 export interface Answer {
@@ -126,20 +136,26 @@ export interface Answer {
   why: string;
 }
 
-/** Войска стороны вместе с союзниками, которые воюют с тем же врагом. */
-const might = (s: GameState, side: Side, enemy: Side) =>
-  livingSides(s)
-    .filter((x) => x === side || (allied(s, x, side) && atWar(s, x, enemy)))
-    .reduce((sum, x) => sum + troopsOf(s, x), 0);
+/** Одна сторона или целый альянс: переговоры идут одинаково. */
+type Camp = Side | Side[];
+const list = (camp: Camp): Side[] => (typeof camp === 'string' ? [camp] : camp);
 
-/** Земли стороны, которые заняла держава f: при мире их можно оставить себе или вернуть. */
-export const occupied = (s: GameState, f: Side, side: Side) => landsOf(s, f).filter((id) => lawful(id) === side);
-/** returned — сколько занятых земель вернут: ради этого мирятся охотнее. */
-export function peaceAnswer(s: GameState, ai: Side, from: Side, returned = 0): Answer {
-  const capital = CAPITALS[ai as FactionId];
-  if (capital && sideOf(s, capital) !== ai) return { yes: true, why: 'столица потеряна' };
-  const own = allLands(s).filter((id) => lawful(id) === ai);
-  const lost = own.filter((id) => sideOf(s, id) !== ai).length;
+/** Войска лагеря вместе с союзниками, которые воюют с тем же врагом. */
+const might = (s: GameState, camp: Camp, enemy: Camp) =>
+  livingSides(s)
+    .filter((x) => list(camp).includes(x) || (list(camp).some((y) => allied(s, x, y)) && list(enemy).some((y) => atWar(s, x, y))))
+    .reduce((sum, x) => sum + troopsOf(s, x), 0);
+const fallenCapitals = (s: GameState, camp: Camp) => list(camp).filter((x) => CAPITALS[x as FactionId] && sideOf(s, CAPITALS[x as FactionId]!) !== x);
+
+/** Земли лагеря, которые заняла держава f: при мире их можно оставить себе или вернуть. */
+export const occupied = (s: GameState, f: Side, camp: Camp) => landsOf(s, f).filter((id) => list(camp).includes(lawful(id)));
+/** returned — сколько земель отдадут: ради этого мирятся охотнее. Альянс сдаётся, когда пала хотя бы половина его столиц. */
+export function peaceAnswer(s: GameState, ai: Camp, from: Side, returned = 0): Answer {
+  const alone = list(ai).length === 1;
+  const capitals = list(ai).filter((x) => CAPITALS[x as FactionId]).length;
+  if (capitals && fallenCapitals(s, ai).length * 2 >= capitals) return { yes: true, why: alone ? 'столица потеряна' : 'столицы потеряны' };
+  const own = allLands(s).filter((id) => list(ai).includes(lawful(id)));
+  const lost = own.filter((id) => !list(ai).includes(sideOf(s, id))).length;
   if (own.length && lost / own.length >= B.peaceLostShare) return { yes: true, why: 'потеряно слишком много земель' };
   const [ours, theirs] = [might(s, ai, from), might(s, from, ai)];
   if (theirs >= ours * B.peaceStrength) return { yes: true, why: 'силы неравны' };
@@ -148,28 +164,58 @@ export function peaceAnswer(s: GameState, ai: Side, from: Side, returned = 0): A
 }
 
 /** Сколько земель сверх занятых компьютер уступит ради мира: чем безнадёжнее война, тем больше. */
-export function concessions(s: GameState, ai: Side, from: Side, returned = 0): number {
+export function concessions(s: GameState, ai: Camp, from: Side, returned = 0): number {
   if (!peaceAnswer(s, ai, from, returned).yes) return 0;
   const strength = might(s, from, ai) / Math.max(1, might(s, ai, from));
-  const capital = CAPITALS[ai as FactionId];
-  const fallen = !!capital && sideOf(s, capital) !== ai;
-  return Math.min(B.demandMax, 1 + B.demandStrength.filter((x) => strength >= x).length + (fallen ? 1 : 0));
+  return Math.min(B.demandMax, 1 + B.demandStrength.filter((x) => strength >= x).length + (fallenCapitals(s, ai).length ? 1 : 0));
 }
+
+/** Что требует тот, кто не проигрывает: сначала занятое у него, потом богатые земли у его границ. need — сколько из этого хватит для мира: запрошено с запасом, часть можно не отдавать. */
+export function claims(s: GameState, ai: Camp, from: Side): { lands: RegionId[]; need: number } {
+  const none = { lands: [], need: 0 };
+  if (peaceAnswer(s, ai, from).yes) return none;
+  const strength = might(s, from, ai) / Math.max(1, might(s, ai, from));
+  const wish = B.claimLeast + B.claimStrength.filter((x) => strength < x).length;
+  const near = (id: RegionId) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => list(ai).includes(sideOf(s, n)));
+  const rich = (a: RegionId, b: RegionId) => REGIONS[b].income - REGIONS[a].income;
+  const back = occupied(s, from, ai);
+  const border = landsOf(s, from).filter((id) => !back.includes(id) && near(id) && validGive(s, from, ai, [id]));
+  const lands = [...back.sort(rich), ...border.sort(rich)].slice(0, Math.min(wish + B.claimSpare, landsOf(s, from).length - 1));
+  return lands.length < B.claimLeast ? none : { lands, need: Math.max(B.claimLeast, lands.length - B.claimSpare) };
+}
+
 /** Что можно потребовать: всё, чем сторона владеет. Последнюю землю отнять миром нельзя. */
-export const validDemand = (s: GameState, side: Side, demand: RegionId[]) => {
-  const own = landsOf(s, side);
-  return new Set(demand).size === demand.length && demand.every((id) => own.includes(id)) && (!demand.length || demand.length < own.length);
-};
-/** Вернуть можно только то, что занял у этой стороны, и не последнюю свою землю. */
-export const validGive = (s: GameState, from: Side, side: Side, give: RegionId[]) => {
-  const held = occupied(s, from, side);
-  return new Set(give).size === give.length && give.every((id) => held.includes(id)) && (!give.length || give.length < landsOf(s, from).length);
-};
-/** Мир с требованиями: сначала — нужен ли он вообще, потом — не слишком ли много просят. */
-export function termsAnswer(s: GameState, ai: Side, from: Side, demand: RegionId[], give: RegionId[] = []): Answer {
+export const validDemand = (s: GameState, camp: Camp, demand: RegionId[]) =>
+  new Set(demand).size === demand.length &&
+  demand.every((id) => list(camp).includes(sideOf(s, id)) && allLands(s).includes(id)) &&
+  list(camp).every((side) => {
+    const own = landsOf(s, side);
+    return !own.some((id) => demand.includes(id)) || own.some((id) => !demand.includes(id));
+  });
+/** Отдать можно занятое у этой стороны и свои законные земли, кроме столицы. Последнюю землю отдать нельзя, а малые государства чужого не берут. */
+export const validGive = (s: GameState, from: Side, camp: Camp, give: RegionId[]) =>
+  new Set(give).size === give.length &&
+  give.every((id) => sideOf(s, id) === from && (list(camp).includes(lawful(id)) || (lawful(id) === from && id !== CAPITALS[from as FactionId] && list(camp).some(isPower)))) &&
+  (!give.length || give.length < landsOf(s, from).length);
+/** Кому из альянса достанется отданная земля: законному хозяину, а если его там нет — соседней державе посильнее. */
+export function heir(s: GameState, camp: Camp, id: RegionId): Side {
+  if (list(camp).includes(lawful(id))) return lawful(id);
+  const powers = list(camp).filter(isPower).sort((a, b) => troopsOf(s, b) - troopsOf(s, a));
+  return powers.find((x) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => sideOf(s, n) === x)) ?? powers[0] ?? list(camp)[0];
+}
+
+/** Мир с требованиями: сначала — нужен ли он вообще, потом — не слишком ли много просят. Кто не проигрывает, согласится только за свои требования. */
+export function termsAnswer(s: GameState, ai: Camp, from: Side, demand: RegionId[], give: RegionId[] = []): Answer {
   const peace = peaceAnswer(s, ai, from, give.length);
-  if (!peace.yes || !demand.length) return peace;
-  if (demand.includes(CAPITALS[ai as FactionId]!)) return { yes: false, why: 'столицу мы не отдадим' };
+  if (!peace.yes) {
+    const { lands, need } = claims(s, ai, from);
+    if (!need || demand.length) return peace;
+    const met = lands.filter((id) => give.includes(id)).length;
+    if (met >= need) return { yes: true, why: 'вы отдаёте то, что мы требуем' };
+    return { yes: false, why: `${peace.why}. Из наших требований нужно отдать земель: ${need}, вы отдаёте: ${met}` };
+  }
+  if (!demand.length) return peace;
+  if (list(ai).some((x) => demand.includes(CAPITALS[x as FactionId]!))) return { yes: false, why: 'столицу мы не отдадим' };
   // земля должна примыкать к владениям того, кто просит, или к другой уступленной
   const got = new Set(landsOf(s, from).filter((id) => !give.includes(id)));
   let rest = demand;
