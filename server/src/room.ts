@@ -1,6 +1,6 @@
 // Комната игры по сети: чистая логика без Cloudflare, чтобы её можно было проверять тестами.
 import { FACTIONS, PLAYABLE, REGION_IDS } from '../../src/game/data';
-import { bloc, forbidden, livingSides, validDemand, validGive } from '../../src/game/diplomacy';
+import { bloc, conquered, forbidden, livingSides, validDemand, validGive } from '../../src/game/diplomacy';
 import { join, joinBar, me, newGame, reduce } from '../../src/game/engine';
 import type { Action, FactionId, GameState, RegionId, ScenarioId, Terms } from '../../src/game/types';
 import { type Reaction, REACTIONS } from '../../src/net/emoji';
@@ -106,7 +106,7 @@ function move(game: GameState, action: unknown): Action | null {
   if (a.type === 'lend' && land(a.region) && FACTIONS[a.to as FactionId]) return { type: 'lend', region: a.region as RegionId, to: a.to as FactionId };
   if (a.type === 'stand' && land(a.region)) return { type: 'stand', region: a.region as RegionId };
   if (a.type === 'reclaim' && land(a.region)) return { type: 'reclaim', region: a.region as RegionId };
-  if (a.type === 'peace' && typeof a.side === 'string' && livingSides(game).includes(a.side)) {
+  if (a.type === 'peace' && typeof a.side === 'string' && (livingSides(game).includes(a.side) || conquered(game, me(game), a.side))) {
     const terms = termsOf(a);
     const foes = a.all === true ? bloc(game, me(game), a.side) : a.side;
     if (!terms || !validDemand(game, foes, terms.demand) || !validGive(game, me(game), foes, terms.give)) return null;

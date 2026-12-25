@@ -191,6 +191,15 @@ export class Sheet {
       const last = column.at(-1)!;
       return { left: -Math.max(...column.map((row) => row.radius + ring(row.gold))), right: Math.max(...column.map((row) => row.right)), top: last.y - half(last), bottom: half(column[0]) };
     });
+    // с одной стороны черты армий меньше — они встают посередине, напротив чужого столбика
+    if (split) {
+      const middle = (box: Rect) => (box.top + box.bottom) / 2;
+      const low = boxes[0].bottom - boxes[0].top < boxes[1].bottom - boxes[1].top ? 0 : 1;
+      const shift = middle(boxes[1 - low]) - middle(boxes[low]);
+      for (const row of columns[low]) row.y += shift;
+      boxes[low].top += shift;
+      boxes[low].bottom += shift;
+    }
     // место земли на карте — середина нижней строки, а у поделённого края — черта
     const shifts = split ? [-SIDE - boxes[0].right, SIDE - boxes[1].left] : [-(boxes[0].left + boxes[0].right) / 2];
     columns.forEach((column, i) => column.forEach((row) => (row.x = shifts[i])));

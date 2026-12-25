@@ -32,6 +32,7 @@ const GROUND = '#e9dfc6';
 export const OUTLINES: Record<string, string> = { land: MAP.land, lakes: MAP.lakes };
 for (const id of REGION_IDS) OUTLINES[id] = MAP.reg[id].d;
 for (const [state, d] of Object.entries(MAP.inner)) OUTLINES['in:' + state] = d;
+for (const [union, d] of Object.entries(MAP.unions)) OUTLINES['un:' + union] = d;
 for (const [state, d] of Object.entries(MAP.states)) OUTLINES['st:' + state] = d;
 
 /** Сюда можно привести войска миром: своя земля или земля союзника. */
@@ -45,8 +46,9 @@ const pale = (color: string) => {
 };
 
 const LAKES: Op = { paths: ['lakes'], fill: '#a9cbe0', stroke: '#4a3a1a', width: 0.8 };
-/** Пунктир между провинциями одного государства. */
-const inner = (state: string): Op => ({ paths: ['in:' + state], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
+/** Пунктир между провинциями. */
+const dashes = (path: string): Op => ({ paths: [path], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
+const inner = (state: string) => dashes('in:' + state);
 /** Граница государства. */
 const border = (state: string): Op => ({ paths: ['st:' + state], stroke: INK, width: 2.2 });
 
@@ -83,13 +85,14 @@ export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
     // пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются
     ...Object.keys(MAP.inner).map(inner),
     ...Object.keys(STATES).map(border),
-    // объединение — одна страна: общий контур, свой цвет, без границ и штриховки внутри
+    // объединение — одна страна: общий контур, свой цвет, вместо прежних границ внутри — пунктир между провинциями
     ...game.unions.flatMap((union): Op[] => {
       const { parts } = UNIONS[union];
       return [
         { paths: parts, stroke: INK, width: 5 },
         // на карте отношений свои земли и земли союзников остаются разного цвета
         ...parts.map((id): Op => ({ paths: [id], fill: diplomacy ? color(id) : UNITED, stroke: diplomacy ? color(id) : UNITED, width: 1.6 })),
+        dashes('un:' + union),
       ];
     }),
     LAKES,

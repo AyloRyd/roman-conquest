@@ -1,7 +1,7 @@
 """Splits of the big provinces into smaller ones, and the outlines of the states made of them.
 build_regions.py calls split() and borders(); run on its own, it splits an already built map:
 python3 tools/map/splits.py <data folder> <old regions.geojson> <new regions.geojson>"""
-import json, os, sys
+import json, os, re, sys
 import numpy as np
 import shapely
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, box, mapping, shape
@@ -280,7 +280,33 @@ def split(geo, folder):
             others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
             res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
     land = ground(folder)
-    return seams(fit(mend(steppe(redraw(res, folder), folder, land)), land), land)
+    return tidy(seams(fit(mend(steppe(redraw(res, folder), folder, land)), land), land))
+
+
+def tidy(geo):
+    """no pinholes inside a province and no crumbs of it inside another one"""
+    geo = dict(geo)
+    # Vaud is one piece along the lake: the Valais does not cut it at Montreux
+    wedge = geo['swi'].intersection(Polygon(smooth([(6.55, 46.3), (6.62, 46.62), (6.95, 46.58), (7.4, 46.5), (7.2, 46.2), (6.88, 46.27), (6.55, 46.3)])))
+    geo['swi'], geo['gva'] = geo['swi'].difference(wedge), unary_union([geo['gva'], wedge.buffer(0.0008, join_style=2).difference(unary_union([geo['dau'], geo['frc']]))])
+    geo['swi'] = geo['swi'].difference(geo['gva'])
+    for k in list(geo):
+        parts = sorted(polygons(geo[k]), key=lambda p: -p.area)
+        for p in parts[1:]:
+            if p.area > 0.002:
+                continue
+            rim = p.buffer(0.003)
+            along = {j: g.intersection(rim).area for j, g in geo.items() if j != k and not apart(g, rim) and g.intersects(rim)}
+            # a crumb lies almost wholly inside others; an islet does not
+            if along and sum(along.values()) > 0.6 * (rim.area - p.area):
+                j = max(along, key=along.get)
+                geo[j] = unary_union([geo[j], p.buffer(0.0008, join_style=2).difference(unary_union([g for i, g in geo.items() if i not in (j, k) and not apart(g, rim)]))])
+                parts = [q for q in parts if q is not p]
+        geo[k] = MultiPolygon(parts)
+    for k, g in geo.items():
+        # holes with nobody in them
+        geo[k] = MultiPolygon([orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 0.004 or any(i != k and x.intersects(Polygon(h).representative_point()) for i, x in geo.items())]), -1.0) for p in polygons(g)])
+    return geo
 
 
 def steppe(geo, folder, land):
@@ -379,7 +405,8 @@ def lines(g):
 
 
 def borders(geo, states, land):
-    """features state:X (one outline per state, drawn thicker) and inner:X (the borders between its provinces, each drawn once)"""
+    """features state:X (one outline per state, drawn thicker), inner:X (the borders between its provinces, each drawn once)
+    and union:X (the same for the lands Roman can unite)"""
     res = [{'type': 'Feature', 'id': 'base:land', 'properties': {}, 'geometry': mapping(land)}]
     for st, info in states.items():
         # close the seams between the provinces, so that a gap between two data sources is not drawn as a thick dot
@@ -395,18 +422,25 @@ def borders(geo, states, land):
                 holes = [h for h in p.interiors if Polygon(h).intersection(alien).area > 0.02 or Polygon(h).area > 0.3]
                 polys.append(orient(Polygon(p.exterior, holes), sign=-1.0))
         res.append({'type': 'Feature', 'id': 'state:' + st, 'properties': {}, 'geometry': mapping(MultiPolygon(polys))})
-        inner = []
-        for i, a in enumerate(info['parts']):
-            for b in info['parts'][i + 1:]:
-                if apart(geo[a], geo[b], 0.1):
-                    continue
-                near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
-                if near_b.is_empty:
-                    continue
-                merged = linemerge(lines(near_b)) if len(lines(near_b)) > 1 else near_b
-                inner += [x for x in lines(merged) if x.length > 0.12]
-        if inner:
+        if inner := between(geo, info['parts']):
             res.append({'type': 'Feature', 'id': 'inner:' + st, 'properties': {}, 'geometry': mapping(MultiLineString(inner))})
+    for union, parts in unions().items():
+        res.append({'type': 'Feature', 'id': 'union:' + union, 'properties': {}, 'geometry': mapping(MultiLineString(between(geo, parts)))})
+    return res
+
+
+def between(geo, parts):
+    """the borders between these provinces, each once"""
+    res = []
+    for i, a in enumerate(parts):
+        for b in parts[i + 1:]:
+            if apart(geo[a], geo[b], 0.1):
+                continue
+            near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
+            if near_b.is_empty:
+                continue
+            merged = linemerge(lines(near_b)) if len(lines(near_b)) > 1 else near_b
+            res += [x for x in lines(merged) if x.length > 0.12]
     return res
 
 
@@ -484,6 +518,13 @@ def check(geo):
                 print('TOUCH', a, b, file=sys.stderr)
             if (over := geo[a].buffer(0).intersection(geo[b].buffer(0)).area) > 0.08:
                 print('OVERLAP', a, b, round(over, 2), file=sys.stderr)
+
+
+def unions():
+    """the unions of the game: {id: provinces}"""
+    data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'game', 'data.ts')).read()
+    block = re.search(r'export const UNIONS\b.*?\n};', data, re.S).group()
+    return {k: re.findall(r"'(\w+)'", parts) for k, parts in re.findall(r"^  (\w+): \{.*?parts: \[(.*?)\]", block, re.S | re.M)}
 
 
 def states():

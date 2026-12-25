@@ -13,6 +13,7 @@ for(const f of fc.features){
   if(f.id==='base:land')continue;
   if(f.id==='lakes'){out.lakes=path(f);continue;}
   if(f.id.startsWith('inner:')){(out.inner??={})[f.id.slice(6)]=path(f);continue;}
+  if(f.id.startsWith('union:')){(out.unions??={})[f.id.slice(6)]=path(f);continue;}
   if(f.id.startsWith('state:')){(out.states??={})[f.id.slice(6)]=path(f);continue;}
   const a=d3.geoArea(f); if(a>2*Math.PI) console.error('WINDING?',f.id,a);
   // кружок с войсками — в центре самой большой части земли, а не всех островов разом

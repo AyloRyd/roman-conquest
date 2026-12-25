@@ -1,14 +1,10 @@
-import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { BALANCE, CAPITAL_CITY, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS } from '../game/data';
 import { allied, atWar, defence, livingSides, relation, sideName, sideOf, truceLeft, troopsOf } from '../game/diplomacy';
 import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
 import { men, menShort } from '../game/men';
 import type { FactionId, GameState, RegionId } from '../game/types';
-import { warOf } from '../game/war';
 import { Flag } from './Flag';
 import { Icon, type IconName } from './Icon';
-import { WarStats } from './WarStats';
 
 const REL: Record<'war' | 'peace' | 'ally', { icon: IconName; text: string }> = {
   war: { icon: 'sword', text: 'война' },
@@ -144,29 +140,6 @@ const Bar = ({ share, allied: more = 0 }: { share: number; allied?: number }) =>
   </span>
 );
 
-/** Война вкратце и кнопка со всей статистикой. */
-function WarBrief({ game, f }: { game: GameState; f: FactionId }) {
-  const [open, setOpen] = useState(false);
-  const war = useMemo(() => warOf(game, f), [game, f]);
-  if (!war) return null;
-  const all = (list: typeof war.ours) => list.reduce((sum, x) => sum + x.recruited, 0);
-  return (
-    <section>
-      <h5>
-        <Icon name="sword" /> Война <b>с хода {war.ours[0].since}</b>
-      </h5>
-      <p>
-        Набрано: ты {menShort(war.ours[0].recruited)}, твоя коалиция {menShort(all(war.ours))}, враги {menShort(all(war.theirs))}
-      </p>
-      <button className="war-open" onClick={() => setOpen(true)}>
-        <Icon name="recruits" /> Статистика войны
-      </button>
-      {/* шторка на телефоне выезжает и обрезала бы окно, поэтому оно рисуется поверх всего экрана */}
-      {open && createPortal(<WarStats game={game} viewer={f} war={war} onClose={() => setOpen(false)} />, document.getElementById('root')!)}
-    </section>
-  );
-}
-
 /** Штаб: сколько осталось до победы, какие объединения близко и где граница слабее врага. */
 export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | null }) {
   const f = viewer ?? 'R';
@@ -177,7 +150,6 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
   const wait = BALANCE.coalitionEvery - (game.turn % BALANCE.coalitionEvery || BALANCE.coalitionEvery);
   return (
     <div className="staff">
-      {viewer && <WarBrief game={game} f={viewer} />}
       {game.scenario === 'egypt' ? (
         <section>
           <h5>

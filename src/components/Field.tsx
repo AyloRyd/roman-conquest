@@ -14,6 +14,7 @@ import { Powers, Staff } from './Staff';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { WarLetter } from './WarLetter';
+import { Wars } from './Wars';
 
 /** Что открыто рядом с картой: закладка и, на телефоне, шторка с ней. */
 export function useDesk(first: TabId) {
@@ -122,6 +123,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
             {noRight && beside && !!chat?.unread && <span className="badge">{chat.unread > 9 ? '9+' : chat.unread}</span>}
           </button>
         )}
+        {!bare && viewer && <Wars game={game} viewer={viewer} active={!waiting && !game.over && viewer === me(game)} dispatch={dispatch} />}
         {!bare && <Toast notice={notice} />}
       </main>
       {!bare && (

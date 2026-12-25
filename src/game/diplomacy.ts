@@ -72,7 +72,11 @@ export const welcome = (s: GameState, guest: Side, host: Side) => allied(s, gues
 /** Меняет черновик. Предложения этой пары сгорают: они были про старые отношения. */
 export function setRelation(s: GameState, a: Side, b: Side, r: Relation) {
   if (r !== 'war') delete s.since?.[pair(a, b)];
-  else if (!atWar(s, a, b)) (s.since ??= {})[pair(a, b)] = { turn: s.turn, at: { [a]: s.levied?.[a] ?? 0, [b]: s.levied?.[b] ?? 0 } };
+  else if (!atWar(s, a, b)) {
+    // земли запоминаем только для войн людей: показывать остальные некому
+    const held = [a, b].some((x) => isHumanSide(s, x)) && { held: { [a]: landsOf(s, a), [b]: landsOf(s, b) } };
+    (s.since ??= {})[pair(a, b)] = { turn: s.turn, ...held };
+  }
   if (r === 'peace') delete s.relations[pair(a, b)];
   else s.relations[pair(a, b)] = r;
   s.offers = s.offers.filter((o) => pair(o.from, o.to) !== pair(a, b));
@@ -285,10 +289,13 @@ export type Deed = 'declare' | 'peace' | 'ally' | 'break' | 'passage' | 'close';
 export const KIND: Record<OfferKind, string> = { peace: 'мир', ally: 'союз', passage: 'проход' };
 export const refusalKey = (kind: OfferKind, from: Side, to: Side) => `${kind}:${from}>${to}`;
 
+/** Страна занята целиком, но война с ней не кончена: с ней можно заключить мир и оставить земли себе или вернуть. */
+export const conquered = (s: GameState, f: Side, side: Side) => !landsOf(s, side).length && atWar(s, f, side) && allLands(s).some((id) => lawful(id) === side);
+
 /** Почему нельзя: null — можно. Проверяет и движок, и интерфейс. */
 export function forbidden(s: GameState, deed: Deed, f: Side, side: Side): string | null {
   if (s.scenario === 'egypt') return 'В Египетском походе дипломатии нет';
-  if (f === side || !landsOf(s, side).length) return 'Такой стороны на карте нет';
+  if (f === side || !(landsOf(s, side).length || (deed === 'peace' && conquered(s, f, side)))) return 'Такой стороны на карте нет';
   const now = relation(s, f, side);
   const name = sideName(side);
   if (deed === 'break') return now === 'ally' ? null : `${name} не твой союзник`;

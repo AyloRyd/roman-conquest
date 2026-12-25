@@ -3,7 +3,7 @@ import { Flag } from './Flag';
 import { BALANCE, CAPITALS, FACTIONS, REGIONS } from '../game/data';
 import { assault, crossing, landingReady, marchSize, me, neighbors } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { bloc, claims, defence, canPass, concessions, type Deed, forbidden, heir, landsOf, lawful, lendBar, livingSides, ownerOf, relation, sideName, sideOf, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
+import { bloc, claims, defence, canPass, concessions, type Deed, forbidden, heir, landsOf, lawful, lendBar, livingSides, occupied, ownerOf, relation, sideName, sideOf, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -84,7 +84,9 @@ interface TermsProps {
 /** Переговоры на карте: земли обеих сторон, нажатие передаёт землю или оставляет её хозяину. По умолчанию — сразу со всем альянсом врага. */
 export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClose }: TermsProps) {
   const alliance = useMemo(() => bloc(game, viewer, side), [game, viewer, side]);
-  const [whole, setWhole] = useState(true);
+  /** Вся страна занята: отвечать за земли ей нечем, решает победитель. */
+  const fallen = !landsOf(game, side).length;
+  const [whole, setWhole] = useState(!fallen);
   /** Мне предложили мир всему нашему альянсу: на моей стороне стола — он весь, а на той — один. */
   const invited = !!offer && !offer.counter;
   const all = offer ? !!offer.all : whole && alliance.length > 1;
@@ -92,7 +94,7 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
   const camp = useMemo(() => (all && invited ? bloc(game, side, viewer) : [viewer]), [all, invited, game, side, viewer]);
   // условия всегда проверяем от лица того, кто мирится со всем лагерем
   const [asker, givers] = invited ? [side, camp] : [viewer, foes];
-  const human = foes.every((x) => game.players.includes(x as FactionId));
+  const human = foes.every((x) => game.players.includes(x as FactionId) && landsOf(game, x).length);
   const wish = useMemo(() => (offer || human ? { lands: [], need: 0 } : claims(game, foes, viewer)), [offer, human, game, foes, viewer]);
   const wanted = offer ? (offer.demand ?? []) : wish.lands;
   /** Земли, которые сменят хозяина. Своих правок ещё нет — то, чего просит другая сторона. */
@@ -115,9 +117,11 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
   }, [game, camp, foes, asker, givers, moving.join(), wanted.join()]);
   const focus = useMemo(() => {
     const own = landsOf(game, viewer);
+    const taken = fallen ? occupied(game, viewer, side) : [];
+    if (taken.length) return taken;
     const near = own.flatMap((id) => neighbors(game, id)).filter((id) => foes.includes(sideOf(game, id)));
     return near.length ? [...own, ...near] : [...own, ...foes.flatMap((x) => landsOf(game, x))];
-  }, [game, viewer, foes]);
+  }, [game, viewer, side, fallen, foes]);
 
   const toggle = (id: RegionId) => {
     const off = moving.includes(id);
@@ -187,7 +191,8 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
       <PeaceMap key={foes.join() + camp.join()} plots={plots} focus={focus} onToggle={toggle} />
       <p className="soft">Нажми на землю: чужую — чтобы забрать, свою — чтобы отдать или отказаться отдавать. Карту можно двигать и приближать.</p>
       <div className="terms">
-        {!moving.length && <p>Каждый останется при том, что держит сейчас.</p>}
+        {!moving.length && !fallen && <p>Каждый останется при том, что держит сейчас.</p>}
+        {fallen && line('Останется у тебя', occupied(game, viewer, side).filter((id) => !ours.includes(id)))}
         {line(foes.length > 1 ? 'Заберёшь у альянса' : 'Заберёшь', theirs)}
         {line('Вернёшь занятое', ours.filter((id) => lawful(id) !== sideOf(game, id)))}
         {line(camp.length > 1 ? 'Отдаст ваш альянс' : 'Отдашь своё', ours.filter((id) => lawful(id) === sideOf(game, id)))}
@@ -196,7 +201,9 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
           <p className="soft">
             {human
               ? 'Другой игрок сам решит, соглашаться ли, и может прислать свои условия.'
-              : wish.need
+              : fallen && foes.length === 1
+                ? 'Страна занята целиком и согласна на мир. Верни ей хотя бы одну землю, и она снова появится на карте.'
+                : wish.need
                 ? `Они не проигрывают и за мир требуют земли, хватит ${wish.need} из ${wish.lands.length}. От остальных можно отказаться.`
                 : extra
                   ? `Кроме занятых, сейчас уступят земель: до ${extra}. Твои по закону вернут сверх этого.`

@@ -684,12 +684,6 @@ function storm(s: GameState, to: RegionId, from: RegionId[], fleet: Landing[]) {
 /** Сколько рекрутов встанет в эту землю по кнопке: столько, сколько на ползунке, но не больше, чем она даст. */
 export const recruits = (s: GameState, id: RegionId) => Math.min(s.step === 'all' ? s.reserve : s.step, s.reserve, draftRoom(s, id));
 
-/** Запоминает набранных: по ним считается статистика войны. */
-function levy(s: GameState, side: Side, n: number) {
-  const all = (s.levied ??= {});
-  all[side] = (all[side] ?? 0) + n;
-}
-
 function recruit(s: GameState, id: RegionId) {
   if (s.mode !== 'deploy' || !lands(s).includes(id) || s.regions[id].owner !== me(s)) return;
   s.viewed = id;
@@ -701,7 +695,6 @@ function recruit(s: GameState, id: RegionId) {
     return notify(s, `«${REGIONS[id].name}»: больше ${men(draftCap(id))} за ход тут не набрать, население ${people(POPULATION[id])}`);
   }
   s.regions[id].troops += n;
-  levy(s, me(s), n);
   (s.drafted ??= {})[id] = (s.drafted[id] ?? 0) + n;
   s.reserve -= n;
   if (s.reserve === 0) {
@@ -922,7 +915,7 @@ function proposeToAll(s: GameState, f: FactionId, side: Side, demand: RegionId[]
   const foes = bloc(s, f, side);
   if (!validDemand(s, foes, demand)) return notify(s, 'Такие земли потребовать нельзя');
   if (!validGive(s, f, foes, give)) return notify(s, 'Эти земли отдать нельзя');
-  const players = foes.filter((x) => isHuman(s, x as FactionId)) as FactionId[];
+  const players = foes.filter((x) => isHuman(s, x as FactionId) && landsOf(s, x).length) as FactionId[];
   let why = '';
   if (players.length < foes.length) {
     const reply = termsAnswer(s, foes, f, demand, give);
@@ -952,7 +945,8 @@ function diplomacy(s: GameState, deed: Deed, side: Side, demand: RegionId[] = []
     s.passages = s.passages.filter((p) => p !== passageKey(side, f));
     return proclaim(s, `🚪 Проход закрыт: ${sideName(side)}, через земли: ${sideName(f)}.`, [f, side]);
   }
-  if (isHuman(s, side as FactionId)) {
+  // выбывший игрок ответить не может: за него, как и за компьютер, решает положение на карте
+  if (isHuman(s, side as FactionId) && landsOf(s, side).length) {
     // встречное предложение о том же — значит, оба согласны
     if (deed !== 'passage' && !demand.length && !give.length && s.offers.some((o) => o.kind === deed && !o.demand?.length && !o.give?.length && o.from === side && o.to === f)) return agree(s, deed, f, side);
     sendOffer(s, { kind: deed, from: f, to: side as FactionId, demand, give });
@@ -1156,7 +1150,6 @@ function enemiesTurn(s: GameState) {
     // коалиция: подкрепления на три самые слабые приграничные земли (земель стало больше — не на каждую)
     if (coalition.includes(faction)) for (const id of free([...pool]).sort((x, y) => at(x).troops - at(y).troops).slice(0, 3)) {
       at(id).troops += B.coalitionTroops;
-      levy(s, faction, B.coalitionTroops);
     }
 
     let recruits = botIncome(s, faction);
@@ -1166,7 +1159,6 @@ function enemiesTurn(s: GameState) {
       const shore = mine.find((id) => alarm(id) && alarm(id) >= at(id).troops);
       if (!shore) break;
       at(shore).troops++;
-      levy(s, faction, 1);
       recruits--;
     }
     // сколько людей даст провинция за ход, зависит от населения — как и у игроков
@@ -1176,7 +1168,6 @@ function enemiesTurn(s: GameState) {
       const open = pool.filter(room);
       const id = (open.length ? open : mine.some(room) ? mine.filter(room) : free(mine)).reduce((a, b) => (at(b).troops < at(a).troops ? b : a));
       at(id).troops++;
-      levy(s, faction, 1);
       drafted.set(id, (drafted.get(id) ?? 0) + 1);
     }
 
@@ -1224,7 +1215,6 @@ function enemiesTurn(s: GameState) {
     const land = at(id);
     if (land.owner === 'NEU' && land.troops && s.turn % B.neutralEvery === 0) {
       land.troops++;
-      levy(s, sideOf(s, id), 1);
     }
     // слишком большие вражеские армии голодают
     if (!isHuman(s, land.owner) && land.troops > B.supplyLimit) land.troops -= Math.ceil((land.troops - B.supplyLimit) * B.starvation);
@@ -1335,7 +1325,6 @@ function endTurn(s: GameState) {
     const where = camp(s, f);
     if (where) {
       s.regions[where].troops += s.reserve;
-      levy(s, f, s.reserve);
       log(s, `Нераспределённые рекруты (${men(s.reserve)}) ушли в «${REGIONS[where].name}».`);
     }
     s.reserve = 0;
@@ -1421,7 +1410,6 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
     arrived: [],
     tired: {},
     rev: REV,
-    levied: {},
     elbaUsed: false,
     unions: [],
     coalitions: 0,
@@ -1652,8 +1640,6 @@ function freeNewPowers(s: GameState): GameState {
 }
 export function migrate(old: GameState): GameState {
   let s = withNewLands(withoutMerged(old));
-  // раньше рекрутов не считали: счёт идёт с этого хода
-  if (!s.levied) s = { ...s, levied: {}, counted: s.turn };
   if ((s.rev ?? 0) < REV) s = freeNewPowers(s);
   // партии первых дней дипломатии: права прохода ещё не было
   return s.relations ? { ...s, guests: s.guests ?? {}, passages: s.passages ?? [], aside: s.aside ?? [] } : withDiplomacy(s);
