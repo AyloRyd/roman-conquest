@@ -2,12 +2,14 @@
 build_regions.py calls split() and borders(); run on its own, it splits an already built map:
 python3 tools/map/splits.py <data folder> <old regions.geojson> <new regions.geojson>"""
 import json, os, sys
+import numpy as np
+import shapely
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, box, mapping, shape
 from shapely.affinity import scale
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge, unary_union
-from lines import Rivers, bends, smooth
-from redraw import redraw
+from lines import Rivers, bends, features, smooth
+from redraw import apart, neighbour, redraw
 
 
 def area(*parts):
@@ -17,7 +19,7 @@ def area(*parts):
 def cuts(folder):
     """[(old province, {new province: its area})]: the old one keeps what is left"""
     west = Rivers(folder, box(3, 43, 31, 58))
-    REGIONS = json.load(open(f'{folder}/ne_10m_admin_1_states_provinces.geojson'))['features']
+    REGIONS = features(folder, 'ne_10m_admin_1_states_provinces')
     B = bends
     out = []
 
@@ -229,7 +231,7 @@ def split(geo, folder):
             pieces.sort(key=lambda q: -q[1].area)
             keep = []
             for k, p in pieces:
-                host = max(keep, key=lambda q: q[1].boundary.intersection(p.buffer(0.002)).length, default=None)
+                host = neighbour(keep, p)
                 main = max((q.area for j, q in keep if j == k), default=0)
                 if host and p.area < 0.15 and (p.area < 0.1 * whole.area) and (main > p.area or p.area < 0.03):
                     host[1] = host[1].union(p.buffer(0.0005, join_style=2)).intersection(whole)
@@ -251,6 +253,7 @@ def mend(geo):
     land = unary_union(list(geo.values()))
     wide = {k: g.buffer(0.03) for k, g in geo.items()}
     known = {}
+    names, boxes = list(geo), shapely.bounds(list(geo.values()))
 
     def touch(a, b):
         key = tuple(sorted((a, b)))
@@ -261,14 +264,19 @@ def mend(geo):
         for hole in (Polygon(h) for h in p.interiors):
             if not 1e-5 < hole.area < 0.03:
                 continue
-            near = {k: g.boundary.intersection(hole.buffer(0.002)).length for k, g in geo.items() if g.distance(hole) < 0.002}
-            around = [k for k, g in geo.items() if g.distance(hole) < 0.06]
+            x0, y0, x1, y1 = hole.buffer(0.06).bounds
+            close = np.flatnonzero((boxes[:, 0] <= x1) & (boxes[:, 2] >= x0) & (boxes[:, 1] <= y1) & (boxes[:, 3] >= y0))
+            far = {k: geo[k].distance(hole) for k in (names[i] for i in close)}
+            rim = hole.buffer(0.002)
+            near = {k: geo[k].boundary.intersection(rim).length for k, d in far.items() if d < 0.002}
+            around = [k for k, d in far.items() if d < 0.06]
             # the hole must not make neighbours of two lands that did not touch
             fit = [k for k in near if all(touch(k, x) for x in around if x != k)]
             if not fit:
                 continue
             k = max(fit, key=near.get)
             geo[k] = MultiPolygon([orient(q, -1.0) for q in polygons(unary_union([geo[k], hole.buffer(0.0005, join_style=2)]))])
+            boxes[names.index(k)] = geo[k].bounds
     return geo
 
 
@@ -292,7 +300,7 @@ def borders(geo, states):
         inner = []
         for i, a in enumerate(info['parts']):
             for b in info['parts'][i + 1:]:
-                if not box(*geo[a].bounds).buffer(0.1).intersects(box(*geo[b].bounds)):
+                if apart(geo[a], geo[b], 0.1):
                     continue
                 near_b = geo[a].boundary.intersection(geo[b].buffer(0.04))
                 if near_b.is_empty:
@@ -360,7 +368,8 @@ def check(geo):
     bad = 0
     for k, cities in CITIES.items():
         for n, at in cities.items():
-            where = [a for a, g in geo.items() if g.contains(Point(at))]
+            spot = Point(at)
+            where = [a for a, g in geo.items() if g.contains(spot)]
             if where != [k]:
                 bad += 1
                 print('WRONG', n, 'want', k, 'got', where, file=sys.stderr)
@@ -368,7 +377,7 @@ def check(geo):
     ids, wide = list(geo), {k: g.buffer(0.03) for k, g in geo.items()}
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
-            if not box(*wide[a].bounds).intersects(box(*wide[b].bounds)):
+            if apart(wide[a], wide[b]):
                 continue
             if wide[a].intersection(wide[b]).area > 0.002:
                 print('TOUCH', a, b, file=sys.stderr)
@@ -385,5 +394,8 @@ if __name__ == '__main__':
     old = {f['id']: f for f in json.load(open(src))['features']}
     geo = split({k: shape(f['geometry']) for k, f in old.items() if k != 'lakes' and ':' not in k}, folder)
     res = [{'type': 'Feature', 'id': k, 'properties': {}, 'geometry': mapping(g)} for k, g in geo.items()]
-    json.dump({'type': 'FeatureCollection', 'features': res + borders(geo, states()) + [old['lakes']]}, open(dst, 'w'))
+    # dumps, not dump: only the former uses the fast encoder
+    text = json.dumps({'type': 'FeatureCollection', 'features': res + borders(geo, states()) + [old['lakes']]})
+    with open(dst, 'w') as out:
+        out.write(text)
     check(geo)

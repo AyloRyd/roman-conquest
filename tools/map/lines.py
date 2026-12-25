@@ -1,8 +1,15 @@
 """Lines for the province borders: along real rivers, or drawn by hand and bent a little so that they look natural."""
-import heapq, json, random
+import functools, heapq, json, random
 from collections import defaultdict
 import numpy as np
 from shapely.geometry import LineString, shape
+
+
+@functools.cache
+def features(folder, name):
+    """the sources are big and needed more than once: read each file only once"""
+    with open(f'{folder}/{name}.geojson') as f:
+        return json.load(f)['features']
 
 
 def smooth(pts, n=3):
@@ -37,10 +44,12 @@ class Rivers:
     def __init__(self, folder, area):
         links, ends = defaultdict(list), set()
         for name in ('ne_10m_rivers_lake_centerlines', 'ne_10m_rivers_europe'):
-            for f in json.load(open(f'{folder}/{name}.geojson'))['features']:
-                if not f['geometry'] or not shape(f['geometry']).intersects(area):
+            for f in features(folder, name):
+                if not f['geometry']:
                     continue
                 g = shape(f['geometry'])
+                if not g.intersects(area):
+                    continue
                 for part in getattr(g, 'geoms', [g]):
                     c = [(round(p[0], 4), round(p[1], 4)) for p in part.coords]
                     for a, b in zip(c, c[1:]):

@@ -1,11 +1,10 @@
 """Province borders inside Russia, Ukraine, Scandinavia, Turkey and Mesopotamia follow today's regions: those keep to rivers, watersheds and the
 old governorates, so they look natural. The outline of the whole area, its coasts and state borders stay as they are."""
-import json
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
-from lines import ragged, smooth
+from lines import features, ragged, smooth
 
 RU, UA, TR, IQ, SY, SE, FI, NO = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria', 'Sweden', 'Finland', 'Norway'
 # {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
@@ -120,6 +119,19 @@ def polygons(g):
     return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1e-6]
 
 
+def apart(a, b, gap=0.0):
+    """cheap test by the bounding boxes: the two are certainly further from each other than the gap"""
+    ax0, ay0, ax1, ay1 = a.bounds
+    bx0, by0, bx1, by1 = b.bounds
+    return ax0 > bx1 + gap or bx0 > ax1 + gap or ay0 > by1 + gap or by0 > ay1 + gap
+
+
+def neighbour(keep, p):
+    """the piece [province, polygon] with the longest common border with p; the first one if nothing touches it"""
+    near = p.buffer(0.002)
+    return max(keep, key=lambda q: 0 if apart(q[1], near) else q[1].boundary.intersection(near).length, default=None)
+
+
 def bent(p, edge):
     """long straight borders (deserts, tundra) bend a little; both neighbours get the same bends. The outer edge stays"""
     def ring(c):
@@ -146,6 +158,13 @@ def share(geo, group, regions):
             assert not lost or c == UA, ('no such region', k, lost)
     parts = {k: [] for k in group}
     big = []
+    grown = {}
+
+    def around(k, reach):
+        # the same outlines are needed for every piece of land: widen each only once
+        if (k, reach) not in grown:
+            grown[k, reach] = units[k].buffer(reach) if reach else units[k]
+        return grown[k, reach]
     for k in group:
         # a province that is new here has no land yet
         for p in polygons(geo.get(k, Polygon())):
@@ -163,7 +182,8 @@ def share(geo, group, regions):
             for k, u in units.items():
                 if rest.is_empty:
                     break
-                near = u.buffer(reach) if reach else u
+                # far away nothing is cut off, so the wide outline is not needed; the cut itself stays, it sets the order of the points
+                near = u if apart(rest, u, reach) else around(k, reach)
                 mine[k] += polygons(rest.intersection(near))
                 rest = rest.difference(near)
         pieces = [[k, p] for k, ps in mine.items() for p in polygons(unary_union(ps))]
@@ -172,7 +192,7 @@ def share(geo, group, regions):
         keep = []
         for k, p in pieces:
             main = max((q.area for j, q in keep if j == k), default=0)
-            host = max(keep, key=lambda q: q[1].boundary.intersection(p.buffer(0.002)).length, default=None)
+            host = neighbour(keep, p)
             if host and (main > p.area or p.area < 0.1) and p.area < 0.6:
                 host[1] = unary_union([host[1], p.buffer(0.0005, join_style=2)])
             else:
@@ -212,14 +232,15 @@ def corners(geo):
 
 def redraw(geo, folder):
     regions = {}
-    for f in json.load(open(f'{folder}/ne_10m_admin_1_states_provinces.geojson'))['features']:
+    wanted = {c for group in (RUSSIA, AUSTRIA, NORTH, NORWAY, EAST) for want in group.values() for c in want}
+    for f in features(folder, 'ne_10m_admin_1_states_provinces'):
         p = f['properties']
-        if f['geometry']:
+        if f['geometry'] and p['admin'] in wanted:
             regions.setdefault((p['admin'], p['name']), []).append(shape(f['geometry']).buffer(0))
     for group in (RUSSIA, AUSTRIA, NORTH, NORWAY, EAST):
         geo = {**geo, **share(geo, group, regions)}
     tail = geo.pop('tail').buffer(0.004, join_style=2)
-    others = unary_union([g for k, g in geo.items() if k != 'svk' and g.distance(tail) < 0.1])
+    others = unary_union([g for k, g in geo.items() if k != 'svk' and not apart(g, tail, 0.1) and g.distance(tail) < 0.1])
     geo['svk'] = MultiPolygon([orient(Polygon(p.exterior), -1.0) for p in polygons(unary_union([geo['svk'], tail.difference(others)]))])
     corners(geo)
     return geo
