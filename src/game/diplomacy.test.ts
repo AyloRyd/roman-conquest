@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, NEIGHBORS, PLAYABLE, REGION_IDS, STATES } from './data';
-import { allied, allyAnswer, atWar, bloc, canPass, claims, defence, europeWon, forbidden, heir, landsOf, livingSides, occupied, passageAnswer, peaceAnswer, relation, setRelation, sideOf, termsAnswer, troopsOf, truceLeft, validGive, warCamps } from './diplomacy';
+import { allied, allyAnswer, atWar, bloc, canPass, claims, defence, europeWon, forbidden, heir, landsOf, livingSides, occupied, passageAnswer, peaceAnswer, relation, setRelation, sideOf, termsAnswer, troopsOf, truceLeft, validGive, welcome, warCamps } from './diplomacy';
 import { assault, draftCap, fallback, marchSize, me, migrate, newGame, ownedBy, party, recruitsOf, reduce, routes, stands } from './engine';
 import { noticeText, warsOn } from '../components/Toast';
 import type { Action, FactionId, GameState, RegionId } from './types';
@@ -734,7 +734,8 @@ describe('армия в земле союзника', () => {
         expect(Number.isInteger(s.regions[id].troops), id).toBe(true);
         for (const [f, n] of Object.entries(s.guests[id] ?? {})) {
           expect(n).toBeGreaterThan(0);
-          expect(allied(s, f, sideOf(s, id))).toBe(true);
+          // в гостях у союзника или у освобождённой страны, которая пускает
+          expect(welcome(s, f as FactionId, sideOf(s, id))).toBe(true);
         }
       }
     }
@@ -896,6 +897,61 @@ it('из Исландии плывут в Гренландию, и больше 
   give(s, 'R', ['ice'], 20);
   setRelation(s, 'R', 'DEN', 'war');
   expect(march(s, 'ice', 'grl').landings).toMatchObject([{ owner: 'R', from: 'ice', to: 'grl' }]);
+});
+
+describe('восстановление нейтральной страны', () => {
+  /** Роман захватил Швейцарию целиком, а Австрия её отбивает. */
+  const taken = () => {
+    const s = clear(newGame(1, 'europe', ['AUT', 'R']));
+    s.current = s.players.indexOf('AUT');
+    setRelation(s, 'AUT', 'R', 'war');
+    setRelation(s, 'R', 'SWI', 'war');
+    for (const id of landsOf(s, 'SWI')) s.regions[id] = { owner: 'R', troops: 1 };
+    s.regions.tir.troops = 90;
+    return s;
+  };
+  it('отбита меньше чем половина — земля под оккупацией освободителя, половина — страна возвращается и пускает его', () => {
+    const s = taken();
+    const swiss = ['swi', 'gva', 'bsl', 'zur', 'grb'] as RegionId[];
+    expect(landsOf(s, 'SWI')).toEqual([]);
+    let after = march(s, 'tir', 'zur');
+    expect([after.regions.zur.owner, canPass(after, 'AUT', 'SWI')]).toEqual(['AUT', false]);
+    after.regions.tir.troops = 40;
+    after = march(after, 'tir', 'grb');
+    expect(after.regions.grb.owner).toBe('AUT');
+    expect(texts(after)).not.toContain('снова на карте');
+    // третья из пяти: половина набрана
+    const army = troopsOf(after, 'AUT');
+    after = march({ ...after, tired: {}, arrived: [] }, 'zur', 'bsl');
+    expect(landsOf(after, 'SWI').sort()).toEqual(['bsl', 'grb', 'zur']);
+    expect(swiss.filter((id) => after.regions[id].owner === 'R').sort()).toEqual(['gva', 'swi']);
+    expect([canPass(after, 'AUT', 'SWI'), relation(after, 'AUT', 'SWI'), atWar(after, 'R', 'SWI')]).toEqual([true, 'peace', true]);
+    expect(after.guests.bsl!.AUT).toBeGreaterThan(0);
+    expect(troopsOf(after, 'AUT')).toBeGreaterThan(army - 10);
+    expect(texts(after)).toContain('страна снова на карте');
+    // захватчику есть что терять: армия освободителя обороняет страну вместе с ней
+    expect(defence(after, 'bsl', 'R')).toBe(after.guests.bsl!.AUT);
+  });
+
+  it('с кем страна сама воюет, тому она земли не вернёт; свой захват освобождением не считается', () => {
+    const s = taken();
+    setRelation(s, 'AUT', 'SWI', 'war');
+    for (const id of ['grb', 'bsl'] as RegionId[]) Object.assign(s, { freed: { ...s.freed, [id]: 'AUT' } }).regions[id] = { owner: 'AUT', troops: 5 };
+    expect(march(s, 'tir', 'zur').regions.zur.owner).toBe('AUT');
+    // Базель и Граубюнден Австрия взяла не у захватчика — в счёт не идут
+    const own = taken();
+    for (const id of ['grb', 'bsl'] as RegionId[]) own.regions[id] = { owner: 'AUT', troops: 5 };
+    expect(march(own, 'tir', 'zur').regions.zur.owner).toBe('AUT');
+  });
+
+  it('Итальянская республика занята Романом с начала партии, но с ним в мире: её земли достаются победителю', () => {
+    const s = newGame(1, 'europe', ['AUT', 'R']);
+    s.current = s.players.indexOf('AUT');
+    expect([sideOf(s, 'ita'), relation(s, 'R', 'CIS')]).toEqual(['R', 'peace']);
+    s.regions.ita.troops = 1;
+    s.regions.ven.troops = 90;
+    expect(march(s, 'ven', 'ita').regions.ita.owner).toBe('AUT');
+  });
 });
 
 describe('мир со всем альянсом', () => {

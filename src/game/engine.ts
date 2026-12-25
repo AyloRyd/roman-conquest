@@ -464,21 +464,51 @@ function panic(s: GameState, f: FactionId, by: FactionId) {
 }
 function seize(s: GameState, f: FactionId, to: RegionId, left: number): Side | null {
   const heir = lawful(to);
+  const loser = sideOf(s, to);
   withdraw(s, to, f);
+  delete s.freed?.[to];
   if (!allied(s, f, heir) || heir === sideOf(s, to) || s.scenario === 'egypt') {
     s.regions[to] = { owner: f, troops: left };
     sendHome(s);
-    return null;
+    return heir !== f && atWar(s, loser, heir) && restore(s, f, to, heir) ? heir : null;
   }
   s.regions[to] = { owner: ownerOf(heir), troops: 0 };
   sendHome(s);
   reinforce(s, f, to, left);
   proclaim(s, `🔔 «${REGIONS[to].name}» освобождена (${sideName(f)}) и возвращается законному хозяину: ${sideName(heir)}.`, [f, heir], 'good');
-  if (s.out.includes(heir as FactionId)) {
-    s.out = s.out.filter((x) => x !== heir);
-    proclaim(s, `🎺 ${sideName(heir)} снова в игре!`, [...s.players], 'good');
-  }
+  comeAlive(s, heir);
   return heir;
+}
+/** Игрок, у которого не оставалось земель, снова в партии. */
+function comeAlive(s: GameState, side: Side) {
+  if (!s.out.includes(side as FactionId)) return;
+  s.out = s.out.filter((x) => x !== side);
+  proclaim(s, `🎺 ${sideName(side)} снова в игре!`, [...s.players], 'good');
+}
+/**
+ * Земля нейтральной страны отбита у захватчика, с которым она воюет: кто в мире с державой, занявшей его с начала партии, тот не захвачен. Когда у одного освободителя таких не меньше половины страны,
+ * все они возвращаются ей, она даёт ему право прохода, а его армии остаются там в гостях.
+ */
+function restore(s: GameState, f: FactionId, to: RegionId, heir: Side) {
+  if (s.scenario === 'egypt' || s.classic || relation(s, f, heir) !== 'peace') return false;
+  (s.freed ??= {})[to] = f;
+  const country = lands(s).filter((id) => lawful(id) === heir);
+  const back = country.filter((id) => s.freed![id] === f && s.regions[id].owner === f);
+  if (back.length < country.length * B.restoreShare) return false;
+  const dead = !landsOf(s, heir).length;
+  if (!canPass(s, f, heir)) s.passages.push(passageKey(f, heir));
+  for (const id of back) {
+    const { troops } = s.regions[id];
+    s.regions[id] = { owner: ownerOf(heir), troops: 0 };
+    if (troops) reinforce(s, f, id, troops);
+    delete s.freed![id];
+    delete s.stand?.[id];
+  }
+  sendHome(s);
+  const names = back.map((id) => `«${REGIONS[id].name}»`).join(', ');
+  proclaim(s, `🔔 ${sideName(heir)}: ${dead ? 'страна снова на карте' : 'земли возвращены'} (${names}). Освободитель — ${sideName(f)}, его войскам открыт проход.`, [f, heir, ...s.players.filter((x) => atWar(s, x, heir))], 'good');
+  comeAlive(s, heir);
+  return true;
 }
 
 /** Армии из одной или нескольких земель бьют вместе, как одна. */
@@ -1570,6 +1600,8 @@ const PARENT: Record<string, string> = {
   plo: 'ppl', kal: 'ppl', sdl: 'lub',
   // Россия без двойных названий, Кавказ, Тоскана, Гренландия и Шведская Померания
   tul: 'krs', vla: 'yar', vrn: 'tam', std: 'smo', vya: 'vol', sim: 'srt', eli: 'chk', stv: 'kub', kab: 'kub', dag: 'kub', pis: 'flo', spo: 'skn', sie: 'flo', grb: 'swi', grl: 'jut',
+  // Греция начетверо
+  sal: 'gre', att: 'gre', pel: 'gre',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };

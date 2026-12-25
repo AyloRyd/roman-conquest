@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.11.1**
+**Version 2.12.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. When enemies stand i
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-261 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+264 provinces of 25 states, from Ireland to Mecca. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland + Austrian Poland), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover, Swedish Pomerania).
@@ -32,7 +32,7 @@ a tenth of it dies every turn, it attacks and defends a quarter weaker, and its 
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
 the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
-a six-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman.
+a six-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman. A neutral country that was conquered comes back to the map once an enemy of the conqueror retakes at least half of its provinces: it gets them back and grants the liberator the right of passage.
 Peace is made with the whole enemy alliance at once, or with one country. The talks are drawn on a map of both sides that zooms and drags: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back. An enemy that is not losing demands lands of yours, outlined in red; click one to refuse it. Another player can answer with terms of their own. A land can be lent to an allied power, recruits included.
 The headquarters tab opens the war statistics: recruits raised by you, your coalition and the enemy since the war began, and the balance of forces on every front.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.

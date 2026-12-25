@@ -228,6 +228,9 @@ export type RegionId =
   | 'orb'
   | 'sib'
   | 'gre'
+  | 'sal'
+  | 'att'
+  | 'pel'
   | 'bul'
   | 'rum'
   | 'dob'
@@ -391,6 +394,8 @@ export interface Notice {
 export interface GameState {
   /** Отношения пар сторон, ключ — `pair(a, b)`. Чего нет — мир. */
   relations: Record<string, 'war' | 'ally'>;
+  /** Земли нейтральных стран, отбитые у захватчика, и кто их отбил: наберётся половина страны — она восстановится. */
+  freed?: Partial<Record<RegionId, FactionId>>;
   /** Сколько рекрутов каждая сторона набрала с начала партии. */
   levied?: Record<Side, number>;
   /** Войны: на каком ходу началась у пары сторон и сколько рекрутов у каждой было к тому времени. Нет записи — воюют с самого начала счёта. */
