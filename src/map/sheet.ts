@@ -69,8 +69,10 @@ interface Pin {
 
 const font = (size: number) => `700 ${size}px 'Приказ', 'Noto Sans', system-ui, sans-serif`;
 export const LABEL_FONT = font(FONT);
-/** Значок в углу ярлыка: окружение важнее зимы. */
+/** Значок ярлыка, один на все армии: окружение важнее зимы. */
 const badge = (post: Post) => (post.cut ? { icon: 'warn', color: '#b3201c' } as const : post.snow ? { icon: 'snow', color: '#23609c' } as const : null);
+/** Верх ярлыка вместе с треуголкой Романа: над ним по центру стоит знак окружения. */
+const crown = ({ rect, rows }: Pick<Pin, 'rect' | 'rows'>) => Math.min(rect.top, ...rows.filter((row) => row.portrait).map((row) => row.y - row.radius * 1.95));
 const ring = (gold: boolean) => (gold ? 1.8 : 1);
 
 /** Флаги и портрет грузятся один раз на страницу. */
@@ -222,9 +224,10 @@ export class Sheet {
     this.free = { x: x + w + 1, y, tall: Math.max(tall, h) };
     return { sx: x, sy: y, w, h, ox, oy };
   }
-  private cutLabel({ rect, rows, post }: Pin, k: number, old?: Sprite) {
+  private cutLabel(pin: Pin, k: number, old?: Sprite) {
+    const { rect, rows, post } = pin;
     const hat = rows.some((row) => row.portrait) ? 16 : 2;
-    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (badge(post) ? 15 : 3), top: rect.top - (badge(post) ? Math.max(hat, post.split ? 16 : 6) : hat), bottom: rect.bottom + 3 }, k, old);
+    return this.cut({ left: rect.left - (hat > 2 ? 6 : 2), right: rect.right + (badge(post) ? 15 : 3), top: post.cut || (post.split && badge(post)) ? crown(pin) - 16 : rect.top - Math.max(hat, badge(post) ? 6 : 0), bottom: rect.bottom + 3 }, k, old);
   }
   /** Сворачиваются только простые ярлыки: столицы, столбики, десанты и окружённые видны всегда. */
   private folds = ({ rows, post }: Pin) => this.folding && rows.length === 1 && !post.rank && !post.cut;
@@ -298,7 +301,8 @@ export class Sheet {
     this.drawFace(g, { ...row, y: 0, radius: FLAG, portrait: false });
   }
 
-  private drawLabel(g: CanvasRenderingContext2D, { rows, rect, post }: Pin, { sx, sy, ox, oy }: Sprite, k: number) {
+  private drawLabel(g: CanvasRenderingContext2D, pin: Pin, { sx, sy, ox, oy }: Sprite, k: number) {
+    const { rows, rect, post } = pin;
     if (!rows.length) return;
     g.setTransform(k, 0, 0, k, sx + ox, sy + oy);
     const disc = (y: number, r: number, color: string) => {
@@ -314,7 +318,7 @@ export class Sheet {
         g.strokeStyle = color;
         g.lineWidth = width;
         g.beginPath();
-        g.moveTo(0, rect.top);
+        g.moveTo(0, badge(post) ? crown(pin) : rect.top);
         g.lineTo(0, rect.bottom);
         g.stroke();
       }
@@ -353,8 +357,9 @@ export class Sheet {
     const mark = badge(post);
     if (mark) {
       g.save();
-      // у поделённого края значок сидит на верхушке черты
-      if (post.split) g.translate(-6.5, rect.top - 14);
+      // окружение — по центру над всеми армиями, у поделённого края — на верхушке черты; снежинка — в углу
+      if (post.split) g.translate(-6.5, crown(pin) - 14);
+      else if (post.cut) g.translate((rect.left + rect.right) / 2 - 6.5, crown(pin) - 14);
       else g.translate(rect.right - 1, rect.top - 5);
       g.scale(13 / 24, 13 / 24);
       g.lineCap = g.lineJoin = 'round';

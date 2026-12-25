@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, CAPITALS, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
 import { setRelation, troopsOf } from './diplomacy';
-import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year } from './engine';
+import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, year, levies } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
@@ -203,10 +203,36 @@ describe('правила', () => {
   it('в Рейнский союз входят и земли союзников; разрыв союза его распускает', () => {
     const s = play(almostRhine(), { type: 'mode', mode: 'march' }, tap('thu'), tap('sax'));
     expect(s.unions).toEqual(['rhine']);
+    // без прусских анклавов союза нет
+    const holed = structuredClone(s);
+    holed.regions.enk.owner = 'PRU';
+    expect(play(holed, { type: 'endTurn' }).unions).not.toContain('rhine');
     expect(s.regions.bav.owner).toBe('NEU');
     const broken = play(s, { type: 'break', side: 'BAV' });
     expect(broken.unions).toEqual([]);
-    expect(income(broken)).toBe(income(s) - UNIONS.rhine.bonus);
+    // вместе с союзом пропадают и рекруты с земель малых союзников
+    expect(income(broken)).toBe(income(s) - UNIONS.rhine.bonus - levies(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, 0));
+  });
+
+  it('в землях малых союзников по Рейнскому союзу набирают войска, и рекруты с них идут Роману', () => {
+    const before = play(almostRhine(), { type: 'mode', mode: 'march' });
+    // союза ещё нет: в Баварии набирать нельзя
+    const early = play(almostRhine(), tap('bav'), { type: 'recruit', region: 'bav' });
+    expect(early.guests.bav).toBeUndefined();
+    const s = play(before, tap('thu'), tap('sax'));
+    expect(levies(s, 'R').sort()).toEqual(['bad', 'bav', 'wur']);
+    const alone = income({ ...s, relations: {} });
+    const gain = levies(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, 0);
+    expect(income(s) - alone).toBeCloseTo(gain, 5);
+    s.reserve = 5;
+    const after = play(s, { type: 'mode', mode: 'deploy' }, { type: 'amount', amount: 1 }, tap('bav'), { type: 'recruit', region: 'bav' });
+    expect(after.guests.bav).toEqual({ R: 1 });
+    expect(after.regions.bav).toEqual(s.regions.bav);
+    expect(after.reserve).toBe(4);
+    // союза больше нет — нет ни набора, ни рекрутов
+    const broken = play(after, { type: 'break', side: 'BAD' }, { type: 'recruit', region: 'bav' });
+    expect(broken.guests.bav).toEqual({ R: 1 });
+    expect(levies(broken, 'R')).toEqual([]);
   });
 
   it('новый союзник сам завершает Рейнский союз, а нейтральная земля не в счёт', () => {

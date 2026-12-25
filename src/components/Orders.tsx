@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
 import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { besieged, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
+import { besieged, canDraft, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, unionOf } from '../game/engine';
 import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
@@ -170,10 +170,11 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
             )}
           </p>
         )}
-        {game.mode === 'deploy' && game.regions[game.viewed].owner === me(game) && viewer === me(game) && (
+        {game.mode === 'deploy' && canDraft(game, game.viewed) && viewer === me(game) && (
           <p className="route">
             {draftCap(game.viewed) ? (
               <>
+                {game.regions[game.viewed].owner !== viewer && 'Рейнский союз: рекруты с этой земли идут тебе. '}
                 Здесь можно набрать ещё <b>{men(draftRoom(game, game.viewed))}</b> в этом ходу, всего {men(draftCap(game.viewed, besieged(game, game.viewed)))}:{' '}
                 {besieged(game, game.viewed) ? 'в окружении встают только рекруты самой провинции.' : 'столько позволяет население.'}
               </>
@@ -225,8 +226,8 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
   );
 }
 
-/** Своя земля, выбранная в наборе: в неё пойдут рекруты. */
-const camped = (game: GameState) => (game.mode === 'deploy' && game.viewed && game.regions[game.viewed].owner === me(game) ? game.viewed : null);
+/** Своя земля или земля союзника по Рейнскому союзу, выбранная в наборе: в неё пойдут рекруты. */
+const camped = (game: GameState) => (game.mode === 'deploy' && game.viewed && canDraft(game, game.viewed) ? game.viewed : null);
 
 /** Ползунок количества: в наборе — сколько рекрутов встанет в выбранную землю, в походе — сколько выступит. Деление — один отряд, 10 тысяч. */
 function Amount({ game, off, dispatch }: { game: GameState; off: boolean; dispatch: Dispatch<Action> }) {

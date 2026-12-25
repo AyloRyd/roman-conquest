@@ -128,6 +128,12 @@ export const landingReady = (s: GameState, l: Landing) => l.owner === me(s) && l
 /** Морские пути, которые сейчас открыты. */
 export const seaRoutes = (s: GameState) => scenario(s).sea.filter(([a, b]) => neighbors(s, a).includes(b));
 
+/** Земли малых союзников внутри провозглашённого союза, например Бавария в Рейнском: Роман набирает там войска и получает с них рекрутов. */
+export const levies = (s: GameState, f: FactionId): RegionId[] =>
+  f !== 'R' ? [] : s.unions.flatMap((u) => (UNIONS[u].withAllies ? UNIONS[u].parts.filter((id) => s.regions[id].owner === 'NEU' && allied(s, f, sideOf(s, id))) : []));
+/** Можно ли сейчас ставить сюда рекрутов: в свою землю или в землю союзника по Рейнскому союзу. */
+export const canDraft = (s: GameState, id: RegionId) => s.regions[id].owner === me(s) || levies(s, me(s)).includes(id);
+
 /** Рекруты в ход: пока столица потеряна — только часть. Малые земли дают доли отряда, поэтому считаем четвертями. */
 export const income = (s: GameState, f: FactionId = me(s)) => Math.ceil(fullIncome(s, f) * (capitalLost(s, f) ? B.capitalIncome : 1) * 4) / 4;
 function fullIncome(s: GameState, f: FactionId) {
@@ -140,7 +146,7 @@ function fullIncome(s: GameState, f: FactionId) {
     return B.egyptBase + east + (fleetLost(s) ? 0 : B.egyptConvoy);
   }
   return (
-    mine.reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome) +
+    [...mine, ...levies(s, f)].reduce((sum, id) => sum + REGIONS[id].income, B.baseIncome) +
     s.unions.reduce((sum, id) => sum + UNIONS[id].bonus, 0) +
     conquered(s, f).reduce((sum, state) => sum + STATES[state].parts.length * B.stateBonus, 0)
   );
@@ -187,8 +193,12 @@ function portion(s: GameState, ids: RegionId[], id: RegionId) {
 }
 /** Сколько рекрутов земля даёт за ход и сколько ещё может дать в этом. В пустыне набирать некого, а в окружение людей не привезти: там встанут только свои рекруты земли. */
 export const draftCap = (id: RegionId, cut = false) => (!REGIONS[id].income ? 0 : cut ? Math.ceil(REGIONS[id].income) : Math.max(B.draftLeast, Math.ceil(POPULATION[id] / B.draftPeople)));
-/** Окружена ли армия хозяина земли: пути к его столице нет. */
-export const besieged = (s: GameState, id: RegionId) => cutOff(s, s.regions[id].owner).has(id);
+/** Окружена ли армия хозяина земли: пути к его столице нет. В землю малого союзника рекрутов везут из столицы того, кто ходит, даже если его армии там ещё нет. */
+export const besieged = (s: GameState, id: RegionId) => {
+  const { owner } = s.regions[id];
+  if (owner !== 'NEU') return cutOff(s, owner).has(id);
+  return cutOff({ ...s, guests: { ...s.guests, [id]: { ...s.guests[id], [me(s)]: 1 } } }, me(s)).has(id);
+};
 export const draftRoom = (s: GameState, id: RegionId) => Math.max(0, draftCap(id, besieged(s, id)) - (s.drafted?.[id] ?? 0));
 
 export const marchSize = (s: GameState, id: RegionId) => {
@@ -685,7 +695,7 @@ function storm(s: GameState, to: RegionId, from: RegionId[], fleet: Landing[]) {
 export const recruits = (s: GameState, id: RegionId) => Math.min(s.step === 'all' ? s.reserve : s.step, s.reserve, draftRoom(s, id));
 
 function recruit(s: GameState, id: RegionId) {
-  if (s.mode !== 'deploy' || !lands(s).includes(id) || s.regions[id].owner !== me(s)) return;
+  if (s.mode !== 'deploy' || !lands(s).includes(id) || !canDraft(s, id)) return;
   s.viewed = id;
   if (s.reserve <= 0) return notify(s, 'Резерв пуст — переходи в «Поход»');
   const n = recruits(s, id);
@@ -694,7 +704,7 @@ function recruit(s: GameState, id: RegionId) {
     if (besieged(s, id)) return notify(s, `«${REGIONS[id].name}» в окружении: больше ${men(draftCap(id, true))} за ход тут не набрать, подкрепления не дойдут`);
     return notify(s, `«${REGIONS[id].name}»: больше ${men(draftCap(id))} за ход тут не набрать, население ${people(POPULATION[id])}`);
   }
-  s.regions[id].troops += n;
+  reinforce(s, me(s), id, n);
   (s.drafted ??= {})[id] = (s.drafted[id] ?? 0) + n;
   s.reserve -= n;
   if (s.reserve === 0) {
@@ -1068,7 +1078,7 @@ function updateUnions(s: GameState) {
     const formed = s.unions.includes(id);
     if (whole && !formed) {
       s.unions.push(id);
-      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${men(bonus)} рекрутов, пока все его земли у Романа${withAllies ? ' и его союзников' : ''}.`, 'good');
+      log(s, `🦅 Провозглашено «${name}»! Каждый ход +${men(bonus)} рекрутов, пока все его земли у Романа${withAllies ? ' и его союзников. В землях малых союзников теперь можно набирать войска, и рекруты с них идут Роману' : ''}.`, 'good');
       notify(s, `🦅 ${name}!`, [30, 60, 30, 60, 30]);
     } else if (!whole && formed) {
       s.unions = s.unions.filter((u) => u !== id);
