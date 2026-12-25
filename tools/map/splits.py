@@ -280,7 +280,29 @@ def split(geo, folder):
             others = unary_union([q for j, qs in parts.items() if j != k and j in res for q in qs])
             res[k] = MultiPolygon([orient(p, -1.0) for p in polygons(mine.difference(others))])
     land = ground(folder)
-    return tidy(seams(fit(mend(steppe(redraw(res, folder), folder, land)), land), land))
+    return trim(tidy(seams(fit(mend(steppe(redraw(res, folder), folder, land)), land), land)))
+
+
+def trim(geo):
+    """hair-thin tails of a province between two others go to the one they lie along: otherwise its outline sticks out as a stray line"""
+    geo = dict(geo)
+    coast = unary_union(list(geo.values())).boundary
+    for k in geo:
+        g = geo[k]
+        tails = g.difference(g.buffer(-0.0015, join_style=2).buffer(0.0024, join_style=2))
+        # not polygons(): it drops the thinnest ones
+        for tail in getattr(tails, 'geoms', [tails]):
+            # thin spits by the sea are real
+            if tail.length < 0.1 or tail.distance(coast) < 0.003:
+                continue
+            rim = tail.buffer(0.001)
+            along = {x: o.boundary.intersection(rim).length for x, o in geo.items() if x != k and o.intersects(rim)}
+            if along:
+                x = max(along, key=along.get)
+                geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k].difference(tail.buffer(0.0001, join_style=2)))])
+                rest = unary_union([o for y, o in geo.items() if y != x and o.intersects(rim)])
+                geo[x] = MultiPolygon([orient(p, -1.0) for p in polygons(unary_union([geo[x], tail.buffer(0.0008, join_style=2).difference(rest)]))])
+    return geo
 
 
 def tidy(geo):

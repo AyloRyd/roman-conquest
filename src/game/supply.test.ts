@@ -43,6 +43,21 @@ describe('снабжение', () => {
     expect(cut(s)).toEqual(['mor']);
   });
 
+  it('гостей кормит союзная держава, даже если своей земли у них не осталось', () => {
+    const s = pocket(['orl', 'mor']);
+    for (const id of REGION_IDS) if (s.regions[id].owner === 'R') s.regions[id].owner = 'PRU';
+    s.regions.ber = { owner: 'PRU', troops: 5 };
+    setRelation(s, 'R', 'PRU', 'ally');
+    setRelation(s, 'R', 'AUT', 'war');
+    setRelation(s, 'PRU', 'AUT', 'war');
+    s.guests = { ber: { R: 7 }, mor: { R: 7 } };
+    // у Берлина снабжение от столицы, Моравия отрезана и для хозяина
+    s.regions[NEIGHBORS.ber[0]].owner = 'PRU';
+    expect(cut(s, 'PRU')).toContain('mor');
+    expect(cut(s, 'PRU')).not.toContain('ber');
+    expect(cut(s)).toEqual(['mor']);
+  });
+
   it('каждый ход гибнет десятая часть, хотя бы один отряд; пробился — потерь нет', () => {
     const s = pocket(['fra', 'orl', 'mor', 'gre']);
     s.regions.gre.troops = 1;

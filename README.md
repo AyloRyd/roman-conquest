@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.14.5**
+**Version 2.14.6**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -27,7 +27,7 @@ To raise recruits, tap your province, set the number with the slider and press "
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 
-Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An army with no path and an enemy next to it is encircled and gets a red mark on the map:
+Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. In the land of an allied power the host feeds its guests too, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
 a tenth of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with

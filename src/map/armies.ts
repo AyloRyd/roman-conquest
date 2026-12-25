@@ -33,7 +33,7 @@ export interface Post {
   /** Чья это столица; `held` — хозяин на месте, иначе флаг серый. */
   seat: { side: Side; held: boolean; power: boolean } | null;
   snow: boolean;
-  /** Армия в окружении: пути к столице нет. */
+  /** Армия в окружении. Только у отдельных земель: у целого края непонятно, кто и где окружён. */
   cut?: boolean;
   /** Эта армия уже ходила. */
   dim: boolean;
@@ -117,7 +117,7 @@ function camps(game: GameState, sums: Army[]): Army[][] {
  * Метка края: сколько в нём войск у каждой стороны. Если в краю стоят враги, между ними черта:
  * слева лагерь, который держит запад края, справа — восток. Нечего показать издалека — метки нет.
  */
-function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group, cut: Set<RegionId>): Post[] {
+function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group): Post[] {
   const sums = new Map<Side, Army>();
   for (const id of lands)
     for (const army of stack(game, id)) {
@@ -142,13 +142,12 @@ function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group, c
   const main = lands.filter((id) => sideOf(game, id) === all[0].side);
   const id = main.find((l) => SEATS[l]) ?? main[0] ?? lands.find((l) => stack(game, l).some((army) => army.side === all[0].side)) ?? lands[0];
   const snow = lands.filter((l) => frozen(game, l)).length * 2 > lands.length;
-  return [{ id, lands: lands.length > 1 ? lands : undefined, name, x, y, armies, split: others.length ? first.length : undefined, seat, snow, cut: lands.some((l) => cut.has(l)), dim: false, rank: rankOf(seat) }];
+  return [{ id, lands: lands.length > 1 ? lands : undefined, name, x, y, armies, split: others.length ? first.length : undefined, seat, snow, dim: false, rank: rankOf(seat) }];
 }
 /** Ярлыки издалека: по одному на край. В Египетском походе земель мало, там края не нужны. */
 export function groupPosts(game: GameState): Post[] {
   if (game.scenario === 'egypt') return [];
-  const cut = trapped(game);
-  return GROUPS.flatMap((group) => groupPost(game, group, cut))
+  return GROUPS.flatMap((group) => groupPost(game, group))
     .sort((a, b) => a.rank - b.rank)
     .concat(fleets(game));
 }

@@ -57,7 +57,10 @@
   top: 2px;
   right: 2px;
 }
-/* закладки в шапке панели */
+/* закладки в шапке панели: полоса чуть светлее самой панели */
+.dock > header:has(.tabs) {
+  background: var(--leather-lift);
+}
 .dock .tabs {
   flex: 1;
   min-width: 0;

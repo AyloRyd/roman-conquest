@@ -4,7 +4,8 @@ import type { FactionId, GameState, RegionId, Side } from './types';
 
 /**
  * Снабжение: от столицы к армии должен вести путь по своим землям, землям союзников и тех, кто пропускает войска,
- * в том числе морем. Нет пути, а рядом враг — армия в окружении. В Египте, где флот сожжён по сюжету,
+ * в том числе морем. Гостей в земле союзника кормит и он сам, пока его обозы туда доходят. Нет ни того ни другого,
+ * а рядом враг — армия в окружении. В Египте, где флот сожжён по сюжету,
  * и в партиях до дипломатии снабжения нет; малые государства его тоже не считают.
  */
 const counted = (s: GameState, f: FactionId) => s.scenario === 'europe' && !s.classic && f !== 'NEU';
@@ -86,7 +87,7 @@ export function refuge(s: GameState, f: FactionId): RegionId | undefined {
   return own.find((id) => line.has(id));
 }
 
-/** Земли в окружении: свои и союзные, где стоит армия державы, но пути к столице нет, а враг рядом. */
+/** Земли в окружении: свои и союзные, где стоит армия державы, но ни пути к столице, ни снабжения от союзника нет, а враг рядом. */
 export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
   const cut = new Set<RegionId>();
   if (!counted(s, f)) return cut;
@@ -94,6 +95,15 @@ export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
   const own = held(s, f);
   const guests = (Object.keys(s.guests) as RegionId[]).filter((id) => s.guests[id]?.[f]);
   const line = lifeline(s, f, open, own);
+  /** Хозяин земли — союзная держава, и его обозы сюда доходят: гостей он прокормит. Так живут и армии погибшей страны. */
+  const hosts = new Map<FactionId, Reach>();
+  const fed = (id: RegionId) => {
+    const host = s.regions[id].owner;
+    if (host === f || !counted(s, host) || !open(id)) return false;
+    let supply = hosts.get(host);
+    if (!supply) hosts.set(host, (supply = lifeline(s, host, roads(s, host))));
+    return supply.has(id);
+  };
   const seen = new Set<RegionId>();
   for (const id of [...own, ...guests]) {
     if (line.has(id) || seen.has(id)) continue;
@@ -103,7 +113,7 @@ export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
       seen.add(x);
       foe ||= NEAR[x].some((n) => atWar(s, f, sideOf(s, n)));
     }
-    if (foe) for (const x of pocket) if (s.regions[x].owner === f || s.guests[x]?.[f]) cut.add(x);
+    if (foe) for (const x of pocket) if (s.regions[x].owner === f || (s.guests[x]?.[f] && !fed(x))) cut.add(x);
   }
   return cut;
 }
