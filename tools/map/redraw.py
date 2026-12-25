@@ -5,7 +5,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
-from lines import ragged
+from lines import ragged, smooth
 
 RU, UA, TR, IQ, SY, SE, FI, NO = 'Russia', 'Ukraine', 'Turkey', 'Iraq', 'Syria', 'Sweden', 'Finland', 'Norway'
 # {province: {country: its regions}}; None is the whole country. Lands of one group share their area anew
@@ -190,6 +190,26 @@ def share(geo, group, regions):
     return {k: MultiPolygon([orient(p, -1.0) for p in polygons(unary_union(ps))]) for k, ps in parts.items()}
 
 
+def corners(geo):
+    """two places drawn by hand by the author of the game"""
+    def move(old, area, new):
+        piece = geo[old].intersection(area.buffer(0))
+        geo[old] = geo[old].difference(area.buffer(0))
+        geo[new] = unary_union([geo[new], piece.buffer(0.0008, join_style=2)])
+        for k in (old, new):
+            geo[k] = MultiPolygon([orient(p, -1.0) for p in polygons(geo[k])])
+
+    # the southern tip of Silesia is Austrian: the west of it Moravian, the east Galician
+    edge = smooth([(18.2, 49.965), (18.2677, 49.9497), (18.4702, 49.8888), (18.707, 49.849), (18.8772, 49.8536), (19.0373, 49.8874), (19.154, 49.9583), (19.3, 50.08)], 2)
+    middle = [(18.707, 49.849), (18.7138, 49.7247), (18.76, 49.64), (18.78, 49.5)]
+    tip = Polygon(edge + [(19.4, 49.5), (18.2, 49.5)]).buffer(0)
+    west = Polygon([(18.707, 50.1), *middle, (18.0, 49.5), (18.0, 50.1)])
+    move('sil', tip.intersection(west), 'mor')
+    move('sil', tip, 'apl')
+    # Slovakia ends where Hungary, the land beyond the Tisza and Transcarpathia meet
+    move('svk', Polygon([(21.7429, 48.4906), (21.86, 48.508), (21.975, 48.5094), (22.06, 48.485), (22.1442, 48.4508), (22.25, 48.44), (22.25, 48.1), (21.55, 48.1), (21.6, 48.34), (21.69, 48.46)]), 'zat')
+
+
 def redraw(geo, folder):
     regions = {}
     for f in json.load(open(f'{folder}/ne_10m_admin_1_states_provinces.geojson'))['features']:
@@ -201,4 +221,5 @@ def redraw(geo, folder):
     tail = geo.pop('tail').buffer(0.004, join_style=2)
     others = unary_union([g for k, g in geo.items() if k != 'svk' and g.distance(tail) < 0.1])
     geo['svk'] = MultiPolygon([orient(Polygon(p.exterior), -1.0) for p in polygons(unary_union([geo['svk'], tail.difference(others)]))])
+    corners(geo)
     return geo
