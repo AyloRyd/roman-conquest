@@ -499,6 +499,27 @@ export class Sheet {
     return pin ? this.spot(pin, frame) : undefined;
   };
 
+  /** Где на отрезке от a до b остановиться, чтобы конец не спрятался под ярлыком. Точки — в пикселях карты. */
+  stopBefore([ax, ay]: readonly [number, number], [bx, by]: readonly [number, number], frame: Frame, size: number, gap: number): [number, number] {
+    const length = Math.hypot(bx - ax, by - ay);
+    if (!this.spread || !length) return [bx, by];
+    // считается в каждом кадре, поэтому сразу оставляем только ярлыки рядом с концом
+    const near: Rect[] = [];
+    for (const pin of this.pins) {
+      const at = this.spot(pin, frame);
+      const [x, y] = [at.x + frame.left, at.y + frame.top];
+      if (Math.abs(x - bx) > length / 2 + 90 || Math.abs(y - by) > length / 2 + 90) continue;
+      const { left, right, top, bottom } = this.rectOf(pin, frame.scale);
+      near.push({ left: x + left * size - gap, right: x + right * size + gap, top: y + top * size - gap, bottom: y + bottom * size + gap });
+    }
+    const covers = (x: number, y: number) => near.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+    // соседи стоят тесно: дальше середины не отступаем
+    let back = 0;
+    while (back < length / 2 && covers(bx - ((bx - ax) * back) / length, by - ((by - ay) * back) / length)) back += 1;
+    const way = 1 - Math.min(back, length / 2) / length;
+    return [ax + (bx - ax) * way, ay + (by - ay) * way];
+  }
+
   /** Ярлык, на который попали; `slack` — на сколько пикселей можно промахнуться. */
   hit(x: number, y: number, frame: Frame, size: number, slack: number): Post | null {
     if (!this.spread) return null;

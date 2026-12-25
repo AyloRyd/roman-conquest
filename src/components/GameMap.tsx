@@ -1,12 +1,12 @@
 import { useMemo, useRef } from 'react';
 import { FACTIONS, REGIONS, WINTER_LANDS } from '../game/data';
-import { assault, crossing, isWinter, lands, me, party, routes, scenario, seaRoutes } from '../game/engine';
+import { assault, isWinter, lands, me, party, routes, scenario, seaRoutes } from '../game/engine';
 import { atWar, sideName, sideOf } from '../game/diplomacy';
 import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { atSea, groupPosts, posts } from '../map/armies';
 import type { Line } from '../map/pins';
-import { ATTACK, countryOps, friendly, groundOps, litOps, MOVE } from '../map/scene';
+import { countryOps, friendly, groundOps, litOps } from '../map/scene';
 import type { Inset, Scene } from '../map/view';
 import { STANCE } from './Diplomacy';
 import { Icon, iconLine, plain } from './Icon';
@@ -22,15 +22,7 @@ function orders(game: GameState): Line[] {
           .filter(([id]) => friendly(game, id) || atWar(game, me(game), sideOf(game, id)))
           .map(([id, path]) => [game.selected!, path, id])
       : gathered.goals.flatMap((to) => gathered.from.map((id): [RegionId, RegionId[], RegionId] => [id, routes(game, id, me(game)).get(to)!, to]));
-  return paths.flatMap(([from, path, to]) => {
-    const color = friendly(game, to) ? MOVE : ATTACK;
-    const stops = [from, ...path, to];
-    // каждый отрезок отдельно: по морю идёт десант, и полоска у него своя
-    return stops.slice(1).map((stop, i): Line => {
-      const points = [stops[i], stop].map((id) => REGIONS[id].pos);
-      return crossing(game, stops[i], stop, me(game), []) ? { points, landing: true } : { points, color };
-    });
-  });
+  return paths.map(([from, path, to]) => ({ points: [from, ...path, to].map((id) => REGIONS[id].pos), arrow: true }));
 }
 
 /** Какой путь уже прошли десанты: от порта до середины моря. */

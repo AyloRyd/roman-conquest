@@ -5,15 +5,14 @@ import type { Frame } from './tiles';
 /** Линия на карте: морской путь или стрелка похода. */
 export interface Line {
   points: (readonly [number, number])[];
-  /** Цвет похода; нет — обычный морской путь. */
+  /** Цвет десанта в пути; нет — обычный морской путь. */
   color?: string;
-  /** Десант: полоска толще обычной, тёмно-синяя по краям и голубая внутри. */
-  landing?: boolean;
+  /** Стрелка похода: белый пунктир с галочкой на конце, одинаковый для атаки и переброски. */
+  arrow?: boolean;
 }
 
-/** Толщина стрелки похода. */
-const ORDER = 3.5;
-const LANDING = { edge: '#12296b', core: '#7cc4ff' };
+/** Галочка на конце стрелки: длина её крыльев и угол между крылом и линией. */
+const HEAD = { long: 8, angle: 0.6 };
 
 /** За столько мс метка края разлетается на провинции. */
 const SPLIT = 260;
@@ -113,13 +112,37 @@ export class Pins {
         ctx.stroke();
       }
     };
-    stroke(routes, 2, 0.55, [6, 5]);
-    stroke(orders.filter((line) => !line.landing), ORDER, 0.9, []);
-    const landings = orders.filter((line) => line.landing).map(({ points }) => points);
-    stroke(landings.map((points) => ({ points, color: LANDING.edge })), ORDER * 1.2, 1, []);
-    stroke(landings.map((points) => ({ points, color: LANDING.core })), ORDER * 0.6, 1, []);
-
+    // под стрелкой морской путь не рисуем: два пунктира смешались бы
+    const taken = new Set(orders.filter((line) => line.arrow).flatMap(({ points }) => points.slice(1).flatMap((to, i) => [[points[i], to].join(), [to, points[i]].join()])));
+    stroke(routes.filter(({ points }) => !taken.has(points.join())), 2, 0.55, [6, 5]);
     const goal = far && !this.groups.empty ? 0 : 1;
+    // издалека провинции мелкие, и стрелочки тоже
+    const k = goal ? 1 : 0.7;
+    // стрелочка-галочка упирается в край метки
+    const [sheet, look] = goal ? [this.lands, lands] : [this.groups, groups];
+    if (orders.length) sheet.prepare(scale, look);
+    const marches = orders.filter((line) => line.arrow).map(({ points }) => {
+      const [from, to] = points.slice(-2).map(([x, y]) => [x * scale, y * scale] as const);
+      const [x, y] = sheet.stopBefore(from, to, frame, look.size, 4);
+      const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
+      const wing = (side: number) => [(x - Math.cos(turn + side * HEAD.angle) * HEAD.long * k) / scale, (y - Math.sin(turn + side * HEAD.angle) * HEAD.long * k) / scale] as const;
+      const tip = [x / scale, y / scale] as const;
+      return { line: { points: [...points.slice(0, -1), tip], goal: points.at(-1)! }, head: { points: [wing(1), tip, wing(-1)], color: '#fff' } };
+    });
+    ctx.lineJoin = 'round';
+    stroke(orders.filter((line) => !line.arrow), 3.5, 0.9, []);
+    const pen = goal ? 1.9 : 1.4;
+    // у путей бывают общие отрезки: рисуем каждый один раз, иначе полупрозрачные линии сложатся и станут ярче
+    const legs = new Map<string, Line>();
+    for (const { line } of marches)
+      line.points.slice(1).forEach((to, i) => {
+        const from = line.points[i];
+        const last = i === line.points.length - 2;
+        const key = [from, last ? line.goal : to].join();
+        if (last || !legs.has(key)) legs.set(key, { points: [from, to], color: '#fff' });
+      });
+    stroke([...legs.values()], pen, 0.75, goal ? [7, 5] : [4, 3]);
+    stroke(marches.map(({ head }) => head), pen, 0.75, []);
     // долгий кадр не съедает разлёт целиком
     const step = Math.min(now - this.last, 34) / SPLIT;
     this.last = now;

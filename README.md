@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.14.2**
+**Version 2.14.3**
 
 **Play:** https://roman-conquest.pages.dev
 

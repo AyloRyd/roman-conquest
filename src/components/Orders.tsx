@@ -151,7 +151,7 @@ function Info({ game, viewer, waiting, onCountry }: { game: GameState; viewer: F
         <p className="route">
           Выступят <b>{men(marchSize(game, game.selected))}</b> Нажми, куда идти: <span className="attack">красная</span> — атака, <span className="move">зелёная</span> — переброска, серая — войны нет.
           {[...routes(game, game.selected, me(game)).keys()].some((id) => atWar(game, me(game), sideOf(game, id)) && crossing(game, game.selected!, id)) &&
-            ' Синяя полоса — десант, он займёт два хода: сначала выйдет в море, высадится на следующем.'}
+            ' Атака через море займёт два хода: сначала десант выйдет в море, высадится на следующем.'}
           {defeat(game)}
         </p>
       </LandCard>

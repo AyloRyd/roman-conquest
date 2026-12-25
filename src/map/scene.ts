@@ -19,8 +19,8 @@ export interface Op {
   crack?: boolean;
 }
 
-export const ATTACK = '#e0161e';
-export const MOVE = '#13a03b';
+const ATTACK = '#e0161e';
+const MOVE = '#13a03b';
 /** Объединения земель, например Рейнский союз: светлее самой империи. */
 const UNITED = '#6f93ea';
 /** Сосед, на которого нельзя напасть без войны. */
