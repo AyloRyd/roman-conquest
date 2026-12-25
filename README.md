@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.14.1**
+**Version 2.14.2**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -34,7 +34,7 @@ a tenth of it dies every turn, it attacks and defends a quarter weaker, and its 
 the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
 a six-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman. A neutral country that was conquered comes back to the map once an enemy of the conqueror retakes at least half of its provinces: it gets them back and grants the liberator the right of passage.
 Peace is made with the whole enemy alliance at once, or with one country. The talks are drawn on a map of both sides that zooms and drags: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back. An enemy that is not losing demands lands of yours, outlined in red; click one to refuse it. Another player can answer with terms of their own. A land can be lent to an allied power, recruits included.
-A tab in the top left corner of the map lists your wars: the troops of both sides and the share of land you have taken (green) or lost (red) since each war began. Peace is offered there too, even to a country you hold entirely: keep its lands or hand some back and it returns to the map.
+A button in the top left corner of the map lists your wars: the troops of both sides and the share of land you have taken (green) or lost (red) since each war began. Peace is offered there too, even to a country you hold entirely: keep its lands or hand some back and it returns to the map.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
 Any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows your friends and enemies, and a tap there picks a whole country instead of one province and repaints the map with that country's own friends and enemies.
 

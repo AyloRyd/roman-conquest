@@ -96,11 +96,15 @@ describe('большие края', () => {
 
   it('армии мелких немцев и итальянцев издалека не видны, а войска держав там видны', () => {
     const s = game();
+    // из держав там сначала только гарнизон прусских анклавов
+    expect(label(s, 'Германия')!.armies).toMatchObject([{ side: 'PRU', troops: s.regions.enk.troops }]);
+    s.regions.enk.troops = 0;
     expect(label(s, 'Германия')).toBeUndefined();
     expect(label(s, 'Италия')!.armies.map((a) => a.side)).toEqual(['R']);
     // Голландия — в том же краю, а Пруссия — отдельный
-    expect(GROUPS.find(({ name }) => name === 'Германия')!.lands).toEqual(expect.arrayContaining(['ned', 'han', 'bav', 'sax']));
+    expect(GROUPS.find(({ name }) => name === 'Германия')!.lands).toEqual(expect.arrayContaining(['ned', 'han', 'bav', 'sax', 'enk']));
     expect(GROUPS.find(({ name }) => name === 'Пруссия')!.lands).toContain('brb');
+    expect(GROUPS.find(({ name }) => name === 'Пруссия')!.lands).not.toContain('enk');
     s.guests = { bav: { R: 4 }, sax: { AUT: 6 } };
     // враги в одном краю: столбики по обе стороны черты, Роман западнее
     s.regions.bav.troops = 0;

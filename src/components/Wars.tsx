@@ -20,7 +20,7 @@ interface Props {
   dispatch: Dispatch<Action>;
 }
 
-/** Вкладка под шапкой и окно со всеми войнами: силы, занятые и потерянные земли, мир. */
+/** Островок в углу карты и окно со всеми войнами: силы, занятые и потерянные земли, мир. */
 export function Wars({ game, viewer, active, dispatch }: Props) {
   const [open, setOpen] = useState(false);
   const [talk, setTalk] = useState<Side | null>(null);

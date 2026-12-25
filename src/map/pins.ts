@@ -7,7 +7,13 @@ export interface Line {
   points: (readonly [number, number])[];
   /** Цвет похода; нет — обычный морской путь. */
   color?: string;
+  /** Десант: полоска толще обычной, тёмно-синяя по краям и голубая внутри. */
+  landing?: boolean;
 }
+
+/** Толщина стрелки похода. */
+const ORDER = 3.5;
+const LANDING = { edge: '#12296b', core: '#7cc4ff' };
 
 /** За столько мс метка края разлетается на провинции. */
 const SPLIT = 260;
@@ -108,7 +114,10 @@ export class Pins {
       }
     };
     stroke(routes, 2, 0.55, [6, 5]);
-    stroke(orders, 3.5, 0.9, []);
+    stroke(orders.filter((line) => !line.landing), ORDER, 0.9, []);
+    const landings = orders.filter((line) => line.landing).map(({ points }) => points);
+    stroke(landings.map((points) => ({ points, color: LANDING.edge })), ORDER * 1.2, 1, []);
+    stroke(landings.map((points) => ({ points, color: LANDING.core })), ORDER * 0.6, 1, []);
 
     const goal = far && !this.groups.empty ? 0 : 1;
     // долгий кадр не съедает разлёт целиком
