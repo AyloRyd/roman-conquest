@@ -83,6 +83,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, di
           <li><i style={{ background: STANCE.ally }} />союзники</li>
           <li><i style={{ background: STANCE.war }} />враги</li>
           <li><i style={{ background: STANCE.peace }} />мир</li>
+          <li><i style={{ background: STANCE.pass }} />право прохода</li>
         </ul>
       )}
       <div className={bare ? 'zoom bare' : 'zoom'}>

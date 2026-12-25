@@ -208,6 +208,8 @@ it('карта отношений смотрит глазами выбранно
   const fill = (as: Side, id: RegionId) => groundOps(s, as).findLast((op) => op.paths[0] === id && op.fill && op.fill !== 'hatch')!.fill;
   expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('R', id))).toEqual([STANCE.me, STANCE.war, STANCE.war, STANCE.peace]);
   expect((['fra', 'aut', 'rus', 'ott'] as const).map((id) => fill('AUT', id))).toEqual([STANCE.war, STANCE.me, STANCE.ally, STANCE.peace]);
+  // Ганновер пропускает австрийцев, но не французов
+  expect([fill('AUT', 'han'), fill('R', 'han')]).toEqual([STANCE.pass, STANCE.peace]);
 });
 
 it('у выбранной Франции остаётся граница между Пьемонтом и Миланом', () => {

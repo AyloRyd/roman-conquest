@@ -3,7 +3,7 @@ import { Flag } from './Flag';
 import { BALANCE, FACTIONS, REGIONS } from '../game/data';
 import { assault, crossing, landingReady, marchSize, me } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { defence, allied, canPass, concessions, type Deed, forbidden, landsOf, lendBar, livingSides, occupied, relation, sideName, sideOf, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
+import { defence, canPass, concessions, type Deed, forbidden, landsOf, lendBar, livingSides, occupied, relation, sideName, sideOf, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -256,8 +256,10 @@ export function Offers({ offers, names, onAnswer }: { offers: Offer[]; names: Pa
 }
 
 /** Цвета режима «Дипломатия»: кто кому кто. Смотрим глазами любой страны, не только своей. */
-export const STANCE = { me: '#3d68d8', ally: '#43a06a', war: '#d0464d', peace: '#b3aea3' };
+export const STANCE = { me: '#3d68d8', ally: '#43a06a', war: '#d0464d', peace: '#b3aea3', pass: '#7f7a70' };
 export const stance = (game: GameState, viewer: Side, id: RegionId): keyof typeof STANCE => {
   const side = sideOf(game, id);
-  return side === viewer ? 'me' : allied(game, viewer, side) ? 'ally' : (relation(game, viewer, side) as 'war' | 'peace');
+  const now = relation(game, viewer, side);
+  // мир с правом прохода темнее обычного: сюда можно вести войска
+  return side === viewer ? 'me' : now === 'peace' && canPass(game, viewer, side) ? 'pass' : now;
 };
