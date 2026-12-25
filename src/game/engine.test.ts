@@ -73,13 +73,16 @@ describe('правила', () => {
     s = play(s, { type: 'mode', mode: 'march' }, { type: 'cycleAmount' }, tap('fra'), tap('nmd'));
     expect([s.regions.fra.troops, s.regions.nmd.troops]).toEqual([5, 6]);
     expect(canMarch(s, 'fra')).toBe(true);
-    // в Нормандию пришли войска: до следующего хода оттуда не выйдет никто, даже новые рекруты
+    // из Нормандии может уйти один отряд, который там стоял, и новые рекруты, а пятеро пришедших отдыхают
     s = play(s, { type: 'cycleAmount' });
+    expect(marchSize(s, 'nmd')).toBe(1);
     s.regions.nmd.troops += 5;
-    expect(canMarch(s, 'nmd')).toBe(false);
+    expect(marchSize(s, 'nmd')).toBe(6);
+    const left = play(s, tap('nmd'), tap('pic'));
+    expect([left.regions.nmd.troops, canMarch(left, 'nmd')]).toEqual([5, false]);
     s = play(s, tap('fra'), tap('pic'));
     expect(s.regions.fra.troops).toBe(0);
-    expect(canMarch(s, 'pic')).toBe(false);
+    expect(marchSize(s, 'pic')).toBe(newGame(1).regions.pic.troops); // гарнизон, но не пришедшие
     // на следующий ход все снова свободны
     expect(marchSize(play(s, { type: 'endTurn' }), 'nmd')).toBeGreaterThan(1);
   });
