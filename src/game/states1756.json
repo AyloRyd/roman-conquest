@@ -40,7 +40,7 @@
   "THU": {"name": "Тюрингия", "home": "NEU", "parts": ["thu"]},
   "MEC": {"name": "Мекленбург", "home": "NEU", "parts": ["mec"]},
   "SAR": {"name": "Сардинское королевство", "home": "NEU", "parts": ["pie", "svy", "nic", "sar"]},
-  "VEN": {"name": "Венецианская республика", "home": "NEU", "parts": ["ven", "bgm", "dlm"]},
+  "VEN": {"name": "Венецианская республика", "home": "NEU", "parts": ["ven", "bgm", "ist", "dlm"]},
   "GEN": {"name": "Генуэзская республика", "home": "NEU", "parts": ["gen", "cor"]},
   "PRM": {"name": "Парма и Модена", "home": "NEU", "parts": ["prm"]},
   "GDT": {"name": "Великое герцогство Тосканское", "home": "NEU", "parts": ["flo", "pis", "sie"]},

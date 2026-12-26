@@ -119,6 +119,11 @@ def moves(folder):
     move('ita', 'prm', box(10.8, 44.05, 11.0, 44.27))  # Milan beyond Modena
     move('wes', 'old', box(7.9, 52.36, 8.4, 52.66))  # Vechta, Oldenburg's since 1803
     move('sco', 'abe', box(-3.8, 56.02, -3.3, 56.1))  # the north shore of the Forth
+    # ---------- the Adriatic ----------
+    # the island of Pag whole
+    move('dlm', 'ill', box(15.0, 44.305, 15.27, 44.45))
+    # Istria, Venetian until 1797, behind the ridge of Ucka
+    move('ill', 'ist', area(line([(14.2, 45.62), (14.23, 45.52), (14.24, 45.45), (14.28, 45.4), (14.31, 45.345), (14.28, 45.2)], 33, 0.05), [(14.2, 44.95), (14.2, 44.6), (13.2, 44.6), (13.2, 45.8), (14.0, 45.8)]))
     return out
 
 

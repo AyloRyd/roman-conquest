@@ -197,7 +197,8 @@ const ROWS: Row[] = [
   ['ban', 'Банат и Бачка', 0.25, 'AUT', 1, [581, 611]],
   ['svk', 'Словакия', 1, 'AUT', 0, [558, 538]],
   ['tra', 'Трансильвания', 1, 'AUT', 0, [634, 590]],
-  ['ill', 'Иллирия', 0.25, 'AUT', 1, [483, 628]],
+  ['ist', 'Истрия', 0.125, 'AUT', 0, [468, 619]],
+  ['ill', 'Иллирия', 0.125, 'AUT', 1, [491, 632]],
   ['dlm', 'Далмация', 0.25, 'AUT', 0, [506, 654]],
   ['cro', 'Хорватия', 0.25, 'AUT', 0, [510, 609]],
   ['slv', 'Словения', 0.25, 'AUT', 0, [481, 603]],
@@ -329,7 +330,7 @@ export const POPULATION: Record<RegionId, number> = {
   wes: 500, old: 100, brw: 200, hes: 400, hdm: 300, thu: 1_000, bad: 800, fbg: 200, wur: 700, osw: 500, han: 500, brm: 400, mec: 400, bav: 1_000, aug: 600, obp: 600, frk: 1_100, sax: 750, lpz: 750, luz: 500, swi: 500, grb: 250, gva: 200, bsl: 300, zur: 450,
   ita: 1_400, bgm: 600, prm: 700, bol: 900, ven: 2_000, flo: 450, pis: 350, sie: 300, rom: 1_050, anc: 950, nap: 3_000, apu: 1_000, cal: 900, sic: 1_600,
   den: 350, jut: 370, grl: 10, sch: 120, hol: 150, nor: 250, opl: 200, ber: 250, tro: 120, nno: 80, ice: 50, swe: 500, got: 450, sma: 450, skn: 200, spo: 100, sve: 350, jmt: 180, nrl: 40, nbt: 30, fin: 200, tav: 120, hel: 130, sav: 230, vas: 110, oul: 50, lap: 10,
-  pru: 500, brb: 550, nmk: 350, enk: 350, ans: 350, pom: 250, klb: 250, sil: 1_150, usl: 750, glz: 100, wpr: 700, epr: 350, erm: 100, gum: 280, obl: 170, ppl: 350, plo: 250, kal: 400, poz: 900, bia: 600, mlt: 100, aut: 400, oen: 1_580, inn: 120, sty: 1_500, tir: 700, slz: 200, boh: 2_700, prg: 300, mor: 1_600, hun: 1_000, zad: 1_500, zat: 1_200, uzh: 250, ban: 900, svk: 1_950, tra: 1_700, ill: 150, dlm: 250, cro: 550, slv: 550, apo: 700, lub: 450, sdl: 350, apl: 1_200, ega: 850, ter: 500, sta: 450, buk: 150, suc: 100,
+  pru: 500, brb: 550, nmk: 350, enk: 350, ans: 350, pom: 250, klb: 250, sil: 1_150, usl: 750, glz: 100, wpr: 700, epr: 350, erm: 100, gum: 280, obl: 170, ppl: 350, plo: 250, kal: 400, poz: 900, bia: 600, mlt: 100, aut: 400, oen: 1_580, inn: 120, sty: 1_500, tir: 700, slz: 200, boh: 2_700, prg: 300, mor: 1_600, hun: 1_000, zad: 1_500, zat: 1_200, uzh: 250, ban: 900, svk: 1_950, tra: 1_700, ill: 150, ist: 120, dlm: 250, cro: 550, slv: 550, apo: 700, lub: 450, sdl: 350, apl: 1_200, ega: 850, ter: 500, sta: 450, buk: 150, suc: 100,
   ost: 400, ltg: 150, kur: 400, est: 250, lit: 1_000, zmu: 800, bel: 600, grd: 450, pol: 250, vit: 500, mog: 700, ukr: 300, bct: 250, chk: 300, eli: 280, vln: 550, zhi: 350, pod: 550, vin: 450, lev: 800, chg: 400, sum: 300, slo: 350, bgd: 300, stb: 300, nov: 150, nik: 60, hrs: 50, kry: 200, ekt: 200, zap: 60, rus: 1_600, smo: 1_050, std: 450, yar: 750, vla: 650, tve: 1_000, krs: 1_500, tul: 1_300, tam: 700, vrn: 600, ryz: 900, spb: 250, ing: 450, psk: 700, nvg: 700, olo: 300, arh: 200, kol: 50, vlg: 550, vol: 1_200, vya: 1_000, niz: 1_400, srt: 1_500, sim: 800, ast: 400, don: 250, vgd: 150, kub: 60, stv: 80, kab: 80, dag: 80, gru: 300, ura: 1_600, orb: 1_200, sib: 1_200,
   gre: 300, sal: 250, att: 150, pel: 300, bul: 950, rum: 350, sof: 250, thr: 200, dob: 150, ser: 450, kos: 250, mac: 200, bos: 600, hrz: 200, alb: 400, mng: 100, wal: 600, olt: 400, mol: 450, bes: 300, ott: 800, brs: 900, izm: 1_200, ana: 700, krm: 700, trb: 600, arm: 800, diy: 800, mes: 500, mos: 400, bsr: 250, has: 150,
   egy: 2_000, meg: 700, ueg: 800, lib: 30, sin: 40, pal: 300, syr: 1_200, hej: 800,
@@ -426,7 +427,9 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['lan', 'prv'],
   ['lan', 'lyo'],
   ['prv', 'lyo'],
-  ['ven', 'ill'],
+  ['ven', 'ist'],
+  ['ist', 'ill'],
+  ['ist', 'slv'],
   ['boh', 'mor'],
   ['boh', 'sil'],
   ['ill', 'bos'],
@@ -1308,7 +1311,7 @@ export const BALANCE = {
   romanAiIncome: 1.6,
   romanAiAttacks: 3,
   romanAiChance: 0.35,
-  /** Играешь не за Романа: общей коалиции против тебя на старте нет, зато сами державы сильнее. */
+  /** Прибавка к рекрутам остальных держав компьютера в Европе. */
   foreignAiIncome: 1.05,
   /** Вероятность, что держава, которая с Романом в мире, вступит в очередную коалицию. */
   coalitionJoin: 0.5,
