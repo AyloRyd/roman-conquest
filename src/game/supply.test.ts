@@ -58,12 +58,12 @@ describe('снабжение', () => {
     expect(cut(s)).toEqual(['mor']);
   });
 
-  it('каждый ход гибнет десятая часть, хотя бы один отряд; пробился — потерь нет', () => {
+  it('каждый ход гибнет двадцатая часть, хотя бы один отряд; пробился — потерь нет', () => {
     const s = pocket(['fra', 'orl', 'mor', 'gre']);
     s.regions.gre.troops = 1;
     s.reserve = 0;
     const next = play(s, end);
-    expect(next.regions.mor.troops).toBe(18);
+    expect(next.regions.mor.troops).toBe(19);
     expect(next.regions.gre.troops).toBe(0);
     expect(next.regions.gre.owner).toBe('R');
     expect(next.regions.orl.troops).toBe(20);

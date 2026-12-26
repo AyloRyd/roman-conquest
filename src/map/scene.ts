@@ -1,6 +1,6 @@
 import { MAP } from '../assets/map';
-import { FACTIONS, occupied, REGION_IDS, STATES, UNIONS } from '../game/data';
-import { lands, me, party, routes, united as joined } from '../game/engine';
+import { FACTIONS, occupied, REGION_IDS, UNIONS } from '../game/data';
+import { lands, me, party, routes, scenario, united as joined } from '../game/engine';
 import { atWar, landsOf, sideOf, welcome } from '../game/diplomacy';
 import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
@@ -34,6 +34,8 @@ for (const id of REGION_IDS) OUTLINES[id] = MAP.reg[id].d;
 for (const [state, d] of Object.entries(MAP.inner)) OUTLINES['in:' + state] = d;
 for (const [union, d] of Object.entries(MAP.unions)) OUTLINES['un:' + union] = d;
 for (const [state, d] of Object.entries(MAP.states)) OUTLINES['st:' + state] = d;
+for (const [state, d] of Object.entries(MAP.inner7)) OUTLINES['in7:' + state] = d;
+for (const [state, d] of Object.entries(MAP.states7)) OUTLINES['st7:' + state] = d;
 
 /** Сюда можно привести войска миром: своя земля или земля союзника. */
 export const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || welcome(game, me(game), sideOf(game, id));
@@ -48,9 +50,17 @@ const pale = (color: string) => {
 const LAKES: Op = { paths: ['lakes'], fill: '#a9cbe0', stroke: '#4a3a1a', width: 0.8 };
 /** Пунктир между провинциями. */
 const dashes = (path: string): Op => ({ paths: [path], stroke: '#4a3a1a', alpha: 0.7, width: 1.1, dash: [4, 3] });
-const inner = (state: string) => dashes('in:' + state);
-/** Граница государства. */
-const border = (state: string): Op => ({ paths: ['st:' + state], stroke: INK, width: 2.2 });
+/** Границы эпохи: у 1756 года свои государства. */
+function borders(game: GameState) {
+  const seven = game.scenario === 'seven';
+  const tag = seven ? '7:' : ':';
+  return {
+    /** Государства, у которых внутри есть границы провинций. */
+    split: seven ? MAP.inner7 : MAP.inner,
+    inner: (state: string) => dashes('in' + tag + state),
+    border: (state: string): Op => ({ paths: ['st' + tag + state], stroke: INK, width: 2.2 }),
+  };
+}
 
 function brushes(game: GameState, diplomacy: Side | null) {
   const active = new Set(lands(game));
@@ -63,13 +73,14 @@ function brushes(game: GameState, diplomacy: Side | null) {
     return { paths: [id], fill, stroke: fill, width: 0.8, ...outline };
   };
   // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
-  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && occupied(id, game.regions[id].owner) ? [{ paths: [id], fill: 'hatch' }] : []);
+  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && occupied(id, game.regions[id].owner, game.scenario) ? [{ paths: [id], fill: 'hatch' }] : []);
   return { color, land, hatch };
 }
 
 /** Море, суша и земли со всеми границами. */
 export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
   const { color, land, hatch } = brushes(game, diplomacy);
+  const { split, inner, border } = borders(game);
   return [
     { paths: ['land'], fill: GROUND },
     // в контурах есть щели между соседями: вблизи тонкая граница их не закрывает, поэтому сначала красим их сами
@@ -80,8 +91,8 @@ export function groundOps(game: GameState, diplomacy: Side | null): Op[] {
     ...REGION_IDS.map((id) => land(id)),
     ...REGION_IDS.flatMap(hatch),
     // пунктир между провинциями: каждая граница один раз, поэтому штрихи не накладываются
-    ...Object.keys(MAP.inner).map(inner),
-    ...Object.keys(STATES).map(border),
+    ...Object.keys(split).map(inner),
+    ...Object.keys(scenario(game).states).map(border),
     // объединение — одна страна: общий контур, свой цвет, вместо прежних границ внутри — пунктир между провинциями
     ...game.unions.flatMap((union): Op[] => {
       const extra = (UNIONS[union].extra ?? []).filter((id) => joined(game, id));
@@ -122,10 +133,11 @@ export function litOps(game: GameState): Op[] {
 /** Выбранная страна: общий контур вокруг всех её земель. */
 export function countryOps(game: GameState, diplomacy: Side, side: Side): Op[] {
   const { land, hatch } = brushes(game, diplomacy);
+  const { split, inner, border } = borders(game);
   const own = landsOf(game, side);
-  const states = Object.keys(STATES).filter((state) => STATES[state].parts.some((id) => own.includes(id)));
+  const states = Object.entries(scenario(game).states).filter(([, { parts }]) => parts.some((id) => own.includes(id))).map(([state]) => state);
   return [
-    { paths: own, stroke: '#14204a', width: 10 }, ...own.map((id) => land(id)), ...own.flatMap(hatch), ...states.filter((state) => MAP.inner[state]).map(inner),
+    { paths: own, stroke: '#14204a', width: 10 }, ...own.map((id) => land(id)), ...own.flatMap(hatch), ...states.filter((state) => split[state]).map(inner),
     // заливка закрыла границы между занятыми государствами, например между Пьемонтом и Миланом
     ...states.map(border), LAKES,
   ];

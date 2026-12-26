@@ -227,7 +227,7 @@ export function handle(room: Room, id: string, msg: ClientMsg, online: Set<strin
     if (seat.id !== room.host) return 'Начинает хозяин комнаты';
     const taken = new Set(room.seats.map((s) => s.faction));
     const players = PLAYABLE[room.scenario].filter((f) => taken.has(f));
-    if (!taken.has('R')) return 'Кто-то должен играть за Романа';
+    if (PLAYABLE[room.scenario].includes('R') && !taken.has('R')) return 'Кто-то должен играть за Романа';
     if (players.length < 2) return 'Нужно хотя бы два игрока';
     return { ...room, game: newGame(seed, room.scenario, players) };
   }

@@ -1,26 +1,28 @@
-import { BALANCE as B, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_OF, STATES } from './data';
+import { BALANCE as B, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_IN, STATE_NAMES } from './data';
 import { men } from './men';
-import type { FactionId, GameState, OfferKind, RegionId, Relation, Side } from './types';
+import type { FactionId, GameState, OfferKind, RegionId, Relation, ScenarioId, Side } from './types';
 
 /* ---------- стороны ---------- */
 
 const isPower = (side: Side): side is FactionId => side in FACTIONS && side !== 'NEU';
 /** Ничья земля бывшей державы («~AUT»): сама держава может быть ещё жива, путать их нельзя. */
 const STRAY = '~';
-const NEUTRAL_SIDE = Object.fromEntries(REGION_IDS.map((id) => [id, isPower(STATE_OF[id]) ? STRAY + STATE_OF[id] : STATE_OF[id]])) as Record<RegionId, Side>;
+const neutralSides = (era: ScenarioId) => Object.fromEntries(REGION_IDS.map((id) => [id, isPower(STATE_IN[era][id]) ? STRAY + STATE_IN[era][id] : STATE_IN[era][id]])) as Record<RegionId, Side>;
+const NEUTRAL_SIDE: Record<ScenarioId, Record<RegionId, Side>> = { europe: neutralSides('europe'), seven: neutralSides('seven'), egypt: neutralSides('egypt') };
 
 /** Кому принадлежит земля: держава или отдельное малое государство. */
 export const sideOf = (s: GameState, id: RegionId): Side => {
   const { owner } = s.regions[id];
-  return owner === 'NEU' ? NEUTRAL_SIDE[id] : owner;
+  return owner === 'NEU' ? NEUTRAL_SIDE[s.scenario][id] : owner;
 };
 /** Законный хозяин земли. */
-export const lawful = (id: RegionId): Side => {
-  const { home } = STATES[STATE_OF[id]];
-  return home === 'NEU' ? STATE_OF[id] : home;
+export const lawful = (s: GameState, id: RegionId): Side => {
+  const state = STATE_IN[s.scenario][id];
+  const { home } = SCENARIOS[s.scenario].states[state];
+  return home === 'NEU' ? state : home;
 };
 export const sideName = (side: Side) =>
-  isPower(side) ? FACTIONS[side].name : side.startsWith(STRAY) ? `${STATES[side.slice(1)].name} (ничьи земли)` : STATES[side].name;
+  isPower(side) ? FACTIONS[side].name : side.startsWith(STRAY) ? `${STATE_NAMES[side.slice(1)]} (ничьи земли)` : STATE_NAMES[side];
 /** Как сторона записана в regions[].owner. */
 export const ownerOf = (side: Side): FactionId => (isPower(side) ? side : 'NEU');
 
@@ -152,13 +154,13 @@ const might = (s: GameState, camp: Camp, enemy: Camp) =>
 const fallenCapitals = (s: GameState, camp: Camp) => list(camp).filter((x) => CAPITALS[x as FactionId] && sideOf(s, CAPITALS[x as FactionId]!) !== x);
 
 /** Земли лагеря, которые заняла держава f: при мире их можно оставить себе или вернуть. */
-export const occupied = (s: GameState, f: Side, camp: Camp) => landsOf(s, f).filter((id) => list(camp).includes(lawful(id)));
+export const occupied = (s: GameState, f: Side, camp: Camp) => landsOf(s, f).filter((id) => list(camp).includes(lawful(s, id)));
 /** returned — сколько земель отдадут: ради этого мирятся охотнее. Альянс сдаётся, когда пала хотя бы половина его столиц. */
 export function peaceAnswer(s: GameState, ai: Camp, from: Side, returned = 0): Answer {
   const alone = list(ai).length === 1;
   const capitals = list(ai).filter((x) => CAPITALS[x as FactionId]).length;
   if (capitals && fallenCapitals(s, ai).length * 2 >= capitals) return { yes: true, why: alone ? 'столица потеряна' : 'столицы потеряны' };
-  const own = allLands(s).filter((id) => list(ai).includes(lawful(id)));
+  const own = allLands(s).filter((id) => list(ai).includes(lawful(s, id)));
   const lost = own.filter((id) => !list(ai).includes(sideOf(s, id))).length;
   if (own.length && lost / own.length >= B.peaceLostShare) return { yes: true, why: 'потеряно слишком много земель' };
   const [ours, theirs] = [might(s, ai, from), might(s, from, ai)];
@@ -199,11 +201,11 @@ export const validDemand = (s: GameState, camp: Camp, demand: RegionId[]) =>
 /** Отдать можно занятое у этой стороны и свои законные земли, кроме столицы. Последнюю землю отдать нельзя, а малые государства чужого не берут. */
 export const validGive = (s: GameState, from: Side, camp: Camp, give: RegionId[]) =>
   new Set(give).size === give.length &&
-  give.every((id) => sideOf(s, id) === from && (list(camp).includes(lawful(id)) || (lawful(id) === from && id !== CAPITALS[from as FactionId] && list(camp).some(isPower)))) &&
+  give.every((id) => sideOf(s, id) === from && (list(camp).includes(lawful(s, id)) || (lawful(s, id) === from && id !== CAPITALS[from as FactionId] && list(camp).some(isPower)))) &&
   (!give.length || give.length < landsOf(s, from).length);
 /** Кому из альянса достанется отданная земля: законному хозяину, а если его там нет — соседней державе посильнее. */
 export function heir(s: GameState, camp: Camp, id: RegionId): Side {
-  if (list(camp).includes(lawful(id))) return lawful(id);
+  if (list(camp).includes(lawful(s, id))) return lawful(s, id);
   const powers = list(camp).filter(isPower).sort((a, b) => troopsOf(s, b) - troopsOf(s, a));
   return powers.find((x) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => sideOf(s, n) === x)) ?? powers[0] ?? list(camp)[0];
 }
@@ -230,7 +232,7 @@ export function termsAnswer(s: GameState, ai: Camp, from: Side, demand: RegionId
   }
   if (rest.length) return { yes: false, why: `«${REGIONS[rest[0]].name}» далеко от ваших границ` };
   // чужое законное возвращают без торга
-  const extra = demand.filter((id) => lawful(id) !== from).length;
+  const extra = demand.filter((id) => lawful(s, id) !== from).length;
   const limit = concessions(s, ai, from, give.length);
   if (extra > limit) return { yes: false, why: `это слишком много, согласны отдать земель: ${limit}` };
   return peace;
@@ -255,7 +257,7 @@ const commonEnemies = (s: GameState, ai: Side, from: Side) =>
     (x) =>
       x !== ai &&
       atWar(s, from, x) &&
-      (atWar(s, ai, x) || landsOf(s, x).some((id) => lawful(id) === ai) || (borders(s, ai, x) && troopsOf(s, x) > troopsOf(s, ai))),
+      (atWar(s, ai, x) || landsOf(s, x).some((id) => lawful(s, id) === ai) || (borders(s, ai, x) && troopsOf(s, x) > troopsOf(s, ai))),
   );
 
 export function allyAnswer(s: GameState, ai: Side, from: Side): Answer {
@@ -277,7 +279,7 @@ export function allyAnswer(s: GameState, ai: Side, from: Side): Answer {
 export function passageAnswer(s: GameState, ai: Side, from: Side): Answer {
   const friend = livingSides(s).find((x) => allied(s, x, ai) && atWar(s, x, from));
   if (friend) return { yes: false, why: `мы в союзе с вашим врагом (${sideName(friend)})` };
-  if (landsOf(s, from).some((id) => lawful(id) === ai)) return { yes: false, why: 'вы держите наши земли' };
+  if (landsOf(s, from).some((id) => lawful(s, id) === ai)) return { yes: false, why: 'вы держите наши земли' };
   const [ours, theirs] = [troopsOf(s, ai), troopsOf(s, from)];
   if (theirs < ours) return { yes: false, why: `ваша армия слабее нашей (у вас ${men(theirs)} солдат, у нас ${men(ours)})` };
   return { yes: true, why: 'ссориться с вами не хотят' };
@@ -290,7 +292,7 @@ export const KIND: Record<OfferKind, string> = { peace: 'мир', ally: 'сою�
 export const refusalKey = (kind: OfferKind, from: Side, to: Side) => `${kind}:${from}>${to}`;
 
 /** Страна занята целиком, но война с ней не кончена: с ней можно заключить мир и оставить земли себе или вернуть. */
-export const conquered = (s: GameState, f: Side, side: Side) => !landsOf(s, side).length && atWar(s, f, side) && allLands(s).some((id) => lawful(id) === side);
+export const conquered = (s: GameState, f: Side, side: Side) => !landsOf(s, side).length && atWar(s, f, side) && allLands(s).some((id) => lawful(s, id) === side);
 
 /** Почему нельзя: null — можно. Проверяет и движок, и интерфейс. */
 export function forbidden(s: GameState, deed: Deed, f: Side, side: Side): string | null {

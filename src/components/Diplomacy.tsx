@@ -194,8 +194,8 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
         {!moving.length && !fallen && <p>Каждый останется при том, что держит сейчас.</p>}
         {fallen && line('Останется у тебя', occupied(game, viewer, side).filter((id) => !ours.includes(id)))}
         {line(foes.length > 1 ? 'Заберёшь у альянса' : 'Заберёшь', theirs)}
-        {line('Вернёшь занятое', ours.filter((id) => lawful(id) !== sideOf(game, id)))}
-        {line(camp.length > 1 ? 'Отдаст ваш альянс' : 'Отдашь своё', ours.filter((id) => lawful(id) === sideOf(game, id)))}
+        {line('Вернёшь занятое', ours.filter((id) => lawful(game, id) !== sideOf(game, id)))}
+        {line(camp.length > 1 ? 'Отдаст ваш альянс' : 'Отдашь своё', ours.filter((id) => lawful(game, id) === sideOf(game, id)))}
         {line('Ты отказываешься отдать', kept)}
         {!offer && (
           <p className="soft">

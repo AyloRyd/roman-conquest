@@ -78,7 +78,7 @@ describe('большие края', () => {
   const label = (s: ReturnType<typeof game>, name: string) => groupPosts(s).find((post) => post.name === name);
 
   it('каждая земля входит ровно в один край', () => {
-    expect(GROUPS.flatMap(({ lands }) => lands).sort()).toEqual([...REGION_IDS].sort());
+    for (const groups of Object.values(GROUPS)) expect(groups.flatMap(({ lands }) => lands).sort()).toEqual([...REGION_IDS].sort());
   });
 
   it('у каждой державы сумма по краям равна сумме по землям', () => {
@@ -102,9 +102,9 @@ describe('большие края', () => {
     expect(label(s, 'Германия')).toBeUndefined();
     expect(label(s, 'Италия')!.armies.map((a) => a.side)).toEqual(['R']);
     // Голландия — в том же краю, а Пруссия — отдельный
-    expect(GROUPS.find(({ name }) => name === 'Германия')!.lands).toEqual(expect.arrayContaining(['ned', 'han', 'bav', 'sax', 'enk']));
-    expect(GROUPS.find(({ name }) => name === 'Пруссия')!.lands).toContain('brb');
-    expect(GROUPS.find(({ name }) => name === 'Пруссия')!.lands).not.toContain('enk');
+    expect(GROUPS.europe.find(({ name }) => name === 'Германия')!.lands).toEqual(expect.arrayContaining(['ned', 'han', 'bav', 'sax', 'enk']));
+    expect(GROUPS.europe.find(({ name }) => name === 'Пруссия')!.lands).toContain('brb');
+    expect(GROUPS.europe.find(({ name }) => name === 'Пруссия')!.lands).not.toContain('enk');
     s.guests = { bav: { R: 4 }, sax: { AUT: 6 } };
     // враги в одном краю: столбики по обе стороны черты, Роман западнее
     s.regions.bav.troops = 0;

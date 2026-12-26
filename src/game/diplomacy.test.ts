@@ -19,7 +19,7 @@ const texts = (s: GameState) => s.log.map((l) => l.text).join('\n');
 
 describe('старт 1803 года', () => {
   it('Аугсбург у Линдау отделяет Австрию от Бадена и Швабии и выходит к Швейцарии', () => {
-    expect(NEIGHBORS.aug).toEqual(expect.arrayContaining(['zur', 'bad', 'osw', 'tir']));
+    expect(NEIGHBORS.aug).toEqual(expect.arrayContaining(['zur', 'fbg', 'osw', 'tir']));
     for (const id of NEIGHBORS.bad.concat(NEIGHBORS.osw)) expect(sideOf(newGame(1), id), id).not.toBe('AUT');
   });
 
@@ -182,7 +182,8 @@ describe('мир и перемирие', () => {
     s.regions.orl = { owner: 'RUS', troops: 0 };
     setRelation(s, 'RUS', 'AUT', 'ally');
     setRelation(s, 'R', 'RUS', 'war');
-    expect(recruitsOf(s, 'RUS')).toBeGreaterThan(draftCap('orl'));
+    s.carry = { RUS: 20 }; // людей больше, чем даст одна земля
+    expect(recruitsOf(s, 'RUS') + 20).toBeGreaterThan(draftCap('orl'));
     expect(play(s, { type: 'endTurn' }).regions.orl.troops).toBe(draftCap('orl'));
   });
 
@@ -536,7 +537,7 @@ describe('право прохода', () => {
     setRelation(s, 'RUS', 'R', 'war');
     give(s, 'R', ['zat'], 1);
     s.regions.pod.troops = 90;
-    for (let i = 0; i < 8 && s.regions.zat.owner === 'R'; i++) s = play(s, { type: 'endTurn' });
+    for (let i = 0; i < 16 && s.regions.zat.owner === 'R'; i++) s = play(s, { type: 'endTurn' });
     expect(s.regions.zat.owner).toBe('AUT');
   });
 
@@ -553,7 +554,7 @@ describe('право прохода', () => {
 describe('общая атака', () => {
   const ready = () => {
     const s = newGame(1);
-    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
+    for (const id of ['gva', 'svy', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
     s.regions.swi.troops = 20;
     s.regions.pfz.troops = 0; // достала бы через союзный Баден
     setRelation(s, 'R', 'SWI', 'war');
@@ -562,12 +563,12 @@ describe('общая атака', () => {
 
   it('вместе берут землю, которую по одному не взять', () => {
     const s = ready();
-    expect(assault(s)?.from.sort()).toEqual(['dau', 'frc', 'gva', 'pie']);
+    expect(assault(s)?.from.sort()).toEqual(['frc', 'gva', 'pie', 'svy']);
     expect(march(ready(), 'gva', 'swi').regions.swi.owner).toBe('NEU');
     const after = play(s, { type: 'assault' });
     expect(after.regions.swi.owner).toBe('R');
     expect(after.regions.swi.troops).toBeLessThanOrEqual(40);
-    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) expect(after.regions[id].troops).toBe(0);
+    for (const id of ['gva', 'svy', 'frc', 'pie'] as RegionId[]) expect(after.regions[id].troops).toBe(0);
     expect(marchSize(after, 'swi')).toBe(0);
   });
 
@@ -576,7 +577,7 @@ describe('общая атака', () => {
     expect(assault(s)?.from).not.toContain('pie');
     expect(play(s, { type: 'assault' }).regions.pie.troops).toBe(11);
     expect(assault(play(s, tap('swi')))?.from).toContain('pie');
-    for (const region of ['gva', 'dau', 'frc'] as RegionId[]) s = play(s, { type: 'aside', region });
+    for (const region of ['gva', 'svy', 'frc'] as RegionId[]) s = play(s, { type: 'aside', region });
     expect(play(s, { type: 'assault' }).regions).toEqual(s.regions);
   });
 
@@ -599,7 +600,7 @@ describe('общая атака', () => {
     const s = ready();
     s.regions.swi.troops = 500;
     const after = play(s, { type: 'assault' });
-    const home = (['gva', 'dau', 'frc', 'pie'] as RegionId[]).map((id) => after.regions[id].troops);
+    const home = (['gva', 'svy', 'frc', 'pie'] as RegionId[]).map((id) => after.regions[id].troops);
     // отошли: из 44 отрядов уцелела половина
     expect(home.reduce((a, b) => a + b)).toBe(44 * BALANCE.attackSaved);
     expect(Math.max(...home) - Math.min(...home)).toBeLessThanOrEqual(1);
@@ -647,9 +648,9 @@ describe('армия в земле союзника', () => {
     const duel = (withHelp: boolean) => {
       let s = newGame(1, 'europe', ['R', 'AUT']);
       s.regions.bav.troops = 10;
-      s.regions.oen.troops = 31;
+      s.regions.inn.troops = 31;
       if (withHelp) s.guests = { bav: { R: 40 } };
-      s = play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('oen'), tap('bav'));
+      s = play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('inn'), tap('bav'));
       return s;
     };
     expect(duel(false).regions.bav.owner).toBe('AUT');
@@ -664,8 +665,8 @@ describe('армия в земле союзника', () => {
     const fight = (guests: GameState['guests']) => {
       const s = newGame(1, 'europe', ['R', 'AUT']);
       s.guests = guests;
-      s.regions.oen.troops = 200;
-      return play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('oen'), tap('bav'));
+      s.regions.inn.troops = 200;
+      return play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('inn'), tap('bav'));
     };
     const s = fight({ bav: { R: 5 } });
     expect([s.regions.bav.owner, s.guests]).toEqual(['AUT', {}]);
@@ -676,12 +677,12 @@ describe('армия в земле союзника', () => {
   it('из гостей можно атаковать всеми, вернуться домой и ударить вместе', () => {
     let s = helped();
     Object.assign(s, { arrived: [], tired: {} }); // как в начале следующего хода
-    s.regions.oen = { owner: 'AUT', troops: 1 };
-    const won = march(s, 'bav', 'oen');
-    expect([won.regions.oen.owner, won.regions.bav.troops, won.guests]).toEqual(['R', 10, {}]);
+    s.regions.inn = { owner: 'AUT', troops: 1 };
+    const won = march(s, 'bav', 'inn');
+    expect([won.regions.inn.owner, won.regions.bav.troops, won.guests]).toEqual(['R', 10, {}]);
     const back = march(s, 'bav', 'tir');
     expect([back.guests, back.regions.tir.troops]).toEqual([{}, s.regions.tir.troops + 40]);
-    s = play(s, { type: 'mode', mode: 'march' }, tap('oen'));
+    s = play(s, { type: 'mode', mode: 'march' }, tap('inn'));
     expect(assault(s)?.from).toContain('bav');
   });
 
@@ -696,8 +697,8 @@ describe('армия в земле союзника', () => {
     let s = newGame(1, 'europe', ['R', 'AUT']);
     s.guests = { bav: { R: 40 } };
     setRelation(s, 'R', 'AUT', 'peace');
-    s.regions.oen.troops = 60;
-    s = play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('oen'), tap('bav'));
+    s.regions.inn.troops = 60;
+    s = play(s, { type: 'endTurn' }, { type: 'mode', mode: 'march' }, tap('inn'), tap('bav'));
     expect(s.regions.bav.owner).toBe('AUT');
     expect(s.guests).toEqual({});
     expect(s.regions.fra.troops).toBeGreaterThanOrEqual(46);
@@ -727,7 +728,7 @@ describe('армия в земле союзника', () => {
         if (f === 'R') continue;
         // земли за ход могли добавиться, а коалиция раз в несколько ходов даёт подкрепления
         const extra = was.turn % BALANCE.coalitionEvery ? 0 : 3 * BALANCE.coalitionTroops;
-        expect(troopsOf(s, f), `${f}, ход ${was.turn}`).toBeLessThanOrEqual(troopsOf(was, f) + Math.max(recruitsOf(was, f), recruitsOf(s, f)) + extra);
+        expect(troopsOf(s, f), `${f}, ход ${was.turn}`).toBeLessThanOrEqual(troopsOf(was, f) + Math.ceil(Math.max(recruitsOf(was, f), recruitsOf(s, f))) + extra);
       }
       for (const id of REGION_IDS) {
         expect(s.regions[id].troops, id).toBeGreaterThanOrEqual(0);
@@ -811,19 +812,19 @@ describe('мир с возвратом занятого', () => {
 describe('поход из нескольких провинций', () => {
   const ready = () => {
     const s = newGame(1);
-    for (const id of ['gva', 'dau', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
+    for (const id of ['gva', 'svy', 'frc', 'pie'] as RegionId[]) s.regions[id] = { owner: 'R', troops: 11 };
     s.regions.swi.troops = 20;
     setRelation(s, 'R', 'SWI', 'war');
     return play(s, { type: 'mode', mode: 'march' }, { type: 'party' });
   };
 
   it('отмечаешь свои земли, нажимаешь вражескую — бьют только отмеченные, вместе', () => {
-    const s = play(ready(), tap('gva'), tap('dau'), tap('pie'), tap('frc'), tap('pie'));
-    expect(party(s).from).toEqual(['gva', 'dau', 'frc']);
+    const s = play(ready(), tap('gva'), tap('svy'), tap('pie'), tap('frc'), tap('pie'));
+    expect(party(s).from).toEqual(['gva', 'svy', 'frc']);
     expect(party(s).goals).toContain('swi');
     const after = play(s, tap('swi'));
     expect(after.regions.swi.owner).toBe('R');
-    expect(['gva', 'dau', 'frc', 'pie'].map((id) => after.regions[id as RegionId].troops)).toEqual([0, 0, 0, 11]);
+    expect(['gva', 'svy', 'frc', 'pie'].map((id) => after.regions[id as RegionId].troops)).toEqual([0, 0, 0, 11]);
     expect(after.party).toEqual([]);
   });
 

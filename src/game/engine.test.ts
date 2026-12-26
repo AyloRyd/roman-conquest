@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, CAPITALS, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
 import { setRelation, troopsOf } from './diplomacy';
-import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, neighbors, newGame, ownedBy, reduce, united, year, levies } from './engine';
+import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, month, neighbors, newGame, ownedBy, reduce, united, year, levies } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
+/** Какая доля рекрутов приходит за месяц. */
+const PACE = SCENARIOS.europe.pace;
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);
 const tap = (region: RegionId): Action => ({ type: 'tap', region });
 const recruit = (region: RegionId): Action => ({ type: 'recruit', region });
@@ -13,18 +15,18 @@ const recruit = (region: RegionId): Action => ({ type: 'recruit', region });
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R')).toEqual(['fra', 'orl', 'lim', 'nmd', 'pic', 'loi', 'poi', 'lan', 'tls', 'rou', 'rge', 'prv', 'cor', 'lyo', 'dau', 'bre', 'gui', 'gsc', 'blg', 'lux', 'rhl', 'pfz', 'als', 'lor', 'shm', 'bur', 'frc', 'pie', 'gen', 'ita', 'bol']);
+    expect(ownedBy(s, 'R').sort()).toEqual([...STATES.FRA.parts, 'ita', 'bgm', 'prm', 'bol'].sort());
     expect(s.reserve).toBe(Math.floor(income(s)));
   });
 
   it('неполный отряд рекрутов не пропадает: он ждёт следующего хода', () => {
     let s = newGame(1);
-    expect(income(s) % 1).toBe(0.5);
-    expect(s.carry?.R).toBe(0.5);
-    const full = income(s) + s.carry!.R!;
+    const part = income(s) % 1;
+    expect(part).toBeGreaterThan(0);
+    expect(s.carry?.R).toBe(part);
     s = play(s, { type: 'endTurn' });
-    expect(income(s) + 0.5).toBe(full);
-    expect(s.carry?.R).toBe(0);
+    expect(s.reserve).toBe(Math.floor(income(s) + part));
+    expect(s.carry?.R).toBe((income(s) + part) % 1);
   });
 
   it('не меняет старое состояние и воспроизводится по зерну', () => {
@@ -119,14 +121,14 @@ describe('правила', () => {
 
   it('ползунок для нескольких армий делит число по их размеру', () => {
     let s = newGame(1);
-    s.regions.dau.troops = 12;
+    s.regions.svy.troops = 12;
     s.regions.pie.troops = 6;
-    s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('dau'), tap('pie'), { type: 'amount', amount: 9 });
-    expect([marchSize(s, 'dau'), marchSize(s, 'pie')]).toEqual([6, 3]);
+    s = play(s, { type: 'mode', mode: 'march' }, { type: 'party' }, tap('svy'), tap('pie'), { type: 'amount', amount: 9 });
+    expect([marchSize(s, 'svy'), marchSize(s, 'pie')]).toEqual([6, 3]);
     setRelation(s, 'R', 'SWI', 'war');
     s.regions.swi.troops = 0; // боя нет: видно, сколько вышло из каждой земли
     const after = play(s, tap('swi'));
-    expect((['dau', 'pie', 'swi'] as const).map((id) => after.regions[id].troops)).toEqual([6, 3, 9]);
+    expect((['svy', 'pie', 'swi'] as const).map((id) => after.regions[id].troops)).toEqual([6, 3, 9]);
   });
 
   it('за ход провинция даёт рекрутов по населению', () => {
@@ -179,7 +181,7 @@ describe('правила', () => {
     const after = play(s, { type: 'mode', mode: 'march' }, tap('plo'), tap('bia'));
     expect(after.regions.bia.owner).toBe('R');
     expect(after.unions).toEqual(['warsaw']);
-    expect(income(after)).toBe(before + REGIONS.bia.income + UNIONS.warsaw.bonus);
+    expect(income(after)).toBeCloseTo(before + (REGIONS.bia.income + UNIONS.warsaw.bonus) * PACE, 0);
     // австрийская Польша не обязательна, но занятая входит в союз
     expect(united(after, 'ppl')).toBe(true);
     expect(united(after, 'apo')).toBe(false);
@@ -200,14 +202,14 @@ describe('правила', () => {
   const almostRhine = () => {
     const s = newGame(1);
     for (const id of UNIONS.rhine.parts) if (!['bav', 'wur', 'bad'].includes(id)) s.regions[id] = { owner: 'R', troops: 5 };
-    s.regions.thu.troops = 90;
+    s.regions.lpz.troops = 90;
     s.regions.sax = { owner: 'NEU', troops: 1 };
     setRelation(s, 'R', 'SAX', 'war');
     return s;
   };
 
   it('в Рейнский союз входят и земли союзников; разрыв союза его распускает', () => {
-    const s = play(almostRhine(), { type: 'mode', mode: 'march' }, tap('thu'), tap('sax'));
+    const s = play(almostRhine(), { type: 'mode', mode: 'march' }, tap('lpz'), tap('sax'));
     expect(s.unions).toEqual(['rhine']);
     // анклавы и Шведская Померания чужие — союз есть и без них, а занятые входят в него
     for (const id of ['enk', 'spo'] as const) {
@@ -221,7 +223,7 @@ describe('правила', () => {
     const broken = play(s, { type: 'break', side: 'BAV' });
     expect(broken.unions).toEqual([]);
     // вместе с союзом пропадают и рекруты с земель малых союзников
-    expect(income(broken)).toBe(income(s) - UNIONS.rhine.bonus - levies(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, 0));
+    expect(income(broken)).toBeCloseTo(income(s) - (UNIONS.rhine.bonus + levies(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, 0)) * PACE, 0);
   });
 
   it('в землях малых союзников по Рейнскому союзу набирают войска, и рекруты с них идут Роману', () => {
@@ -229,11 +231,11 @@ describe('правила', () => {
     // союза ещё нет: в Баварии набирать нельзя
     const early = play(almostRhine(), tap('bav'), { type: 'recruit', region: 'bav' });
     expect(early.guests.bav).toBeUndefined();
-    const s = play(before, tap('thu'), tap('sax'));
+    const s = play(before, tap('lpz'), tap('sax'));
     expect(levies(s, 'R').sort()).toEqual(['bad', 'bav', 'wur']);
     const alone = income({ ...s, relations: {} });
     const gain = levies(s, 'R').reduce((sum, id) => sum + REGIONS[id].income, 0);
-    expect(income(s) - alone).toBeCloseTo(gain, 5);
+    expect(income(s) - alone).toBeCloseTo(gain * PACE, 0);
     s.reserve = 5;
     const after = play(s, { type: 'mode', mode: 'deploy' }, { type: 'amount', amount: 1 }, tap('bav'), { type: 'recruit', region: 'bav' });
     expect(after.guests.bav).toEqual({ R: 1 });
@@ -297,7 +299,7 @@ describe('Египетский поход', () => {
     const s = newGame(1, 'egypt');
     expect(ownedBy(s, 'R')).toEqual(['prv']);
     expect(neighbors(s, 'prv')).toEqual(['egy']);
-    expect(income(s)).toBe(BALANCE.egyptBase + BALANCE.egyptConvoy);
+    expect(income(s)).toBeCloseTo((BALANCE.egyptBase + BALANCE.egyptConvoy) * SCENARIOS.egypt.pace, 0);
     expect(s.dialog).toBe('intro');
   });
 
@@ -316,7 +318,7 @@ describe('Египетский поход', () => {
     s = play(s, { type: 'closeDialog' }, { type: 'endTurn' });
     expect(fleetLost(s)).toBe(true);
     expect(neighbors(s, 'prv')).toEqual([]);
-    expect(income(s)).toBe(BALANCE.egyptBase + REGIONS.egy.income);
+    expect(income(s)).toBeCloseTo((BALANCE.egyptBase + REGIONS.egy.income) * SCENARIOS.egypt.pace, 0);
   });
 
   it('неудачный штурм Акры открывает сцену про осаду', () => {
@@ -434,9 +436,11 @@ describe('мелочи интерфейса', () => {
     expect([after.selected, after.viewed]).toEqual([null, null]);
   });
 
-  it('год идёт раз в четыре хода', () => {
+  it('ход — месяц, год сменяется в январе', () => {
     expect(year(newGame(1))).toBe(1803);
-    expect(year({ ...newGame(1), turn: 5 })).toBe(1804);
+    expect(month(newGame(1))).toBe('🌸 Март');
+    const at = (turn: number) => ({ ...newGame(1), turn });
+    expect([year(at(10)), month(at(10)), year(at(11)), month(at(11))]).toEqual([1803, '❄️ Декабрь', 1804, '❄️ Январь']);
     expect(year(newGame(1, 'egypt'))).toBe(1798);
   });
 });
@@ -532,6 +536,14 @@ describe('провинции и государства', () => {
     expect(NEIGHBORS.gbr).not.toContain('fra');
   });
 
+  it('сохранение тех времён, когда ход был сезоном: дата прежняя, в Египте прежний остаток ходов', () => {
+    const old = (s: GameState, turn: number): GameState => ({ ...s, turn, rev: 1, truces: { 'AUT|R': turn + 2 }, landings: [] });
+    const europe = migrate(old(newGame(1), 6)); // лето 1804-го
+    expect([year(europe), month(europe), europe.truces['AUT|R']]).toEqual([1804, '☀️ Июнь', 22]);
+    expect(migrate(europe).turn).toBe(europe.turn);
+    expect(SCENARIOS.egypt.turns! - migrate(old(newGame(1, 'egypt'), 5)).turn).toBe(14 - 5);
+  });
+
   it('Британия одной землёй из старой партии делится на четыре', () => {
     const old = structuredClone(newGame(1));
     old.regions.gbr = { owner: 'R', troops: 20 };
@@ -547,7 +559,7 @@ describe('провинции и государства', () => {
     const { parts } = STATES.ESP;
     for (const id of parts) s.regions[id] = { owner: 'R', troops: 1 };
     const lands = parts.reduce((sum, id) => sum + REGIONS[id].income, 0);
-    expect(income(s)).toBe(before + lands + parts.length * BALANCE.stateBonus);
+    expect(income(s)).toBeCloseTo(before + (lands + parts.length * BALANCE.stateBonus) * PACE, 0);
   });
 
   it('занятая земля — у неё другой законный хозяин', () => {

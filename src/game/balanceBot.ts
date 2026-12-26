@@ -1,7 +1,7 @@
 
 import { NEIGHBORS, REGION_IDS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
-import { apply, assault, canMarch, crossing, draftRoom, marchSize, newGame, ownedBy, routes } from './engine';
+import { apply, assault, canMarch, crossing, isWinter, draftRoom, marchSize, newGame, ownedBy, routes } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
 // только для проверки баланса (balance.test.js), в саму игру не попадает
@@ -63,7 +63,7 @@ export function botGame(seed: number) {
     act({ type: 'break', side: friend });
     act({ type: 'declare', side: friend });
   };
-  for (let turn = 0; turn < 140 && !s.over; turn++) {
+  for (let turn = 0; turn < 280 && !s.over; turn++) {
     findWar();
     // берег укрепили — десант домой, остальные высаживаются
     for (const l of (s.landings ?? []).filter((x) => x.owner === 'R')) if (!s.over) act({ type: l.troops > defence(s, l.to, 'R') * 1.1 + 1 ? 'land' : 'recall', landing: l.id });
@@ -89,7 +89,7 @@ export function botGame(seed: number) {
       if (s.over || !canMarch(s, id)) continue;
       // из одной земли — в несколько сторон: половиной, если её хватает, иначе всеми (Париж — только половиной)
       for (let tries = 0; tries < 6 && !s.over && canMarch(s, id); tries++) {
-        const target = foes(id).find((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
+        const target = foes(id).find((n) => !WINTER_LANDS.includes(n) || !isWinter(s));
         if (!target) break;
         const enough = () => marchSize(s, id) > defence(s, target, 'R') * 1.1 + 1;
         if (s.share !== 'half') act({ type: 'cycleAmount' });
@@ -100,7 +100,7 @@ export function botGame(seed: number) {
       }
     }
     // кого не взять из одной земли — общим ударом из нескольких (Париж остаётся в стороне)
-    const hard = [...new Set(ownedBy(s, 'R').flatMap(foes))].filter((n) => !WINTER_LANDS.includes(n) || s.turn % 4 !== 0);
+    const hard = [...new Set(ownedBy(s, 'R').flatMap(foes))].filter((n) => !WINTER_LANDS.includes(n) || !isWinter(s));
     for (const target of hard) {
       if (s.over || s.regions[target].owner === 'R') continue;
       // сначала прикидываем, хватит ли сил, и только потом нажимаем

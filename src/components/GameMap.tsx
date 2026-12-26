@@ -98,7 +98,7 @@ export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, di
             <button aria-label="Вся карта" onClick={() => map.current?.fit()}>
               <Icon name="fit" />
             </button>
-            {game.scenario === 'europe' && (
+            {game.scenario !== 'egypt' && (
               <button className={diplo ? 'on' : undefined} aria-label="Дипломатия" title="Дипломатия: союзники и враги" aria-pressed={diplo} onClick={onToggleDiplo}>
                 <Icon name="flag" />
               </button>

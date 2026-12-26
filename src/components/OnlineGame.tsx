@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FACTIONS } from '../game/data';
 import { sideName } from '../game/diplomacy';
-import { me } from '../game/engine';
-import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from '../game/texts';
+import { me, turnsLeft } from '../game/engine';
+import { DIALOGS, MULTI_RULES, rulesOf } from '../game/texts';
 import type { Action, FactionId, GameState, RegionId } from '../game/types';
 import type { ClientMsg, PublicRoom, Status } from '../net/online';
 import { ChatBox } from './ChatBox';
@@ -145,14 +145,14 @@ export function OnlineGame({ room, you, personal, status, error, send, onLeave }
     const list = winners.map((f) => `${sideName(f)}${seatOf(f) ? ` (${seatOf(f)!.name})` : ''}`).join(', ');
     const base =
       winners.length > 1
-        ? { title: mine && winners.includes(mine) ? 'Победа союза! 🏆' : 'Победил союз', text: `Европа принадлежит союзу, ходов: ${game.turn}.\n\nПобедители: ${list}.` }
+        ? { title: mine && winners.includes(mine) ? 'Победа союза! 🏆' : 'Победил союз', text: `${game.scenario === 'seven' && turnsLeft(game) === 1 ? 'Мир подписан, своего добились несколько держав' : 'Европа принадлежит союзу'}, ходов: ${game.turn}.\n\nПобедители: ${list}.` }
         : w && w === mine
         ? w === 'R'
           ? DIALOGS.victory(game, null)
           : { title: 'Победа! 🏆', text: `${FACTIONS[w].name} побеждает, ходов: ${game.turn}. Европа запомнит это имя.` }
         : w
           ? { title: `Победа: ${FACTIONS[w].name}`, text: `Победил игрок ${seatOf(w)?.name ?? ''}, ходов: ${game.turn}.` }
-          : DIALOGS.defeat(game);
+          : game.dialog === 'treaty' ? DIALOGS.treaty(game, null, mine) : DIALOGS.defeat(game);
     modal = { ...base, button: 'В главное меню', onOk: onLeave };
   } else if (joining && !mine) modal = null;
   else if (intro) modal = { ...DIALOGS.intro(game, null, mine ?? 'R'), onOk: () => setIntro(false) };
@@ -199,7 +199,7 @@ export function OnlineGame({ room, you, personal, status, error, send, onLeave }
           title={`Комната ${room.code}`}
           sections={[
             { title: 'Игра по сети', text: MULTI_RULES },
-            { title: 'Правила', text: game.scenario === 'egypt' ? EGYPT_RULES : RULES },
+            ...rulesOf(game.scenario),
           ]}
           button="Продолжить"
           onOk={() => setMenu(false)}

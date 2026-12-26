@@ -60,8 +60,8 @@ describe('столицы', () => {
     s.regions.boh.troops = 200;
     s.regions.wpr.troops = 101;
     const full = income(s, 'PRU');
-    s = play(s, { type: 'mode', mode: 'march' }, tap('boh'), tap('enk'));
-    expect(s.regions.enk.owner).toBe('AUT');
+    s = play(s, { type: 'mode', mode: 'march' }, tap('boh'), tap('glz'));
+    expect(s.regions.glz.owner).toBe('AUT');
     expect(s.regions.wpr.troops).toBe(101);
     s.regions.brb = { owner: 'AUT', troops: 150 };
     s.tired = {};

@@ -698,7 +698,7 @@ for k, polys in final.items():
 whole = {f['id']: shape(f['geometry']) for f in res}
 # the big provinces are cut into smaller ones, then the states are outlined
 fin = splits.split(whole, H)
-STATES = splits.states()
+STATES = splits.load_states()
 for st, info in STATES.items():
     missing = [x for x in info['parts'] if x not in fin]
     assert not missing, (st, missing)

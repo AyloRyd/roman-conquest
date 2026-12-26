@@ -33,7 +33,7 @@ export default {
 
     if (url.pathname === '/rooms' && request.method === 'POST') {
       const body = (await request.json().catch(() => ({}))) as { scenario?: string };
-      const scenario: ScenarioId = body.scenario === 'egypt' ? 'egypt' : 'europe';
+      const scenario: ScenarioId = body.scenario === 'egypt' || body.scenario === 'seven' ? body.scenario : 'europe';
       for (let i = 0; i < 5; i++) {
         const code = newCode(5);
         const room = env.ROOMS.get(env.ROOMS.idFromName(code));
