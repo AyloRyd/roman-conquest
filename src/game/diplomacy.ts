@@ -13,7 +13,7 @@ const NEUTRAL_SIDE: Record<ScenarioId, Record<RegionId, Side>> = { europe: neutr
 /** Кому принадлежит земля: держава или отдельное малое государство. */
 export const sideOf = (s: GameState, id: RegionId): Side => {
   const { owner } = s.regions[id];
-  return owner === 'NEU' ? NEUTRAL_SIDE[s.scenario][id] : owner;
+  return owner === 'NEU' ? (s.granted?.[id] ?? NEUTRAL_SIDE[s.scenario][id]) : owner;
 };
 /** Законный хозяин земли. */
 export const lawful = (s: GameState, id: RegionId): Side => {

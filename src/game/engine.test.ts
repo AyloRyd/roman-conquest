@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { MAP } from '../assets/map';
 import { BALANCE, CAPITALS, NEIGHBORS, occupied, POPULATION, REGION_IDS, REGIONS, SCENARIOS, STATES, UNIONS } from './data';
 import { setRelation, troopsOf } from './diplomacy';
-import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, month, neighbors, newGame, ownedBy, reduce, united, year, levies } from './engine';
+import { canMarch, draftCap, draftRoom, fleetLost, goalsTaken, income, join, joinBar, marchSize, me, migrate, month, neighbors, ownedBy, reduce, united, year, levies } from './engine';
+import { newGame } from './testing';
 import type { Action, GameState, RegionId } from './types';
 
 /** Какая доля рекрутов приходит за месяц. */

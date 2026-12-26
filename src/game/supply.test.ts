@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { NEIGHBORS, PLAYABLE, REGION_IDS, REGIONS } from './data';
 import { setRelation } from './diplomacy';
-import { draftCap, draftRoom, newGame, reduce } from './engine';
+import { draftCap, draftRoom, reduce } from './engine';
+import { newGame } from './testing';
 import { cutOff, refuge, resistance } from './supply';
 import type { Action, FactionId, GameState, RegionId } from './types';
 

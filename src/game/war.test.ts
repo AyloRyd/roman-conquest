@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { landsOf, relation, setRelation, troopsOf } from './diplomacy';
-import { newGame, reduce } from './engine';
+import { reduce } from './engine';
+import { newGame } from './testing';
 import type { Action, GameState, RegionId, Side } from './types';
 import { camps, warsOf } from './war';
 

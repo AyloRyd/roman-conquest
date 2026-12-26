@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, CAPITALS, PLAYABLE, REGION_IDS, SEATS, STATES } from './data';
 import { lendBar, relation, setRelation, termsAnswer, validDemand } from './diplomacy';
-import { capitalLost, coalitionTarget, income, marchSize, migrate, newGame, ownedBy, recruitsOf, reduce } from './engine';
+import { capitalLost, coalitionTarget, income, marchSize, migrate, ownedBy, recruitsOf, reduce } from './engine';
+import { newGame } from './testing';
 import { DIALOGS } from './texts';
 import type { Action, FactionId, GameState, RegionId } from './types';
 

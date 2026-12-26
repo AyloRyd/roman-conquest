@@ -1128,8 +1128,8 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
 
 /** Союзы: возьми все их земли — и они провозглашаются сами. Земли из extra не обязательны, но занятые входят в союз. В Рейнский союз земли союзников входят и без захвата. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
-  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'plo', 'kal', 'poz', 'bia'], extra: ['apo', 'lub', 'sdl'], bonus: 3 },
-  rhine: { name: 'Рейнский союз', parts: ['wes', 'old', 'brw', 'hes', 'hdm', 'thu', 'bad', 'fbg', 'wur', 'osw', 'han', 'brm', 'mec', 'bav', 'aug', 'obp', 'frk', 'sax', 'lpz', 'luz', 'tir', 'slz'], extra: ['enk', 'ans', 'spo'], withAllies: true, bonus: 7 },
+  warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'plo', 'kal', 'poz'], extra: ['bia', 'apo', 'lub', 'sdl'], bonus: 3 },
+  rhine: { name: 'Рейнский союз', parts: ['wes', 'old', 'brw', 'hes', 'hdm', 'thu', 'bad', 'fbg', 'wur', 'osw', 'han', 'brm', 'mec', 'bav', 'aug', 'obp', 'frk', 'sax', 'lpz', 'luz', 'tir'], extra: ['slz', 'enk', 'ans', 'spo'], withAllies: true, bonus: 7 },
   italy: { name: 'Королевство Италия', parts: ['ita', 'bgm', 'prm', 'bol', 'ven', 'flo', 'pis', 'sie', 'rom', 'anc'], bonus: 3 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
@@ -1201,7 +1201,8 @@ export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
     states: STATES,
     lands: REGION_IDS,
     goals: REGION_IDS,
-    ai: AI_FACTIONS,
+    // Бурбоны вернутся во Францию в 1814 году
+    ai: [...AI_FACTIONS, 'BOU'],
     land: LAND_EDGES,
     sea: SEA_EDGES,
     view: { x: 20, y: 80, w: 960, h: 960 },
@@ -1295,7 +1296,7 @@ export const BALANCE = {
   stateBonus: 0.5,
   /** Нейтральная земля получает +1 войско раз в столько ходов (земель много — растут медленно). */
   neutralEvery: 8,
-  /** …а в Семилетнюю войну — реже: Баден не должен вырасти сильнее Пруссии. */
+  /** …а в Семилетнюю войну и пока история идёт как в учебнике — реже: Баден не должен вырасти сильнее Пруссии. */
   sevenNeutralEvery: 40,
   coalitionTroops: 3,
   /** Столица пала: такая доля войск державы разбегается сразу… */
@@ -1362,8 +1363,12 @@ export const BALANCE = {
   courseEdge: 2,
   courseLeast: 1.2,
   /** Сколько земель армия проходит за месяц по расписанию и сколько остаётся в столице. */
-  courseMarch: 2,
+  courseMarch: 3,
   courseGuard: 1,
+  /** Во сколько раз армия человека в мирные годы может быть больше исторической. */
+  peaceArmy: 1.3,
+  /** Дальше стольких земель от цели за армией не посылают. */
+  courseReach: 14,
   /** История свернула: армии Пруссии под началом Фридриха и на британские деньги пополняются во столько раз быстрее… */
   frederick: 2.2,
   /** …а в чужие земли, где пропускают, компьютер идёт охотнее: иначе Россия не дошла бы до Пруссии через Польшу. */

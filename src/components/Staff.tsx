@@ -2,8 +2,8 @@ import { BALANCE, CAPITAL_CITY, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS 
 import { allied, atWar, defence, livingSides, relation, sideName, sideOf, truceLeft, troopsOf } from '../game/diplomacy';
 import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, monthAt, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { aimMet, tasksOf, warsAhead } from '../game/history';
-import { AIMS, type Step } from '../game/seven';
+import type { Step } from '../game/course';
+import { aimMet, historyOf, onCourse, tasksOf, warsAhead } from '../game/history';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { Flag } from './Flag';
 import { Icon, type IconName } from './Icon';
@@ -142,11 +142,13 @@ const Bar = ({ share, allied: more = 0 }: { share: number; allied?: number }) =>
   </span>
 );
 
-/** Семилетняя война: цель державы, идёт ли история своим чередом и что по ней делать дальше. */
+/** Семилетняя и Наполеоновские войны: цель державы, идёт ли история своим чередом и что по ней делать дальше. */
 function Course({ game, f }: { game: GameState; f: FactionId }) {
-  const aim = AIMS[f];
+  const { aims, last } = historyOf(game);
+  // в Наполеоновских войнах цель — к мирному договору; свернула история — остаётся вся Европа
+  const aim = game.scenario === 'europe' && game.astray ? undefined : aims[f];
   const wars = game.astray ? [] : warsAhead(game, f, 3);
-  const tasks = game.astray ? [] : tasksOf(game, f, 6).slice(0, 5);
+  const tasks = game.astray ? [] : tasksOf(game, f, 6, true).slice(0, 5);
   const when = (step: Pick<Step, 'turn'>) => (step.turn <= game.turn ? 'сейчас' : monthAt(game, step.turn));
   return (
     <>
@@ -157,7 +159,7 @@ function Course({ game, f }: { game: GameState; f: FactionId }) {
           </h5>
           <p>{aim.text}.</p>
           <p>
-            <Icon name="hourglass" /> Осталось ходов: {turnsLeft(game)} из {scenario(game).turns}
+            <Icon name="hourglass" /> Осталось ходов: {turnsLeft(game)} из {last}
           </p>
         </section>
       )}
@@ -200,9 +202,8 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
   const wait = BALANCE.coalitionEvery - (game.turn % BALANCE.coalitionEvery || BALANCE.coalitionEvery);
   return (
     <div className="staff">
-      {game.scenario === 'seven' ? (
-        <Course game={game} f={f} />
-      ) : game.scenario === 'egypt' ? (
+      {game.scenario !== 'egypt' && <Course game={game} f={f} />}
+      {game.scenario === 'seven' || (game.scenario === 'europe' && onCourse(game)) ? null : game.scenario === 'egypt' ? (
         <section>
           <h5>
             <Icon name="target" /> Цели похода <b>{goalsTaken(game)} из {goals.length}</b>

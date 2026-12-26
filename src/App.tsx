@@ -7,7 +7,7 @@ import { Modal } from './components/Modal';
 import { SnowToggle } from './components/SnowToggle';
 import { TitleScreen } from './components/TitleScreen';
 import { noticeText } from './components/Toast';
-import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES, rulesOf, SEVEN_RULES } from './game/texts';
+import { DIALOGS, EGYPT_RULES, MULTI_RULES, NAPOLEON_RULES, RULES, rulesOf, SEVEN_RULES } from './game/texts';
 import { useGame } from './hooks/useGame';
 import { normalizeCode, normalizeKey, SERVER, savedName, useRoom } from './net/online';
 
@@ -89,6 +89,7 @@ export function App() {
           title="Как играть"
           sections={[
             { title: '⚔️ Европа, 1803', text: RULES },
+            { title: '🧭 Наполеоновские войны', text: NAPOLEON_RULES },
             { title: '👑 Семилетняя война, 1756', text: SEVEN_RULES },
             { title: '🐫 Египетский поход', text: EGYPT_RULES },
             ...(SERVER ? [{ title: '🌐 Игра по сети', text: MULTI_RULES }] : []),

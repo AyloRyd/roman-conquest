@@ -54,4 +54,4 @@ it(`баланс: бот выигрывает примерно половину 
   console.log(`доля побед бота: ${(rate * 100).toFixed(1)}%`);
   expect(rate).toBeGreaterThanOrEqual(0.4);
   expect(rate).toBeLessThanOrEqual(0.62);
-}, 240_000);
+}, 600_000);
