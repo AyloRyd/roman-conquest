@@ -841,25 +841,33 @@ function startWar(s: GameState, a: Side, v: Side, quiet = false) {
   return pairs;
 }
 
-/** Куда армия уходит из чужой земли: в столицу, а пока история идёт своим чередом, армии компьютера — в ближайшую свою. */
-function billet(s: GameState, f: FactionId, from: RegionId) {
-  const own = ownedBy(s, f);
-  if (onCourse(s) && !isHuman(s, f)) {
-    const seen = new Set<RegionId>([from]);
-    for (const id of seen) {
-      if (id !== from && s.regions[id].owner === f) return id;
-      for (const n of neighbors(s, id)) seen.add(n);
-    }
+/** Ближайшая своя земля. skip — земли, которые по тому же договору вот-вот отойдут другим. */
+function nearest(s: GameState, f: FactionId, from: RegionId, skip: RegionId[] = []): RegionId | undefined {
+  const seen = new Set<RegionId>([from]);
+  for (const id of seen) {
+    if (id !== from && s.regions[id].owner === f && !skip.includes(id)) return id;
+    for (const n of neighbors(s, id)) seen.add(n);
   }
+  // по земле и по морю не дойти: сразу домой
+  const own = ownedBy(s, f).filter((id) => id !== from && !skip.includes(id));
   return own.find((x) => x === CAPITALS[f]) ?? own[0];
 }
-/** Земля меняет хозяина по договору: гарнизон уходит домой, земля остаётся пустой. */
-function handOver(s: GameState, id: RegionId, to: FactionId) {
+/** Куда гости уходят от бывшего союзника: в столицу, а пока история идёт своим чередом, армии компьютера — в ближайшую свою. */
+function billet(s: GameState, f: FactionId, from: RegionId) {
+  if (onCourse(s) && !isHuman(s, f)) return nearest(s, f, from);
+  const own = ownedBy(s, f);
+  return own.find((x) => x === CAPITALS[f]) ?? own[0];
+}
+/** Земля меняет хозяина по договору: гарнизон уходит в ближайшую свою землю, эта остаётся пустой. Сообщает, кто, куда и сколько ушло. */
+function handOver(s: GameState, id: RegionId, to: FactionId, skip: RegionId[] = []) {
   const { owner, troops } = s.regions[id];
+  if (owner === to && to !== 'NEU') return;
   delete s.granted?.[id];
   s.regions[id] = { owner: to, troops: 0 };
-  const where = owner === 'NEU' || !troops ? undefined : billet(s, owner, id);
-  if (where) s.regions[where].troops += troops;
+  const where = owner === 'NEU' || !troops ? undefined : nearest(s, owner, id, skip);
+  if (!where) return;
+  s.regions[where].troops += troops;
+  return { owner, id, where, troops };
 }
 
 /** Временные передачи: земля взята другим — забываем; союз кончился — возвращается тому, кто отдал. */
@@ -905,8 +913,7 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
   ].filter(({ lands }) => lands.length);
   // кому что достанется, решаем до передачи: она меняет границы
   const heirs = give.map((id) => ownerOf(heir(s, foes, id)));
-  for (const id of demand) handOver(s, id, a as FactionId);
-  give.forEach((id, i) => handOver(s, id, heirs[i]));
+  const left = [...demand.map((id) => handOver(s, id, a as FactionId, demand)), ...give.map((id, i) => handOver(s, id, heirs[i], give))].filter((x) => !!x);
   const settle = (x: Side, y: Side) => {
     setRelation(s, x, y, 'peace');
     // если по расписанию впереди новая война, перемирие кончится к ней
@@ -931,6 +938,9 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
       (followed.length ? ` Мирятся и малые союзники: ${names(followed)}.` : ''),
     [a, ...foes],
   );
+  for (const f of new Set(left.map((x) => x.owner)))
+    if (isHuman(s, f))
+      proclaim(s, `🏠 ${sideName(f)}: войска ушли из отданных земель. ${left.filter((x) => x.owner === f).map((x) => `«${REGIONS[x.id].name}» → «${REGIONS[x.where].name}»: ${men(x.troops)}`).join('; ')}.`, [f], 'plain');
 }
 
 function makeAlliance(s: GameState, a: Side, b: Side, why = '') {
