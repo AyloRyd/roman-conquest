@@ -46,7 +46,7 @@ export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
         <Stat icon="shako" value={f === me(game) ? menShort(game.reserve) : '—'} label="в резерве" />
         <Stat icon="recruits" value={`+${menShort(income(game, f))}`} label="за ход" />
         <Stat icon="sword" value={menShort(troopsOf(game, f))} label="под ружьём" />
-        {game.scenario === 'seven' && <Stat icon="hourglass" value={turnsLeft(game) ?? 0} label="ходов до мира" />}
+        {!egypt && turnsLeft(game) !== null && <Stat icon="hourglass" value={turnsLeft(game) ?? 0} label="ходов до мира" />}
         {egypt ? (
           <>
             <Stat icon="target" value={goalsTaken(game)} of={scenario(game).goals.length} label="целей взято" />

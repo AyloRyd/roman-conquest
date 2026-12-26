@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.15.0**
+**Version 2.16.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -30,13 +30,17 @@ Attackers have an order too: by default they fall back and save half of the army
 Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. In the land of an allied power the host feeds its guests too, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
 part of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
-**Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens with
-the blocs of the Third Coalition. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
+**Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens in the last
+spring of the Peace of Amiens: the great wars are still ahead. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
 an eighteen-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman. A neutral country that was conquered comes back to the map once an enemy of the conqueror retakes at least half of its provinces: it gets them back and grants the liberator the right of passage.
 Peace is made with the whole enemy alliance at once, or with one country. The talks are drawn on a map of both sides that zooms and drags: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back. An enemy that is not losing demands lands of yours, outlined in red; click one to refuse it. Another player can answer with terms of their own. A land can be lent to an allied power, recruits included.
 A button in the top left corner of the map lists your wars: the troops of both sides and the share of land you have taken (green) or lost (red) since each war began. Peace is offered there too, even to a country you hold entirely: keep its lands or hand some back and it returns to the map.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
-In 1803 any of the nine powers can be played alone too; without a human Roman the computer leads France. The player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows your friends and enemies, and a tap there picks a whole country instead of one province and repaints the map with that country's own friends and enemies.
+In 1803 any of the nine powers can be played alone too; without a human Roman the computer leads France. Once history has turned, the player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows your friends and enemies, and a tap there picks a whole country instead of one province and repaints the map with that country's own friends and enemies.
+
+**The Napoleonic Wars** (1803–1815): the main map keeps to history as long as the people at the table do. The computer declares wars, takes and leaves provinces and signs treaties on the dates in `src/game/napoleon.ts`: Ulm and Austerlitz, Jena, Tilsit, Spain, Wagram, Moscow, Leipzig, Elba, the Hundred Days and Waterloo.
+"Штаб" (headquarters) shows the aim of your power and what it is expected to do next. Reach November 1815 (turn 153) on course, and every power that has met its aim wins. While history runs and no enemy stands at the border, a human's army is capped at 1.3 times the historical one.
+Attack before your time, take a wrong province or keep one you should have lost, and history turns for good: the powers fight by the situation, there is no deadline any more, and the goal is all of Europe. If that happens before the autumn of 1805, the Third Coalition gathers against Roman at once. Left alone, the computer reaches the peace of 1815 as it was in 80–95% of the games.
 
 **The Seven Years' War** (1756–1763): a separate scenario with its own borders, 82 turns from May 1756 to February 1763. The Commonwealth is not partitioned yet, East Prussia is cut off from Berlin, Hanover shares its king with Britain, Germany and Italy are full of small states.
 Ten powers can be played, each with its own aim. While the people at the table fight the war as it was, the computer does the same: it declares wars, takes and leaves provinces and makes peace on the dates in `src/game/seven.ts`, and "Штаб" (headquarters) tells you what your power is expected to do next.
@@ -78,6 +82,8 @@ src/
     data.ts       lands, neighbours, balance numbers
     engine.ts     reduce(state, action) -> new state
     seven.ts      the Seven Years' War: armies, wars, schedule and events of 1756–1763
+    napoleon.ts   the same for the Napoleonic Wars, 1803–1815
+    course.ts     what such a schedule consists of
     history.ts    is history still on course, and what each power has to do next
     diplomacy.ts  sides, relations, the computer's answers
     texts.ts      all texts
@@ -102,7 +108,7 @@ server/         Cloudflare Worker: one Durable Object per room
 
 To change the balance, edit `BALANCE` in `src/game/data.ts` (lands, neighbours and unions are there too);
 the jokes live in `src/game/texts.ts`. `npm test` plays 200 games of each mode with a simple bot and expects it to win regularly but not always:
-in the European campaign between 40% and 62% of the games. It also plays 100 Seven Years' Wars without a player: 80–95% must end as in history.
+in the European campaign between 40% and 62% of the games. It also plays 100 Seven Years' Wars and 60 Napoleonic Wars without a player: 80–95% must end as in history.
 
 ## Publishing
 

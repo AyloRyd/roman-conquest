@@ -1,3 +1,4 @@
+import type { History, Step } from './course';
 import type { FactionId, RegionId, RegionState, Side } from './types';
 
 /**
@@ -68,22 +69,7 @@ export const WARS: [Side, Side, number, number][] = [
   ['BOU', 'POR', at(1762, 5), LAST_TURN],
 ];
 
-/** С этого хода землю держит `who` (NEU — её законный малый хозяин). */
-export interface Step {
-  turn: number;
-  who: FactionId;
-  /** Кто ещё отбивает её для него. */
-  by?: FactionId;
-  /** Чем это было в истории: строка летописи. */
-  as?: string;
-  /** Решающее дело: столько месяцев есть у компьютера, чтобы оно вышло; не вышло — история сворачивает. */
-  decisive?: number;
-  /** Сюжетное окно. */
-  story?: 'saxony' | 'leuthen' | 'kunersdorf';
-  /** Прежний хозяин уходит без боя: сам или по мирному договору. */
-  leave?: 'march' | 'treaty';
-}
-const step = (year: number, month: number, who: FactionId, more: Omit<Step, 'turn' | 'who'> = {}): Step => ({ turn: at(year, month), who, ...more });
+const step = (year: number, month: number, who: Side, more: Omit<Step, 'turn' | 'who'> = {}): Step => ({ turn: at(year, month), who, ...more });
 
 /** Ход войны по землям. Чего здесь нет — всю войну у своего хозяина. */
 export const COURSE: Partial<Record<RegionId, Step[]>> = {
@@ -124,14 +110,8 @@ export const COURSE: Partial<Record<RegionId, Step[]>> = {
 
 /** Без этих земель история идёт уже иначе. */
 export const KEY_LANDS: RegionId[] = ['lpz', 'sax', 'boh', 'sil', 'epr', 'han', 'klv', 'glz'];
-/** Сколько месяцев история ждёт опоздавших и насколько раньше срока можно начать. */
-export const GRACE = 6;
-export const EARLY = 3;
-/** За сколько ходов до дела армия компьютера идёт к месту. */
-export const LEAD = 4;
-
 /** Дела без взятых земель: строка летописи, если условие выполнено. `raid` — столько отрядов теряет Берлин. */
-export const CHRONICLE: { turn: number; text: string; holds?: [RegionId, FactionId][]; raid?: number }[] = [
+export const CHRONICLE: History['chronicle'] = [
   { turn: at(1756, 10), text: 'Лобозиц: первая битва войны на суше, Фридрих удержал поле' },
   { turn: at(1757, 10), text: 'Андраш Хадик с гусарами на один день занял Берлин и взял с города 200 тысяч талеров', raid: 1 },
   { turn: at(1757, 11), text: 'Росбах: за полтора часа Фридрих разгромил французов и имперскую армию', holds: [['lpz', 'PRU']] },
@@ -175,8 +155,18 @@ export const SEVEN_EVENTS: { text: string; reserve: number }[] = [
 export const sevenStart = (home: (id: RegionId) => FactionId, ids: RegionId[]) =>
   Object.fromEntries(ids.map((id) => [id, { owner: home(id), troops: SEVEN_ARMIES[id] ?? 0 }])) as Record<RegionId, RegionState>;
 
-/** Что в этой земле происходит на этом ходу; нет записи — она у законного хозяина. */
-export const stepOf = (id: RegionId, turn: number): Step | undefined => COURSE[id]?.findLast((x) => x.turn <= turn);
-/** Должны ли эти двое воевать на этом ходу; `slack` — с какой поблажкой по времени. */
-export const scheduled = (a: Side, b: Side, turn: number, early = 0, late = 0) =>
-  WARS.some(([x, y, from, to]) => ((x === a && y === b) || (x === b && y === a)) && turn >= from - early && turn < to + late + (to === LAST_TURN ? 1 : 0));
+
+const always = ([a, b]: Pair): [Side, Side, number, number] => [a, b, 1, LAST_TURN];
+export const SEVEN: History = {
+  last: LAST_TURN,
+  belligerents: BELLIGERENTS,
+  wars: WARS,
+  allies: SEVEN_ALLIES.map(always),
+  passages: SEVEN_PASSAGES.map(always),
+  course: COURSE,
+  key: KEY_LANDS,
+  chronicle: CHRONICLE,
+  aims: AIMS,
+  strength: Object.fromEntries(Object.entries(STRENGTH).map(([f, n]) => [f, [[1, n]]])),
+  posts: [],
+};

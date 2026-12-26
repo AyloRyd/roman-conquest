@@ -14,4 +14,4 @@ it(`Семилетняя война без игрока кончается ка�
   console.log(`как в истории: ${historic} из ${GAMES}`);
   expect(historic / GAMES).toBeGreaterThanOrEqual(0.8);
   expect(historic / GAMES).toBeLessThanOrEqual(0.95);
-}, 180_000);
+}, 600_000);

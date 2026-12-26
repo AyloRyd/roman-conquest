@@ -145,7 +145,7 @@ export function OnlineGame({ room, you, personal, status, error, send, onLeave }
     const list = winners.map((f) => `${sideName(f)}${seatOf(f) ? ` (${seatOf(f)!.name})` : ''}`).join(', ');
     const base =
       winners.length > 1
-        ? { title: mine && winners.includes(mine) ? 'Победа союза! 🏆' : 'Победил союз', text: `${game.scenario === 'seven' && turnsLeft(game) === 1 ? 'Мир подписан, своего добились несколько держав' : 'Европа принадлежит союзу'}, ходов: ${game.turn}.\n\nПобедители: ${list}.` }
+        ? { title: mine && winners.includes(mine) ? 'Победа союза! 🏆' : 'Победил союз', text: `${game.scenario !== 'egypt' && turnsLeft(game) === 1 ? 'Мир подписан, своего добились несколько держав' : 'Европа принадлежит союзу'}, ходов: ${game.turn}.\n\nПобедители: ${list}.` }
         : w && w === mine
         ? w === 'R'
           ? DIALOGS.victory(game, null)

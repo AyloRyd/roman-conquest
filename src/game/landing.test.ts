@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { REGION_IDS } from './data';
 import { setRelation, troopsOf } from './diplomacy';
-import { assault, me, newGame, ownedBy, reduce } from './engine';
+import { assault, me, ownedBy, reduce } from './engine';
+import { newGame } from './testing';
 import type { Action, FactionId, GameState, RegionId } from './types';
 
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s);

@@ -22,7 +22,7 @@ interface Props {
 }
 
 const CAMPAIGNS: { id: ScenarioId; name: string; when: string; about: string; view: string }[] = [
-  { id: 'europe', name: 'Завоевание Европы', when: '1803', about: `${REGION_IDS.length} земель, играй за любую из девяти держав`, view: '170 400 420 300' },
+  { id: 'europe', name: 'Завоевание Европы', when: '1803', about: 'Наполеоновские войны до 1815 года: по истории или своим путём', view: '170 400 420 300' },
   { id: 'seven', name: 'Семилетняя война', when: '1756', about: 'Фридрих против трёх империй: 82 месяца, десять держав', view: '380 330 420 300' },
   { id: 'egypt', name: 'Египетский поход', when: '1798', about: 'Три цели за 18 ходов', view: '560 760 420 300' },
 ];

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, NEIGHBORS, PLAYABLE, REGION_IDS, STATES } from './data';
 import { allied, allyAnswer, atWar, bloc, canPass, claims, defence, europeWon, forbidden, heir, landsOf, livingSides, occupied, passageAnswer, peaceAnswer, relation, setRelation, sideOf, termsAnswer, troopsOf, truceLeft, validGive, welcome, warCamps } from './diplomacy';
-import { assault, draftCap, fallback, marchSize, me, migrate, newGame, ownedBy, party, recruitsOf, reduce, routes, stands } from './engine';
+import { assault, draftCap, fallback, marchSize, me, migrate, ownedBy, party, recruitsOf, reduce, routes, stands } from './engine';
+import { newGame } from './testing';
 import { noticeText, warsOn } from '../components/Toast';
 import type { Action, FactionId, GameState, RegionId } from './types';
 

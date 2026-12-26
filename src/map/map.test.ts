@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../game/engine';
+import { newGame } from '../game/testing';
 import { REGION_IDS } from '../game/data';
 import { armyText, groupPosts, postKey, posts, stack } from './armies';
 import { between, clampView, fitBox, groupScale, labelScale, MIN_WIDTH, moveView, overviewScale, penOf, scaleOf, wheelFactor, WORLD } from './camera';

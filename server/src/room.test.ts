@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { relation } from '../../src/game/diplomacy';
 import { me } from '../../src/game/engine';
+import { newGame } from '../../src/game/testing';
 import { createRoom, handle, publicRoom, type Room } from './room';
 
 const A = 'a'.repeat(20);
@@ -190,11 +191,12 @@ describe('реакции', () => {
 
 describe('дипломатия', () => {
   const none = new Set<string>();
-  const game = () => {
+  const game = (): Room => {
     let r = lobby();
     r = ok(handle(r, A, { t: 'pick', faction: 'R' }, none, 1));
     r = ok(handle(r, B, { t: 'pick', faction: 'GBR' }, none, 1));
-    return ok(handle(r, A, { t: 'start' }, none, 1));
+    // дипломатию проверяем в уже идущей войне
+    return { ...ok(handle(r, A, { t: 'start' }, none, 1)), game: newGame(1, 'europe', ['R', 'GBR']) };
   };
   const act = (r: Room, id: string, action: unknown) => handle(r, id, { t: 'act', action: action as never }, none, 1);
 

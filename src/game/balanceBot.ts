@@ -63,6 +63,8 @@ export function botGame(seed: number) {
     act({ type: 'break', side: friend });
     act({ type: 'declare', side: friend });
   };
+  // истории бот не ждёт: сразу идёт на Австрию, и собирается Третья коалиция
+  act({ type: 'declare', side: 'AUT' });
   for (let turn = 0; turn < 280 && !s.over; turn++) {
     findWar();
     // берег укрепили — десант домой, остальные высаживаются

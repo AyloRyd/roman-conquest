@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => {
           ),
       },
     ],
+    // в CI компьютер вчетверо медленнее: партии, которые здесь играются за секунду, там не укладывались в пять
+    test: { testTimeout: 30_000 },
     build: { outDir: single ? 'dist-single' : 'dist' },
   };
 });
