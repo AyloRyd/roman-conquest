@@ -114,6 +114,11 @@ def moves(folder):
     move('ita', 'bgm', region('Italy', 'Bergamo', 'Brescia').buffer(0.03))
     move('ita', 'prm', region('Italy', 'Piacenza', 'Parma', 'Reggio Emilia', 'Modena').buffer(0.004))
     move('ill', 'dlm', area(line([(13.8, 44.15), (14.6, 44.22), (15.0, 44.4), (15.35, 44.33), (15.7, 44.28), (16.1, 44.25), (16.4, 44.3)], 26), [(20, 44.3), (20, 42), (13.8, 42)]))
+    # ---------- scraps left behind by the cuts, each on the far side of a neighbour ----------
+    move('shm', 'nan', box(7.1, 48.3, 7.3, 48.56))  # Champagne beyond Lorraine
+    move('ita', 'prm', box(10.8, 44.05, 11.0, 44.27))  # Milan beyond Modena
+    move('wes', 'old', box(7.9, 52.36, 8.4, 52.66))  # Vechta, Oldenburg's since 1803
+    move('sco', 'abe', box(-3.8, 56.02, -3.3, 56.1))  # the north shore of the Forth
     return out
 
 
