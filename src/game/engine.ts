@@ -173,7 +173,7 @@ function fullIncome(s: GameState, f: FactionId) {
 }
 /** Рекруты в ход у державы компьютера. */
 function botIncome(s: GameState, f: FactionId) {
-  const share = (s.scenario === 'seven' && f === 'PRU' ? B.frederick : 1) * (f === 'R' ? B.romanAiIncome : s.players.includes('R') ? 1 : B.foreignAiIncome) * (capitalLost(s, f) ? B.capitalIncome : 1);
+  const share = (s.scenario === 'seven' && f === 'PRU' ? B.frederick : 1) * (f === 'R' ? B.romanAiIncome : s.scenario === 'egypt' || (s.classic && s.players.includes('R')) ? 1 : B.foreignAiIncome) * (capitalLost(s, f) ? B.capitalIncome : 1);
   const n = (ownedBy(s, f).reduce((sum, id) => sum + REGIONS[id].income, 0) * scenario(s).pace * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (f === 'GBR' ? scenario(s).pace : 0);
   return Math.ceil(n * 4) / 4;
 }
@@ -2055,7 +2055,7 @@ const PARENT: Record<string, string> = {
   // Греция начетверо
   sal: 'gre', att: 'gre', pel: 'gre',
   // границы 1756 года: Речь Посполитая, Пруссия, Саксония, Италия
-  ltg: 'ost', bct: 'ukr', erm: 'epr', gum: 'epr', obl: 'epr', usl: 'sil', glz: 'sil', nmk: 'brb', klb: 'pom', klv: 'rhl', ans: 'enk', lie: 'blg', lmb: 'blg', nan: 'shm', hdm: 'hes', old: 'wes', brw: 'wes', lpz: 'sax', inn: 'oen', fbg: 'bad', svy: 'dau', nic: 'prv', bgm: 'ita', prm: 'ita', dlm: 'ill', mnr: 'val',
+  ltg: 'ost', bct: 'ukr', erm: 'epr', gum: 'epr', obl: 'epr', usl: 'sil', glz: 'sil', nmk: 'brb', klb: 'pom', klv: 'rhl', ans: 'enk', lie: 'blg', lmb: 'blg', nan: 'shm', hdm: 'hes', old: 'wes', brw: 'wes', lpz: 'sax', inn: 'oen', fbg: 'bad', svy: 'dau', nic: 'prv', bgm: 'ita', prm: 'ita', dlm: 'ill', ist: 'ill', mnr: 'val',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };

@@ -153,7 +153,7 @@ describe('мир и перемирие', () => {
     capital.regions.aut.owner = 'R';
     expect(peaceAnswer(capital, 'AUT', 'R').yes).toBe(true);
     const lands = newGame(1);
-    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'uzh', 'suc', 'ban', 'svk', 'ven', 'tir', 'apo'], 1);
+    give(lands, 'R', ['boh', 'mor', 'hun', 'zad', 'zat', 'uzh', 'suc', 'ban', 'svk', 'ven', 'ist', 'tir', 'apo'], 1);
     expect(peaceAnswer(lands, 'AUT', 'R').yes).toBe(true);
     const weak = newGame(1);
     weak.regions.fra.troops = 900;
@@ -713,8 +713,8 @@ describe('армия в земле союзника', () => {
     give(s, 'R', ['hun'], 20);
     for (let i = 0; i < 3; i++) {
       const next = play(s, { type: 'endTurn' });
-      // армия переходит, а не удваивается: прибавились только рекруты
-      expect(troopsOf(next, 'RUS')).toBeLessThanOrEqual(troopsOf(s, 'RUS') + recruitsOf(s, 'RUS'));
+      // армия переходит, а не удваивается: прибавились только рекруты, их доли копятся до целого отряда
+      expect(troopsOf(next, 'RUS')).toBeLessThanOrEqual(troopsOf(s, 'RUS') + Math.ceil(recruitsOf(s, 'RUS')));
       s = next;
     }
     expect(Object.values(s.guests).some((g) => g.RUS)).toBe(true);

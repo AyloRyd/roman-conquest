@@ -196,6 +196,7 @@ export type RegionId =
   | 'svk'
   | 'tra'
   | 'ill'
+  | 'ist'
   | 'cro'
   | 'slv'
   | 'apo'

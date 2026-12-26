@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.17.0**
+**Version 2.18.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. When enemies stand i
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-290 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+291 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland; Austrian Poland is optional and joins once taken), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover; the Prussian enclaves and Swedish Pomerania are optional and join once taken). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
@@ -139,7 +139,7 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
 The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
-The borders of 1756 are cut by `tools/map/seven.py`, called from there: 26 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
+The borders of 1756 are cut by `tools/map/seven.py`, called from there: 27 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
 To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes about half a minute.
 `<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
@@ -153,7 +153,7 @@ After the outlines of the snowy Russian provinces change, redraw the snow mask: 
 
 The Ottoman and Russian empires are drawn whole, to the Persian Gulf and the Pacific, not cut at the edge of Europe.
 
-In 1756 Gibraltar, Avignon, Holstein-Gottorp, Neuchâtel, Ragusa, the Ionian islands and Venetian Istria are not shown apart, and scattered Liège is one piece.
+In 1756 Gibraltar, Avignon, Holstein-Gottorp, Neuchâtel, Ragusa and the Ionian islands are not shown apart, Istria is Venetian as a whole, and scattered Liège is one piece.
 Small Prussian holdings in Germany and border sections that do not follow rivers are approximate.
 Egypt is the Ottoman part of Africa in the 1800 data, cut off from Palestine along today's Sinai border.
 Switzerland is split by cantons into Geneva, Basel, Zurich and Bern with the Alps; Genoa is today's Liguria. Bavaria reaches Switzerland at Lindau, so Austria borders neither Baden nor Swabia.
