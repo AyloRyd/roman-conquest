@@ -13,6 +13,7 @@ export type RegionId =
   | 'klv'
   | 'ans'
   | 'lie'
+  | 'lmb'
   | 'nan'
   | 'hdm'
   | 'old'

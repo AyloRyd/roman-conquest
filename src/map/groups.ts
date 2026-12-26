@@ -70,7 +70,7 @@ const RUSSIA_1756: Area[] = [
 ];
 const FAR: Area[] = [
   { name: 'Минорка', at: [262, 735], lands: ['mnr'] },
-  { name: 'Нидерланды', at: [345, 463], lands: ['blg', 'lux'] },
+  { name: 'Нидерланды', at: [345, 463], lands: ['blg', 'lmb', 'lux'] },
   { name: 'Ломбардия', at: [400, 595], lands: ['ita'] },
 ];
 const GROUPS_1756: Group[] = [

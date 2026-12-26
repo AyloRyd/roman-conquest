@@ -121,7 +121,8 @@ describe('десант', () => {
 
   it('компьютер тоже предупреждает о высадке за ход и не топит армии', () => {
     let seen = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    // десант — редкость, меньше одного на партию: партий нужно побольше
+    for (let seed = 1; seed <= 20; seed++) {
       let s = newGame(seed, 'europe', ['POR'] as FactionId[]);
       for (let i = 0; i < 24 && !s.over; i++) {
         const was = s.landings ?? [];
