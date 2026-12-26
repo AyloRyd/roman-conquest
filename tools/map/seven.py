@@ -59,11 +59,13 @@ def moves(folder):
     move('smo', 'vit', area(line([(31.0, 56.0), (31.45, 55.75), (31.5, 55.45), (31.35, 55.1), (31.42, 54.85), (31.25, 54.6), (31.2, 54.35)], 5), [(30, 54.35), (30, 56.0)]))
     # ---------- Prussia and Poland ----------
     # Ermland was Polish and reached the lagoon, so ducal Prussia bends around it
-    move('epr', 'erm', ring([(19.3, 54.33), (19.62, 54.5), (19.98, 54.47), (20.12, 54.33), (20.6, 54.28), (21.02, 54.18), (21.32, 54.08), (21.22, 53.85), (20.88, 53.67), (20.42, 53.62), (20.2, 53.76), (20.14, 53.98), (19.88, 54.07), (19.72, 54.2), (19.3, 54.22)], 6))
+    # between Mehlsack and Zinten, Heilsberg and Bartenstein, Roessel and Rastenburg, Allenstein and Hohenstein, along the Passarge back to the lagoon
+    move('epr', 'erm', ring([(19.4, 54.3), (19.4, 54.75), (19.8, 54.72), (19.9, 54.53), (19.98, 54.44), (20.1, 54.36), (20.22, 54.31), (20.3, 54.25), (20.42, 54.21), (20.55, 54.2), (20.68, 54.22), (20.78, 54.18), (20.88, 54.15), (21.0, 54.13),
+                             (21.12, 54.13), (21.24, 54.09), (21.26, 54.02), (21.17, 53.96), (21.16, 53.88), (21.08, 53.8), (20.98, 53.74), (20.85, 53.71), (20.72, 53.7), (20.6, 53.66), (20.48, 53.68), (20.36, 53.69),
+                             (20.27, 53.74), (20.22, 53.83), (20.21, 53.92), (20.17, 54.0), (20.08, 54.05), (20.0, 54.1), (19.96, 54.17), (19.87, 54.2), (19.8, 54.26), (19.72, 54.28), (19.64, 54.26)], 6, 0.06))
     # Prussian Lithuania with Memel and Gumbinnen, the Oberland with Osterode and Marienwerder
     move('epr', 'gum', area(line([(20.3, 55.6), (20.85, 55.1), (21.15, 54.93), (21.45, 54.68), (21.62, 54.42), (21.72, 54.15), (21.68, 53.9), (21.6, 53.65), (21.65, 53.3)], 7), [(24, 53.3), (24, 56.5), (20.3, 56.5)]))
-    move('epr', 'obl', area(line([(19.4, 54.3), (20.15, 54.05), (20.6, 53.8), (21.0, 53.72), (21.35, 53.75), (21.75, 53.7)], 8), [(21.75, 53.0), (18.8, 53.0), (18.8, 54.3)]))
-    move('wpr', 'obl', ring([(18.82, 53.55), (18.85, 53.8), (19.05, 53.92), (19.3, 53.93), (19.55, 54.0), (19.95, 53.95), (20.1, 53.2), (19.6, 53.15), (19.3, 53.38)], 9))
+    move('epr', 'obl', area(line([(19.4, 54.4), (19.9, 54.3), (20.15, 54.05), (20.6, 53.8), (21.0, 53.72), (21.35, 53.75), (21.75, 53.7)], 8), [(21.75, 53.0), (18.6, 53.0), (18.6, 54.4)]))
     # Buetow was a Prussian fief; Deutsch Krone, Meseritz and Fraustadt were Polish
     move('wpr', 'pom', ring([(16.9, 53.95), (17.0, 54.35), (17.7, 54.32), (17.78, 54.15), (17.55, 54.03)], 10))
     move('brb', 'poz', area(line([(16.0, 53.6), (15.98, 53.25), (15.93, 52.98), (15.75, 52.8), (15.55, 52.65), (15.45, 52.45), (15.55, 52.33), (15.75, 52.25), (15.85, 51.95)], 11), [(18, 51.95), (18, 53.6)]))
@@ -76,6 +78,10 @@ def moves(folder):
     move('sil', 'usl', area(line([(17.0, 50.1), (17.15, 50.38), (17.25, 50.62), (17.5, 50.85), (17.85, 51.0), (18.3, 51.1), (18.7, 51.2)], 16), [(20, 51.2), (20, 49.5), (17.0, 49.5)]))
     move('brb', 'nmk', area(line([(14.75, 51.9), (14.7, 52.12), (14.62, 52.35), (14.65, 52.57), (14.35, 52.77), (14.18, 52.93), (14.38, 53.12), (14.4, 53.4)], 17, 0.06), [(17.2, 53.4), (17.2, 51.9)]))
     move('pom', 'klb', area(line([(15.35, 52.9), (15.3, 53.3), (15.15, 53.65), (15.05, 53.95), (14.95, 54.3)], 18), [(14.95, 55.2), (18.4, 55.2), (18.4, 52.9)]))
+    # Gennep and the woods by Nijmegen stay with Holland: Cleves has no tail beyond the ridge
+    GENNEP = area([(5.99, 51.95), (5.995, 51.83), (5.96, 51.785), (6.02, 51.72), (6.09, 51.675), (6.12, 51.6), (6.05, 51.555), (5.85, 51.555), (5.7, 51.6), (5.7, 51.95)])
+    move('rhl', 'ned', GENNEP)
+    move('blg', 'ned', GENNEP)
     move('rhl', 'klv', area(line([(5.7, 51.32), (6.1, 51.28), (6.4, 51.36), (6.6, 51.34), (7.0, 51.36)], 19, 0.06), [(7.0, 52.2), (5.7, 52.2)]))
     move('enk', 'ans', box(10, 48.9, 12.3, 50.55))
     # the enclaves are plain polygons on the map of 1803; two principalities of their own need living borders
@@ -89,6 +95,8 @@ def moves(folder):
     BRUNSWICK = ring([(10.12, 52.05), (10.2, 52.35), (10.45, 52.52), (10.85, 52.5), (11.1, 52.2), (10.95, 51.9), (10.7, 51.65), (10.3, 51.7)], 20)
     for k in ('wes', 'han'):
         move(k, 'brw', BRUNSWICK)
+    # the scrap of Westphalia left between Hanover and Brunswick
+    move('wes', 'han', box(10.2, 52.3, 10.45, 52.5))
     move('hes', 'hdm', area(line([(7.3, 50.42), (7.9, 50.45), (8.4, 50.43), (8.9, 50.36), (9.4, 50.3), (9.9, 50.35), (10.4, 50.3)], 21), [(10.4, 49), (7.3, 49)]))
     move('wes', 'old', box(7.5, 52.62, 8.78, 53.8))
     move('sax', 'lpz', area(line([(13.25, 51.9), (13.2, 51.5), (13.08, 51.25), (13.1, 51.0), (13.2, 50.78), (13.3, 50.4)], 22), [(10, 50.0), (10, 51.9)]))
@@ -96,6 +104,9 @@ def moves(folder):
     move('bad', 'fbg', area(line([(7.4, 48.28), (7.8, 48.25), (8.15, 48.2), (8.45, 48.1), (8.9, 48.12)], 24), [(9.6, 48.1), (9.6, 47.2), (7.4, 47.2)]))
     # ---------- France, Belgium, the Mediterranean ----------
     move('blg', 'lie', region('Belgium', 'Liege', 'Limburg').buffer(0.04))
+    # Limburg: Maastricht with Roermond and Venlo along the Meuse, and the old duchy behind Liege, with Limbourg, Herve and Eupen
+    move('blg', 'lmb', box(5.55, 50.6, 6.5, 51.9))
+    move('lie', 'lmb', area(line([(5.85, 50.99), (5.76, 50.95), (5.69, 50.9), (5.67, 50.84), (5.7, 50.76), (5.74, 50.7), (5.77, 50.64), (5.85, 50.59), (5.95, 50.56), (6.05, 50.55), (6.13, 50.52), (6.21, 50.52), (6.4, 50.5)], 30, 0.06), [(6.4, 50.99)]))
     move('shm', 'nan', region('France', 'Meurthe-et-Moselle', 'Meuse', 'Vosges').buffer(0.03))
     move('dau', 'svy', region('France', 'Savoie', 'Haute-Savoie').buffer(0.03))
     move('prv', 'nic', area(line([(7.19, 43.4), (7.19, 43.75), (7.1, 43.9), (6.9, 43.98), (6.85, 44.15), (6.8, 44.4)], 25, 0.05), [(8, 44.4), (8, 43.4)]))
@@ -106,9 +117,57 @@ def moves(folder):
     return out
 
 
+def prussia(geo, folder):
+    """The border of ducal Prussia (with Ermland inside), the same from 1525 to 1772 and nearly so until 1919: in the east and the south
+    today's regions still follow it, the lands of Memel and the Oberland are drawn by hand"""
+    regions = features(folder, 'ne_10m_admin_1_states_provinces')
+    today = [shape(f['geometry']) for f in regions if (f['properties']['admin'], f['properties']['name']) in (('Poland', 'Warmian-Masurian'), ('Russia', 'Kaliningrad'))]
+    assert len(today) == 2
+    # from the shore north of Memel past Garsden, Neustadt and Tauroggen, all Samogitian, to the Niemen at Schmalleningken
+    memel = bends([(21.0, 55.9), (21.12, 55.885), (21.21, 55.845), (21.3, 55.8), (21.34, 55.74), (21.35, 55.68), (21.43, 55.62), (21.52, 55.56), (21.56, 55.47), (21.6, 55.38), (21.7, 55.33), (21.82, 55.33), (21.96, 55.29), (22.08, 55.24),
+                   (22.22, 55.21), (22.34, 55.17), (22.46, 55.14), (22.6, 55.08)], 731, 0.07)
+    # the lagoon - Muehlhausen and Preussisch Holland - Saalfeld, Riesenburg and Marienwerder on the Vistula - Garnsee, Bischofswerder, Deutsch Eylau - round Polish Loebau and Lautenburg - Soldau
+    west = bends([(19.58, 54.35), (19.62, 54.28), (19.63, 54.21), (19.58, 54.16), (19.52, 54.1), (19.49, 54.03), (19.52, 53.97), (19.46, 53.92), (19.42, 53.86), (19.32, 53.83), (19.22, 53.83), (19.1, 53.81), (18.98, 53.83), (18.87, 53.82), (18.79, 53.78),
+                  (18.77, 53.72), (18.8, 53.65), (18.83, 53.59), (18.93, 53.57), (19.05, 53.57), (19.18, 53.55), (19.27, 53.48), (19.39, 53.46), (19.46, 53.52), (19.56, 53.55), (19.68, 53.57), (19.78, 53.6), (19.89, 53.57), (19.94, 53.5), (19.9, 53.42),
+                  (19.93, 53.35), (19.98, 53.28), (19.97, 53.2), (19.99, 53.1)], 732, 0.07)
+    sea = Polygon([(19.58, 54.35), (20.6, 54.6), (20.6, 54.95), (21.1, 54.9), (21.35, 55.2), (21.3, 55.55), (21.12, 55.75), (21.0, 55.9), (20.0, 56.0), (19.58, 54.8)])
+    whole = unary_union([g.buffer(0.004) for g in today] + [Polygon(memel + [(22.6, 54.9), (21.2, 54.9), (21.0, 55.5)]).buffer(0), box(18.7, 53.45, 19.6, 54.2), sea]).buffer(0.02).buffer(-0.045).buffer(0.025)
+    whole = whole.intersection(Polygon(west + [(19.99, 52.9), (24, 52.9), (24, 56.5), (19.58, 56.5)]).buffer(0))
+    whole = max(polygons(whole), key=lambda p: p.area).simplify(0.004)
+    around = ('wpr', 'poz', 'plo', 'bia', 'lit', 'zmu')
+    got = {k: [geo[k].difference(whole)] for k in around}
+    for p in polygons(geo['epr'].difference(whole)):
+        near = p.buffer(0.01)
+        got[max(around, key=lambda k: near.intersection(geo[k]).area)].append(p.buffer(0.0006, join_style=2).difference(whole))
+    geo['epr'] = multi(unary_union([geo[k] for k in ('epr', *around)]).buffer(0.0006).buffer(-0.0006).intersection(whole))
+    # crumbs cut off from their own land go to the neighbour they touch
+    for k in around:
+        whole_k = polygons(unary_union(got[k]))
+        big = [p for p in whole_k if p.area > CRUMB]
+        for p in whole_k:
+            if p.area <= CRUMB:
+                other = max((q for q in around if q != k), key=lambda q: p.buffer(0.01).intersection(geo[q]).area)
+                touch = p.buffer(0.01).intersection(geo[other]).area
+                if touch > 1e-5:
+                    got[other].append(p.buffer(0.0006, join_style=2).difference(whole))
+                else:
+                    big.append(p)
+        got[k] = big
+    # Loebau, Neumark and Lautenburg are the land of Kulm, with Thorn
+    LOEBAU = Polygon([(18.85, 53.65), (20.05, 53.65), (20.05, 53.12), (19.92, 53.13), (19.84, 53.18), (19.76, 53.19), (19.68, 53.24), (19.58, 53.21), (18.85, 53.21)])
+    got['poz'] += [g.intersection(LOEBAU).buffer(0.0006, join_style=2).difference(whole) for k in ('wpr', 'plo') for g in got[k]]
+    for k in ('wpr', 'plo'):
+        got[k] = [g.difference(LOEBAU) for g in got[k]]
+    done = [geo['epr']]
+    for k in around:
+        geo[k] = multi(unary_union(got[k]).difference(unary_union(done)))
+        done.append(geo[k])
+
+
 def carve(geo, folder):
     """{province: geometry} -> the same with the lands moved and the new provinces added"""
     geo = dict(geo)
+    prussia(geo, folder)
     order = list(geo)
     for old, new, where in moves(folder):
         pieces, rest = [], []

@@ -59,6 +59,23 @@ describe('снабжение', () => {
     expect(cut(s)).toEqual(['mor']);
   });
 
+  it('отрезанные от столицы земли снабжает союзная держава, если сама не отрезана', () => {
+    // Вена осаждена, Бельгия, Люксембург и Брейсгау — рядом с союзной Францией
+    const s = newGame(1, 'seven');
+    const west = ['blg', 'lmb', 'lux', 'fbg'] as RegionId[];
+    for (const id of REGION_IDS) if (s.regions[id].owner === 'AUT' && ![...west, 'aut', 'hun', 'zad', 'zat'].includes(id)) s.regions[id].owner = 'PRU';
+    for (const id of NEIGHBORS.aut) s.regions[id].owner = 'PRU';
+    for (const id of ['lie', 'rhl', 'osw', 'bad'] as RegionId[]) s.regions[id].owner = 'PRU';
+    for (const id of west) s.regions[id].troops = 5;
+    setRelation(s, 'PRU', 'AUT', 'war');
+    setRelation(s, 'AUT', 'BOU', 'ally');
+    expect(cut(s, 'AUT')).toContain('aut');
+    for (const id of ['blg', 'lux', 'fbg'] as RegionId[]) expect(cut(s, 'AUT'), id).not.toContain(id);
+    // просто пропускать мало: без союза хлеба не дадут
+    setRelation(s, 'AUT', 'BOU', 'peace');
+    expect(cut(s, 'AUT')).toEqual(expect.arrayContaining(['blg', 'fbg']));
+  });
+
   it('каждый ход гибнет двадцатая часть, хотя бы один отряд; пробился — потерь нет', () => {
     const s = pocket(['fra', 'orl', 'mor', 'gre']);
     s.regions.gre.troops = 1;

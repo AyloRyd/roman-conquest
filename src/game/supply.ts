@@ -1,10 +1,10 @@
 import { BALANCE as B, CAPITALS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS } from './data';
-import { atWar, canPass, guestsIn, sideOf } from './diplomacy';
+import { allied, atWar, canPass, guestsIn, sideOf } from './diplomacy';
 import type { FactionId, GameState, RegionId, Side } from './types';
 
 /**
  * Снабжение: от столицы к армии должен вести путь по своим землям, землям союзников и тех, кто пропускает войска,
- * в том числе морем. Гостей в земле союзника кормит и он сам, пока его обозы туда доходят. Нет ни того ни другого,
+ * в том числе морем. Годится и путь от союзной державы: и её гостей, и отрезанные от столицы земли друга кормит она сама, пока её обозы туда доходят. Нет ни того ни другого,
  * а рядом враг — армия в окружении. В Египте, где флот сожжён по сюжету,
  * и в партиях до дипломатии снабжения нет; малые государства его тоже не считают.
  */
@@ -96,7 +96,7 @@ export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
   const own = held(s, f);
   const guests = (Object.keys(s.guests) as RegionId[]).filter((id) => s.guests[id]?.[f]);
   const line = lifeline(s, f, open, own);
-  /** Хозяин земли — союзная держава, и его обозы сюда доходят: гостей он прокормит. Так живут и армии погибшей страны. */
+  /** Хозяин земли — держава, которая пускает к себе, и его обозы сюда доходят: гостей он прокормит. Так живут и армии погибшей страны. */
   const hosts = new Map<FactionId, Reach>();
   const fed = (id: RegionId) => {
     const host = s.regions[id].owner;
@@ -110,11 +110,14 @@ export function cutOff(s: GameState, f: FactionId): Set<RegionId> {
     if (line.has(id) || seen.has(id)) continue;
     const pocket = spread(id, open);
     let foe = false;
+    let helped = false;
     for (const x of pocket) {
       seen.add(x);
+      // союзник снабжает не только гостей: от него обозы идут и дальше, по землям друга
+      helped ||= allied(s, f, sideOf(s, x)) && fed(x);
       foe ||= NEAR[x].some((n) => atWar(s, f, sideOf(s, n)));
     }
-    if (foe) for (const x of pocket) if (s.regions[x].owner === f || (s.guests[x]?.[f] && !fed(x))) cut.add(x);
+    if (foe && !helped) for (const x of pocket) if (s.regions[x].owner === f || (s.guests[x]?.[f] && !fed(x))) cut.add(x);
   }
   return cut;
 }

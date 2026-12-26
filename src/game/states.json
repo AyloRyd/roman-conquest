@@ -1,5 +1,5 @@
 {
-  "FRA": {"name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "tls", "rou", "rge", "prv", "nic", "cor", "lyo", "dau", "svy", "nmd", "bre", "gui", "gsc", "blg", "lie", "lux", "rhl", "klv", "pfz", "als", "lor", "shm", "nan", "bur", "frc", "pie", "gen"]},
+  "FRA": {"name": "Франция", "home": "R", "parts": ["fra", "orl", "lim", "pic", "loi", "poi", "lan", "tls", "rou", "rge", "prv", "nic", "cor", "lyo", "dau", "svy", "nmd", "bre", "gui", "gsc", "blg", "lie", "lmb", "lux", "rhl", "klv", "pfz", "als", "lor", "shm", "nan", "bur", "frc", "pie", "gen"]},
   "SAR": {"name": "Сардинское королевство", "home": "NEU", "parts": ["sar"]},
   "CIS": {"name": "Итальянская республика", "home": "NEU", "parts": ["ita", "bgm", "prm", "bol"]},
   "TUS": {"name": "Королевство Этрурия", "home": "NEU", "parts": ["flo", "pis", "sie"]},

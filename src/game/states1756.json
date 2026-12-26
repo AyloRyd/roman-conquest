@@ -4,7 +4,7 @@
   "GBR": {"name": "Британия", "home": "GBR", "parts": ["gbr", "wsx", "mid", "ean", "nen", "yrk", "wls", "sco", "abe", "hig", "irl", "uls", "mun", "mnr"]},
   "HNV": {"name": "Ганновер (уния с Британией)", "home": "GBR", "parts": ["han", "brm"]},
   "AUT": {"name": "Австрия", "home": "AUT", "parts": ["aut", "oen", "sty", "tir", "boh", "prg", "mor", "hun", "zad", "zat", "uzh", "ban", "svk", "tra", "ill", "cro", "slv"]},
-  "ANL": {"name": "Австрийские Нидерланды", "home": "AUT", "parts": ["blg", "lux"]},
+  "ANL": {"name": "Австрийские Нидерланды", "home": "AUT", "parts": ["blg", "lmb", "lux"]},
   "LOM": {"name": "Австрийская Ломбардия", "home": "AUT", "parts": ["ita"]},
   "VOR": {"name": "Передняя Австрия", "home": "AUT", "parts": ["fbg"]},
   "PRU": {"name": "Пруссия", "home": "PRU", "parts": ["pru", "brb", "nmk", "enk", "klv", "pom", "klb", "sil", "usl", "glz", "epr", "obl", "gum"]},

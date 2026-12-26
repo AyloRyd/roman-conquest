@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.16.1**
+**Version 2.17.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. When enemies stand i
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-289 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+290 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland; Austrian Poland is optional and joins once taken), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover; the Prussian enclaves and Swedish Pomerania are optional and join once taken). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
@@ -27,7 +27,7 @@ To raise recruits, tap your province, set the number with the slider and press "
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 
-Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. In the land of an allied power the host feeds its guests too, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
+Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An allied power feeds its guests too, and the lands of its friend that it can reach, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
 part of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens in the last
@@ -139,7 +139,7 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
 The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
-The borders of 1756 are cut by `tools/map/seven.py`, called from there: 25 provinces such as Ermland, Polish Livonia, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
+The borders of 1756 are cut by `tools/map/seven.py`, called from there: 26 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
 To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes about half a minute.
 `<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)
