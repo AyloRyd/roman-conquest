@@ -995,6 +995,32 @@ describe('мир со всем альянсом', () => {
     expect(texts(after)).toContain('Роман');
   });
 
+  it('войска из отданных земель уходят в ближайшую свою, а не в столицу, и игрок об этом узнаёт', () => {
+    const s = clear(newGame(1));
+    setRelation(s, 'R', 'RUS', 'war');
+    give(s, 'RUS', [...landsOf(s, 'R')].filter((id) => id !== 'fra'), 1);
+    // Роман занял Литву, Вильну и Варшаву: первые две отдаёт
+    give(s, 'R', ['lit', 'vln'], 7);
+    give(s, 'R', ['ppl'], 2);
+    s.regions.fra.troops = 5000;
+    const after = play(s, { type: 'peace', side: 'RUS', give: ['lit', 'vln'] });
+    expect(relation(after, 'R', 'RUS')).toBe('peace');
+    expect([after.regions.lit.owner, after.regions.vln.owner]).toEqual(['RUS', 'RUS']);
+    expect([after.regions.ppl.troops, after.regions.fra.troops]).toEqual([16, 5000]);
+    expect(texts(after)).toContain('войска ушли из отданных земель');
+    expect(JSON.stringify(after.notice?.news)).toContain('войска ушли из отданных земель');
+  });
+
+  it('своя земля только за морем или через чужие страны — армия всё равно дойдёт', () => {
+    const s = clear(newGame(1));
+    setRelation(s, 'R', 'RUS', 'war');
+    give(s, 'RUS', [...landsOf(s, 'R')].filter((id) => id !== 'fra'), 1);
+    give(s, 'R', ['lit'], 7);
+    s.regions.fra.troops = 5000;
+    const after = play(s, { type: 'peace', side: 'RUS', give: ['lit'] });
+    expect([after.regions.lit.owner, after.regions.fra.troops]).toEqual(['RUS', 5007]);
+  });
+
   it('альянс отказал — воюют все по-прежнему, а отдельно с одной страной говорить можно', () => {
     const s = play(newGame(1), { type: 'peace', side: 'AUT', all: true });
     for (const x of foes) expect(atWar(s, 'R', x), x).toBe(true);
