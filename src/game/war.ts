@@ -1,7 +1,7 @@
 import { startingRegions } from './data';
 import { allied, atWar, landsOf, lawful, livingSides, pair, sideOf, troopsOf } from './diplomacy';
 import { lands } from './engine';
-import type { GameState, RegionId, Side } from './types';
+import type { GameState, RegionId, ScenarioId, Side } from './types';
 
 /** Война с одной страной глазами игрока. */
 export interface War {
@@ -18,10 +18,10 @@ export interface War {
   fallen: boolean;
 }
 
-let start: Pick<GameState, 'regions'> | null = null;
-/** Земли стороны в 1803 году. */
+const starts: Partial<Record<ScenarioId, Pick<GameState, 'regions' | 'scenario'>>> = {};
+/** Земли стороны в начале партии. */
 const first = (s: GameState, side: Side) => {
-  start ??= { regions: startingRegions() };
+  const start = (starts[s.scenario] ??= { regions: startingRegions(s.scenario), scenario: s.scenario });
   return lands(s).filter((id) => sideOf(start as GameState, id) === side);
 };
 
@@ -33,7 +33,7 @@ export function warsOf(s: GameState, f: Side): War[] {
     .map((key) => key.split('|'))
     .filter((sides) => sides.includes(f))
     .map(([a, b]) => (a === f ? b : a))
-    .filter((x) => atWar(s, f, x) && (landsOf(s, x).length || lands(s).some((id) => lawful(id) === x)))
+    .filter((x) => atWar(s, f, x) && (landsOf(s, x).length || lands(s).some((id) => lawful(s, id) === x)))
     .map((side) => {
       const war = s.since?.[pair(f, side)];
       const share = (from: Side, to: Side) => {

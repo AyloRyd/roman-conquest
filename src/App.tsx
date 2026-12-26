@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { OnlineStart, RoomLobby } from './components/Lobby';
 import { OnlineGame } from './components/OnlineGame';
+import { Offers } from './components/Diplomacy';
 import { Field, useDesk } from './components/Field';
 import { Modal } from './components/Modal';
 import { SnowToggle } from './components/SnowToggle';
 import { TitleScreen } from './components/TitleScreen';
 import { noticeText } from './components/Toast';
-import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES } from './game/texts';
+import { DIALOGS, EGYPT_RULES, MULTI_RULES, RULES, rulesOf, SEVEN_RULES } from './game/texts';
 import { useGame } from './hooks/useGame';
 import { normalizeCode, normalizeKey, SERVER, savedName, useRoom } from './net/online';
 
@@ -67,7 +68,9 @@ export function App() {
   return (
     <>
       {started ? (
-        <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, game.players[0]) }} onMenu={() => setPanel('menu')}>
+        <Field desk={desk} game={game} dispatch={dispatch} notice={game.notice && { id: game.notice.id, text: noticeText(game.notice, game.players[0]) }} onMenu={() => setPanel('menu')}
+          offers={!game.over && <Offers game={game} viewer={game.players[0]} names={{}} onAnswer={(offer, accept, counter) => dispatch({ type: 'answer', offer, accept, ...(counter ? { counter } : {}) })} />}
+        >
           {game.dialog && (
             <Modal face={game.players[0]} {...DIALOGS[game.dialog](game, best)} onOk={game.over ? () => restart() : () => dispatch({ type: 'closeDialog' })} onEscape={game.over ? undefined : () => dispatch({ type: 'closeDialog' })} />
           )}
@@ -86,6 +89,7 @@ export function App() {
           title="Как играть"
           sections={[
             { title: '⚔️ Европа, 1803', text: RULES },
+            { title: '👑 Семилетняя война, 1756', text: SEVEN_RULES },
             { title: '🐫 Египетский поход', text: EGYPT_RULES },
             ...(SERVER ? [{ title: '🌐 Игра по сети', text: MULTI_RULES }] : []),
           ]}
@@ -96,7 +100,7 @@ export function App() {
       {panel === 'menu' && (
         <Modal
           title="Меню"
-          sections={[{ title: 'Правила', text: game.scenario === 'egypt' ? EGYPT_RULES : RULES }]}
+          sections={rulesOf(game.scenario)}
           button="Продолжить"
           onOk={close}
           extra={{

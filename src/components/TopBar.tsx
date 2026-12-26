@@ -1,6 +1,6 @@
 import { FACTIONS } from '../game/data';
 import { troopsOf } from '../game/diplomacy';
-import { goalsTaken, income, lands, me, ownedBy, scenario, season, turnsLeft, year } from '../game/engine';
+import { goalsTaken, income, lands, me, ownedBy, scenario, month, seasonIndex, turnsLeft, year } from '../game/engine';
 import { menShort } from '../game/men';
 import type { FactionId, GameState } from '../game/types';
 import { Face } from './Flag';
@@ -37,8 +37,8 @@ export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
         <div>
           <h1>{title}</h1>
           <p>
-            <Icon name={SEASON[(game.turn - 1) % 4]} />
-            {season(game).split(' ')[1]} {year(game)}, ход {game.turn}
+            <Icon name={SEASON[seasonIndex(game)]} />
+            {month(game).split(' ')[1]} {year(game)}, ход {game.turn}
           </p>
         </div>
       </div>
@@ -46,6 +46,7 @@ export function TopBar({ game, onMenu, viewer = me(game) }: Props) {
         <Stat icon="shako" value={f === me(game) ? menShort(game.reserve) : '—'} label="в резерве" />
         <Stat icon="recruits" value={`+${menShort(income(game, f))}`} label="за ход" />
         <Stat icon="sword" value={menShort(troopsOf(game, f))} label="под ружьём" />
+        {game.scenario === 'seven' && <Stat icon="hourglass" value={turnsLeft(game) ?? 0} label="ходов до мира" />}
         {egypt ? (
           <>
             <Stat icon="target" value={goalsTaken(game)} of={scenario(game).goals.length} label="целей взято" />

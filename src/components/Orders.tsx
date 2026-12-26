@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode } from 'react';
-import { BALANCE, FACTIONS, POPULATION, REGIONS, STATE_OF, STATES, UNIONS } from '../game/data';
-import { besieged, canDraft, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, united, unionOf } from '../game/engine';
+import { BALANCE, FACTIONS, POPULATION, REGIONS, UNIONS } from '../game/data';
+import { besieged, canDraft, canMarch, force, crossing, fallback, frozen, idle, routes, draftCap, draftRoom, marching, marchSize, me, ownedBy, party, pressing, ready, recruits, standOrder, united, unionOf, yieldOf } from '../game/engine';
 import { cutOff } from '../game/supply';
 import { atWar, canPass, guestsIn, lawful, relation, sideName, sideOf, truceLeft } from '../game/diplomacy';
 import { men, people } from '../game/men';
@@ -40,7 +40,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
   const side = sideOf(game, id);
   const guests = guestsIn(game, id);
   const union = unionOf(id);
-  const heir = lawful(id);
+  const heir = lawful(game, id);
   const mine = side === viewer;
   const rel = viewer && !mine && game.scenario !== 'egypt' ? relation(game, viewer, side) : null;
   const truce = viewer ? truceLeft(game, viewer, side) : 0;
@@ -53,7 +53,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
         <h2>{REGIONS[id].name}</h2>
         <p>
           {mine ? 'твоя земля' : sideName(side)}
-          {game.scenario === 'europe' && <CountryHint side={side} onOpen={onCountry} />}
+          {game.scenario !== 'egypt' && <CountryHint side={side} onOpen={onCountry} />}
         </p>
       </header>
       <dl>
@@ -63,7 +63,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
         </div>
         <div>
           <dt>Рекруты в ход</dt>
-          <dd>+{men(REGIONS[id].income)}</dd>
+          <dd>+{men(yieldOf(game, id))}</dd>
         </div>
         <div>
           <dt>Население</dt>
@@ -77,7 +77,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
         {rel === 'peace' && canPass(game, viewer!, side) && <Tag icon="gate" kind="ally">пропускает твои войска</Tag>}
         {rel === 'peace' && canPass(game, side, viewer!) && <Tag icon="gate">ты пропускаешь их войска</Tag>}
         {heir !== side && (
-          <Tag icon="flag">по закону {heir === viewer ? 'твоя' : STATES[STATE_OF[id]].home === 'NEU' ? STATES[heir].name : FACTIONS[heir as FactionId].name}</Tag>
+          <Tag icon="flag">по закону {heir === viewer ? 'твоя' : sideName(heir)}</Tag>
         )}
         {game.lent?.[id] && (
           <Tag icon="rings" kind="ally">
@@ -278,7 +278,7 @@ interface Props {
 
 /** Чужая земля, карточка которой открыта в свой ход: с ней можно вести дипломатию. */
 const foreign = (game: GameState, viewer: FactionId | null) =>
-  game.viewed && viewer === me(game) && !game.over && game.scenario === 'europe' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
+  game.viewed && viewer === me(game) && !game.over && game.scenario !== 'egypt' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
 
 export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy, diplo, onToggleDiplo, country }: Props) {
   const off = !!waiting || game.over;

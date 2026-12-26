@@ -3,7 +3,7 @@ import type { FactionId, GameState, ScenarioId } from './types';
 
 // v2: 29 земель, союзы и Египетский поход — старые сохранения не подходят
 const SAVE_KEY = 'roman_save_v2';
-const BEST_KEY: Record<ScenarioId, string> = { europe: 'roman_best_v2', egypt: 'roman_best_egypt' };
+const BEST_KEY: Record<ScenarioId, string> = { europe: 'roman_best_v3', seven: 'roman_best_seven', egypt: 'roman_best_egypt' };
 
 // Хранилище бывает недоступно (приватный режим, песочница) — тогда играем без сохранений.
 const attempt = <T>(fn: () => T, fallback: T): T => {
@@ -34,7 +34,13 @@ export const saveSnow = (moving: boolean) => attempt(() => localStorage.setItem(
 
 /** Рекорд у каждой державы свой; у Романа — под прежним ключом. */
 const bestKey = (scenario: ScenarioId, f: FactionId) => BEST_KEY[scenario] + (f === 'R' ? '' : `_${f}`);
-export const loadBest = (scenario: ScenarioId, f: FactionId = 'R') => attempt(() => Number(localStorage.getItem(bestKey(scenario, f))) || null, null);
+/** Рекорды тех времён, когда ход был сезоном, пересчитываются в месяцы. */
+const OLD_BEST: Partial<Record<ScenarioId, string>> = { europe: 'roman_best_v2' };
+export const loadBest = (scenario: ScenarioId, f: FactionId = 'R') =>
+  attempt(() => {
+    const old = Number(OLD_BEST[scenario] && localStorage.getItem(bestKey(scenario, f).replace(BEST_KEY[scenario], OLD_BEST[scenario]!)));
+    return Number(localStorage.getItem(bestKey(scenario, f))) || (old ? old * 3 - 2 : null);
+  }, null);
 export const saveBest = (scenario: ScenarioId, f: FactionId, turn: number) =>
   attempt(() => localStorage.setItem(bestKey(scenario, f), String(turn)), undefined);
 

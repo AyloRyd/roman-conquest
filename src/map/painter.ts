@@ -72,7 +72,7 @@ export class Painter {
 
   constructor(outlines: Record<string, string>) {
     for (const [name, d] of Object.entries(outlines)) {
-      const outline = parse(d, !name.startsWith('in:'));
+      const outline = parse(d, !/^in7?:/.test(name));
       this.outlines.set(name, outline);
       this.bounds[name] = outline.bounds;
     }

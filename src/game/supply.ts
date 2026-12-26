@@ -8,7 +8,8 @@ import type { FactionId, GameState, RegionId, Side } from './types';
  * а рядом враг — армия в окружении. В Египте, где флот сожжён по сюжету,
  * и в партиях до дипломатии снабжения нет; малые государства его тоже не считают.
  */
-const counted = (s: GameState, f: FactionId) => s.scenario === 'europe' && !s.classic && f !== 'NEU';
+const counted = (s: GameState, f: FactionId) => s.scenario !== 'egypt' && !s.classic && f !== 'NEU';
+/** У обоих сценариев на всей карте соседи одни и те же. */
 const NEAR = SCENARIO_NEIGHBORS.europe;
 
 /** Номера земель и их соседей: обход идёт по числам, это быстрее множества. */

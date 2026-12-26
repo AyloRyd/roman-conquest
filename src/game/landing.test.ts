@@ -122,7 +122,7 @@ describe('десант', () => {
     let seen = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let s = newGame(seed, 'europe', ['POR'] as FactionId[]);
-      for (let i = 0; i < 12 && !s.over; i++) {
+      for (let i = 0; i < 24 && !s.over; i++) {
         const was = s.landings ?? [];
         s = play(s, end);
         seen += (s.landings ??= []).length;

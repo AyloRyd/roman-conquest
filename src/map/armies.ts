@@ -1,4 +1,4 @@
-import { FACTIONS, REGIONS, SEATS } from '../game/data';
+import { FACTIONS, REGIONS, SEATS_IN } from '../game/data';
 import { atWar, guestsIn, sideName, sideOf } from '../game/diplomacy';
 import { cutOff } from '../game/supply';
 import { canMarch, force, frozen, home, lands, me } from '../game/engine';
@@ -52,7 +52,7 @@ export function stack(game: GameState, id: RegionId): Army[] {
 /** Чья столица и на месте ли хозяин. В Египте столица одна — дом Романа. */
 function seatOf(game: GameState, id: RegionId): Post['seat'] {
   if (game.scenario === 'egypt') return id === home(game) ? { side: 'R', held: game.regions[id].owner === 'R', power: true } : null;
-  const side = SEATS[id];
+  const side = SEATS_IN[game.scenario][id];
   // малое государство живо, пока его столица за ним самим
   return side ? { side, held: sideOf(game, id) === side, power: side in FACTIONS } : null;
 }
@@ -66,7 +66,7 @@ function trapped(game: GameState) {
 
 /** Страна, которая подписана у этой земли: здесь её столица, и она её держит. */
 function countryOf(game: GameState, id: RegionId) {
-  const side = seatOf(game, id)?.side ?? SEATS[id];
+  const side = seatOf(game, id)?.side ?? SEATS_IN[game.scenario][id];
   return side && sideOf(game, id) === side ? sideName(side) : '';
 }
 
@@ -140,14 +140,14 @@ function groupPost(game: GameState, { name, at: [x, y], lands, minor }: Group): 
   // столицы мелких государств издалека не видны, как и их армии
   const seat = minor ? null : (lands.map((id) => seatOf(game, id)).find(Boolean) ?? null);
   const main = lands.filter((id) => sideOf(game, id) === all[0].side);
-  const id = main.find((l) => SEATS[l]) ?? main[0] ?? lands.find((l) => stack(game, l).some((army) => army.side === all[0].side)) ?? lands[0];
+  const id = main.find((l) => SEATS_IN[game.scenario][l]) ?? main[0] ?? lands.find((l) => stack(game, l).some((army) => army.side === all[0].side)) ?? lands[0];
   const snow = lands.filter((l) => frozen(game, l)).length * 2 > lands.length;
   return [{ id, lands: lands.length > 1 ? lands : undefined, name, x, y, armies, split: others.length ? first.length : undefined, seat, snow, dim: false, rank: rankOf(seat) }];
 }
 /** Ярлыки издалека: по одному на край. В Египетском походе земель мало, там края не нужны. */
 export function groupPosts(game: GameState): Post[] {
   if (game.scenario === 'egypt') return [];
-  return GROUPS.flatMap((group) => groupPost(game, group))
+  return GROUPS[game.scenario].flatMap((group) => groupPost(game, group))
     .sort((a, b) => a.rank - b.rank)
     .concat(fleets(game));
 }

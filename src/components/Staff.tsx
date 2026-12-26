@@ -1,7 +1,9 @@
 import { BALANCE, CAPITAL_CITY, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS } from '../game/data';
 import { allied, atWar, defence, livingSides, relation, sideName, sideOf, truceLeft, troopsOf } from '../game/diplomacy';
-import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
+import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, monthAt, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
 import { men, menShort } from '../game/men';
+import { aimMet, tasksOf, warsAhead } from '../game/history';
+import { AIMS, type Step } from '../game/seven';
 import type { FactionId, GameState, RegionId } from '../game/types';
 import { Flag } from './Flag';
 import { Icon, type IconName } from './Icon';
@@ -14,7 +16,7 @@ const REL: Record<'war' | 'peace' | 'ally', { icon: IconName; text: string }> = 
 
 /** Кто есть кто: цвет на карте, силы и отношения. Заодно легенда карты. */
 export function Powers({ game, viewer, names = {} }: { game: GameState; viewer: FactionId | null; names?: Partial<Record<FactionId, string>> }) {
-  const europe = game.scenario === 'europe';
+  const europe = game.scenario !== 'egypt';
   const powers = [...new Set(lands(game).map((id) => game.regions[id].owner))]
     .filter((f) => f !== 'NEU')
     .map((f) => ({ f, troops: troopsOf(game, f), count: ownedBy(game, f).length }))
@@ -140,6 +142,54 @@ const Bar = ({ share, allied: more = 0 }: { share: number; allied?: number }) =>
   </span>
 );
 
+/** Семилетняя война: цель державы, идёт ли история своим чередом и что по ней делать дальше. */
+function Course({ game, f }: { game: GameState; f: FactionId }) {
+  const aim = AIMS[f];
+  const wars = game.astray ? [] : warsAhead(game, f, 3);
+  const tasks = game.astray ? [] : tasksOf(game, f, 6).slice(0, 5);
+  const when = (step: Pick<Step, 'turn'>) => (step.turn <= game.turn ? 'сейчас' : monthAt(game, step.turn));
+  return (
+    <>
+      {aim && (
+        <section>
+          <h5>
+            <Icon name="target" /> Цель к миру {aimMet(game, f) && <b>пока выполнена</b>}
+          </h5>
+          <p>{aim.text}.</p>
+          <p>
+            <Icon name="hourglass" /> Осталось ходов: {turnsLeft(game)} из {scenario(game).turns}
+          </p>
+        </section>
+      )}
+      <section>
+        <h5>
+          <Icon name="book" /> {game.astray ? 'История пошла другим путём' : 'История идёт как в учебнике'}
+        </h5>
+        {game.astray ? (
+          <p>{game.astray}. Теперь компьютер воюет по обстановке.</p>
+        ) : wars.length + tasks.length ? (
+          <ul className="goals">
+            {wars.map(([, foe, from]) => (
+              <li key={foe}>
+                <Icon name="sword" /> Объявить войну: {sideName(foe)}
+                <span>{when({ turn: from })}</span>
+              </li>
+            ))}
+            {tasks.map(({ id, step }) => (
+              <li key={id + step.turn}>
+                <Icon name="flag" /> Взять: {REGIONS[id].name}
+                <span>{when(step)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>В ближайшие полгода твоя держава новых земель не брала. Свернёшь с этого пути, и компьютер свернёт следом.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
 /** Штаб: сколько осталось до победы, какие объединения близко и где граница слабее врага. */
 export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | null }) {
   const f = viewer ?? 'R';
@@ -150,7 +200,9 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
   const wait = BALANCE.coalitionEvery - (game.turn % BALANCE.coalitionEvery || BALANCE.coalitionEvery);
   return (
     <div className="staff">
-      {game.scenario === 'egypt' ? (
+      {game.scenario === 'seven' ? (
+        <Course game={game} f={f} />
+      ) : game.scenario === 'egypt' ? (
         <section>
           <h5>
             <Icon name="target" /> Цели похода <b>{goalsTaken(game)} из {goals.length}</b>
@@ -199,7 +251,7 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
                 <Bar share={(parts.length - left.length) / parts.length} />
                 <small>
                   {left.length ? `Не хватает: ${left.slice(0, 4).map((p) => REGIONS[p].name).join(', ')}${left.length > 4 ? ` и ещё ${left.length - 4}` : ''}. ` : ''}
-                  {left.length ? `Даст` : 'Даёт'} +{men(bonus)} рекрутов в ход
+                  {left.length ? `Даст` : 'Даёт'} +{men(bonus * scenario(game).pace)} рекрутов в ход
                   {extra && `. Не обязательны, но войдут, если их занять: ${extra.map((p) => REGIONS[p].name).join(', ')}`}
                 </small>
               </div>

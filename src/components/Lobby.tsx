@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
-import { Atlas, AtlasView } from './Atlas';
+import { Atlas, AtlasView, eraOf } from './Atlas';
 import { ChatBox } from './ChatBox';
 import { Face, Flag } from './Flag';
 import { Icon } from './Icon';
@@ -85,10 +85,10 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
         </form>
         <h2>Или создай свою комнату</h2>
         <div className="campaigns">
-          {(['europe', 'egypt'] as const).map((id) => (
+          {(['europe', 'seven', 'egypt'] as const).map((id) => (
             <button key={id} className="campaign" disabled={busy} onClick={() => create(id)}>
               <span className="thumb">
-                <AtlasView view={id === 'europe' ? '170 400 420 300' : '560 760 420 300'} />
+                {id === 'seven' ? <Atlas era="seven" view="380 330 420 300" /> : <AtlasView view={id === 'europe' ? '170 400 420 300' : '560 760 420 300'} />}
               </span>
               <span className="about">
                 <b>{SCENARIOS[id].name}</b>
@@ -153,7 +153,8 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
   const host = mine?.host;
   const owner = (f: string) => room.seats.find((s) => s.faction === f);
   const picked = room.seats.filter((s) => s.faction).length;
-  const ready = !!owner('R') && picked >= 2;
+  const leader = PLAYABLE[room.scenario].includes('R');
+  const ready = (!leader || !!owner('R')) && picked >= 2;
   const share = async () => {
     const url = roomLink(room.code);
     try {
@@ -185,7 +186,7 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
       </header>
       <main className="room-main">
         <div className="room-map">
-          <Atlas view={room.scenario === 'egypt' ? '330 560 700 480' : '60 260 760 560'} lit={lit} />
+          <Atlas view={room.scenario === 'egypt' ? '330 560 700 480' : '60 260 760 560'} lit={lit} era={eraOf(room.scenario)} />
         </div>
         {STATUS[status] && (
           <p className="lobby-error" role="alert">
@@ -232,7 +233,9 @@ export function RoomLobby({ room, you, status, send, onLeave }: RoomProps) {
             ? 'Игру начнёт хозяин комнаты, у него корона.'
             : ready
               ? 'Всё готово. Свободными державами правит компьютер.'
-              : 'Нужны Роман и ещё хотя бы одна держава. Свободными правит компьютер.'}
+              : leader
+                ? 'Нужны Роман и ещё хотя бы одна держава. Свободными правит компьютер.'
+                : 'Нужны хотя бы две державы. Свободными правит компьютер.'}
         </p>
         {host && (
           <button className="brass" disabled={!ready} onClick={() => send({ t: 'start' })}>

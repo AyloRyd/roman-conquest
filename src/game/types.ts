@@ -1,6 +1,31 @@
-export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'NEU';
+export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'BOU' | 'POL' | 'NEU';
 
 export type RegionId =
+  | 'ltg'
+  | 'bct'
+  | 'erm'
+  | 'gum'
+  | 'obl'
+  | 'usl'
+  | 'glz'
+  | 'nmk'
+  | 'klb'
+  | 'klv'
+  | 'ans'
+  | 'lie'
+  | 'nan'
+  | 'hdm'
+  | 'old'
+  | 'brw'
+  | 'lpz'
+  | 'inn'
+  | 'fbg'
+  | 'svy'
+  | 'nic'
+  | 'bgm'
+  | 'prm'
+  | 'dlm'
+  | 'mnr'
   | 'chk'
   | 'eli'
   | 'lub'
@@ -268,11 +293,20 @@ export type RegionId =
 
 export type UnionId = 'warsaw' | 'rhine' | 'italy';
 
-/** europe — вся Европа; egypt — Египетский поход 1798 года. */
-export type ScenarioId = 'europe' | 'egypt';
+/** europe — вся Европа 1803 года; seven — Семилетняя война, 1756–1763; egypt — Египетский поход 1798 года. */
+export type ScenarioId = 'europe' | 'seven' | 'egypt';
+
+/** Государства эпохи: провинции, хозяин по праву (home) и название. */
+export type States = Record<string, { name: string; home: FactionId; parts: RegionId[] }>;
 
 export interface ScenarioInfo {
   name: string;
+  /** Ход — месяц. Год и месяц первого хода. */
+  year: number;
+  month: number;
+  /** Какая часть рекрутов из таблицы земель приходит за ход. */
+  pace: number;
+  states: States;
   /** Земли, в которых идёт игра; остальные — фон. */
   lands: RegionId[];
   /** Что надо взять для победы. */
@@ -324,7 +358,7 @@ export type Mode = 'deploy' | 'march';
 export type DeployStep = number | 'all';
 export type MarchShare = 'all' | 'half' | 'third';
 export type LogKind = 'turn' | 'good' | 'bad' | 'event' | 'plain';
-export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory' | 'story';
+export type Dialog = 'intro' | 'elba' | 'defeat' | 'victory' | 'story' | 'treaty';
 
 export interface LogEntry {
   id: number;
@@ -427,6 +461,8 @@ export interface GameState {
   /** Отказы: на каком ходу и почему. */
   refusals: Record<string, { turn: number; why: string }>;
   scenario: ScenarioId;
+  /** Семилетняя война: почему история пошла другим путём. Нет — идёт как в учебнике, и боты её придерживаются. */
+  astray?: string;
   /** Державы, за которые играют люди, по порядку ходов. Без Романа среди них им правит компьютер. */
   players: FactionId[];
   /** Чей сейчас ход: номер в players. */

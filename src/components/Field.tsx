@@ -65,7 +65,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
   // режим «Дипломатия» и выбранная в нём страна живут только на этом экране: партию они не меняют
   const [diploOn, setDiploOn] = useState(false);
   const [picked, setPicked] = useState<Side | null>(null);
-  const diplo = diploOn && game.scenario === 'europe';
+  const diplo = diploOn && game.scenario !== 'egypt';
   const country = diplo && picked && landsOf(game, picked).length ? picked : null;
   /** Открыть режим: сразу со страной той земли, на которую смотрели. */
   const toggleDiplo = () => {

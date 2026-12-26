@@ -15,6 +15,8 @@ for(const f of fc.features){
   if(f.id.startsWith('inner:')){(out.inner??={})[f.id.slice(6)]=path(f);continue;}
   if(f.id.startsWith('union:')){(out.unions??={})[f.id.slice(6)]=path(f);continue;}
   if(f.id.startsWith('state:')){(out.states??={})[f.id.slice(6)]=path(f);continue;}
+  if(f.id.startsWith('state7:')){(out.states7??={})[f.id.slice(7)]=path(f);continue;}
+  if(f.id.startsWith('inner7:')){(out.inner7??={})[f.id.slice(7)]=path(f);continue;}
   const a=d3.geoArea(f); if(a>2*Math.PI) console.error('WINDING?',f.id,a);
   // кружок с войсками — в центре самой большой части земли, а не всех островов разом
   const parts=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
