@@ -3,6 +3,7 @@ import { CHAPTER_IDS, chapterOf, type ChapterId } from '../game/chapters';
 import { FACTIONS, occupied, REGION_IDS, UNIONS } from '../game/data';
 import { lands, me, party, routes, scenario, united as joined } from '../game/engine';
 import { atWar, landsOf, sideOf, welcome } from '../game/diplomacy';
+import { onCourse, titled } from '../game/history';
 import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
 
@@ -78,8 +79,9 @@ function brushes(game: GameState, diplomacy: Side | null) {
     const fill = active.has(id) ? own : pale(own);
     return { paths: [id], fill, stroke: fill, width: 0.8, ...outline };
   };
-  // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
-  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && occupied(id, game.regions[id].owner, game.scenario) ? [{ paths: [id], fill: 'hatch' }] : []);
+  // занята чужими войсками — штриховка, а по договору своя уже нет; у выбранной земли она тоже остаётся, меняется только контур
+  const foreign = (id: RegionId) => (onCourse(game) ? titled(game, id) !== sideOf(game, id) : occupied(id, game.regions[id].owner, game.scenario));
+  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && foreign(id) ? [{ paths: [id], fill: 'hatch' }] : []);
   return { color, land, hatch };
 }
 

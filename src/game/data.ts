@@ -357,7 +357,10 @@ const eachChapter = <T,>(make: (id: ChapterId) => T) => Object.fromEntries(CHAPT
 export const STATE_IN: Record<ScenarioId, Record<RegionId, string>> = { europe: stateOf(STATES), egypt: stateOf(STATES), seven: stateOf(STATES_1756), ...eachChapter((id) => stateOf(CHAPTERS[id].states)) };
 export const STATE_OF = STATE_IN.europe;
 /** Названия всех государств всех эпох: одинаковые ключи значат одно и то же государство. */
-export const STATE_NAMES: Record<string, string> = Object.fromEntries([...CHAPTER_IDS.map((id) => CHAPTERS[id].states), STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])));
+export const STATE_NAMES: Record<string, string> = Object.fromEntries([
+  ...CHAPTER_IDS.flatMap((id) => Object.entries(CHAPTERS[id].later ?? {})),
+  ...[...CHAPTER_IDS.map((id) => CHAPTERS[id].states), STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])),
+]);
 /** Земля занята чужими войсками: у неё есть законный хозяин, и это не тот, кто в ней стоит. */
 export const occupied = (id: RegionId, owner: FactionId, era: ScenarioId = 'europe') => SCENARIOS[era].states[STATE_IN[era][id]].home !== owner;
 
@@ -1196,7 +1199,7 @@ export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
 const seats = (states: States) =>
   Object.fromEntries(Object.entries(states).map(([state, { home, parts }]) => (home === 'NEU' ? [parts[0], state] : [CAPITALS[home]!, home]))) as Partial<Record<RegionId, Side>>;
 export const SEATS = seats(STATES);
-export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756), ...eachChapter((id) => seats(CHAPTERS[id].states)) };
+export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756), ...eachChapter((id) => ({ ...Object.fromEntries(CHAPTERS[id].powers.map((f) => [CAPITALS[f]!, f])), ...seats(CHAPTERS[id].states) })) };
 /** Города-столицы: провинция часто зовётся иначе. */
 export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон', BOU: 'Париж', POL: 'Варшава', MOS: 'Москва', ENG: 'Лондон', BRA: 'Берлин', DNK: 'Копенгаген', NLD: 'Амстердам' };
 /** За кого можно играть в каждом сценарии. */
@@ -1204,7 +1207,8 @@ export const PLAYABLE: Record<ScenarioId, FactionId[]> = {
   europe: ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'],
   seven: ['PRU', 'GBR', 'AUT', 'BOU', 'RUS', 'SWE', 'ESP', 'POR', 'POL', 'OTT'],
   egypt: ['R', 'OTT'],
-  ...eachChapter((id) => CHAPTERS[id].powers),
+  // у кого в начале нет земель, за того не поиграешь: Португалия до 1640 года под Испанией
+  ...eachChapter((id) => CHAPTERS[id].powers.filter((f) => Object.values(CHAPTERS[id].states).some(({ home, parts }) => home === f && parts.length))),
 };
 
 /** Земли Египетского похода: Прованс с Тулоном, весь Египет, Палестина, Сирия, Мекка с Мединой и остальная Османская империя. */

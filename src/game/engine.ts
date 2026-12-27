@@ -1506,17 +1506,17 @@ function cessions(s: GameState) {
     const { troops } = s.regions[id];
     if (step.join) s.regions[id].troops = 0;
     else if (step.loss && !mine) s.regions[id].troops = Math.floor(troops * (1 - step.loss));
-    settle(s, id, to);
+    settle(s, id, to, step.troops);
     if (step.join) s.regions[id].troops = troops;
     remember(s, id);
   }
 }
 /** Земля переходит стороне: державе или малому государству, даже если раньше была не его. */
-function settle(s: GameState, id: RegionId, to: Side) {
+function settle(s: GameState, id: RegionId, to: Side, troops = 1) {
   handOver(s, id, ownerOf(to));
   if (ownerOf(to) !== 'NEU') return;
   if (sideOf(s, id) !== to) (s.granted ??= {})[id] = to;
-  s.regions[id].troops = 1;
+  s.regions[id].troops = troops;
 }
 /** Когда Португалия просит помощи у Британии. */
 const WARS_ALLY = turnAt(1762, 5);
