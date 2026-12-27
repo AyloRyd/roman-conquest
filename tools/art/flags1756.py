@@ -152,10 +152,16 @@ FLAGS = {
     'GEN': lambda d: cross(d, WHITE, RED), 'PRM': lambda d: cross(d, GOLD, BLUE), 'GDT': lambda d: rows(d, RED, WHITE, RED),
 }
 
-for side, draw in FLAGS.items():
+
+def save(side, draw):
     flag = Image.new('RGB', (N, N))
     draw(ImageDraw.Draw(flag))
     mask = Image.new('L', (N, N))
     ImageDraw.Draw(mask).ellipse([0, 0, N - 1, N - 1], fill=255)
     flag.putalpha(mask)
     flag.resize((SIDE, SIDE), Image.LANCZOS).save(OUT / f'{side}.webp', quality=88)
+
+
+if __name__ == '__main__':
+    for side, draw in FLAGS.items():
+        save(side, draw)
