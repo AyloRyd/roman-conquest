@@ -141,7 +141,7 @@ describe('Северная война: компьютер ведёт её как
       if (x.astray) why.push(x.astray);
       else s = x;
     }
-    expect(s, why.join('; ')).toMatchObject({ over: true, dialog: won ? 'victory' : 'defeat' });
+    expect(s, why.join('; ')).toMatchObject({ over: true, dialog: won ? 'victory' : 'treaty' });
     expect(aimMet(s!, f)).toBe(won);
   }, 60_000);
 });
