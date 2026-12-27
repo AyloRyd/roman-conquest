@@ -1354,7 +1354,9 @@ function thirdCoalition(s: GameState) {
 /** Земля досталась тому, кому должна была: строка летописи или сюжетное окно. */
 function remember(s: GameState, id: RegionId) {
   const steps = (historyOf(s).course[id] ?? []).filter((x) => x.turn <= s.turn + EARLY && holder(s, id, x) === sideOf(s, id));
-  const step = steps.at(-1);
+  // сначала то, чему пора сейчас: у следующего дела хозяин может быть тот же
+  const now = stepOf(s, id, s.turn);
+  const step = now && steps.includes(now) && !s.flags.includes(`${id}:${now.turn}`) ? now : steps.at(-1);
   const flag = `${id}:${step?.turn}`;
   // взяли раньше срока — засчитываем, только если это не прошлое дело: Москва у Романа всего месяц
   if (!step || (stepOf(s, id, s.turn) !== step && stepOf(s, id, s.turn + EARLY) !== step) || s.flags.includes(flag)) return;

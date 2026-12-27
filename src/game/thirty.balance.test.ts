@@ -8,8 +8,8 @@ it(`Тридцатилетняя война без игрока кончаетс
   let historic = 0;
   const why: Record<string, number> = {};
   for (let seed = 1; seed <= GAMES; seed++) {
-    const s = newGame(seed, 'thirty', ['R']);
-    s.regions.hej = { owner: 'R', troops: 0 };
+    const s = newGame(seed, 'thirty', ['PRU']);
+    s.regions.hej = { owner: 'PRU', troops: 0 };
     while (!s.over && !s.astray) apply(s, { type: 'endTurn' });
     if (!s.astray) historic++;
     else why[`${s.turn}: ${s.astray}`] = (why[`${s.turn}: ${s.astray}`] ?? 0) + 1;
