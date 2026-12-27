@@ -10,7 +10,7 @@
   "PRU": {"name": "Пруссия", "home": "PRU", "parts": ["pru", "brb", "nmk", "enk", "klv", "pom", "klb", "sil", "usl", "glz", "epr", "obl", "gum"]},
   "POL": {"name": "Речь Посполитая", "home": "POL", "parts": ["ppl", "plo", "kal", "poz", "wpr", "erm", "apo", "lub", "sdl", "apl", "ega", "ter", "sta", "bia", "lit", "zmu", "ltg", "grd", "bel", "pol", "vit", "mog", "vln", "zhi", "bct", "pod", "vin", "chk"]},
   "KUR": {"name": "Курляндия", "home": "NEU", "parts": ["kur"]},
-  "RUS": {"name": "Россия", "home": "RUS", "parts": ["rus", "smo", "std", "yar", "vla", "tve", "krs", "tul", "tam", "vrn", "ryz", "ost", "est", "ukr", "eli", "lev", "chg", "sum", "slo", "bgd", "stb", "nik", "ekt", "spb", "ing", "psk", "nvg", "olo", "arh", "kol", "vlg", "vol", "vya", "niz", "srt", "sim", "ast", "don", "vgd", "ura", "orb", "sib"]},
+  "RUS": {"name": "Россия", "home": "RUS", "parts": ["rus", "smo", "std", "yar", "vla", "tve", "krs", "tul", "tam", "vrn", "ryz", "ost", "est", "ukr", "prl", "eli", "lev", "chg", "sum", "slo", "bgd", "stb", "nik", "ekt", "spb", "ing", "psk", "nvg", "olo", "arh", "kol", "vlg", "vol", "vya", "niz", "srt", "sim", "ast", "don", "vgd", "ura", "orb", "sib"]},
   "OTT": {"name": "Османская империя", "home": "OTT", "parts": ["ott", "brs", "izm", "ana", "krm", "trb", "arm", "diy", "mes", "mos", "bsr", "has", "bul", "sof", "rum", "thr", "dob", "gre", "sal", "att", "pel", "ser", "kos", "mac", "bos", "hrz", "alb", "mng", "wal", "olt", "mol", "bes", "buk", "suc", "nov", "egy", "meg", "ueg", "lib", "sin", "pal", "syr", "hej"]},
   "KRI": {"name": "Крымское ханство", "home": "NEU", "parts": ["kry", "hrs", "zap", "kub", "stv"]},
   "KAB": {"name": "Кабарда", "home": "NEU", "parts": ["kab"]},

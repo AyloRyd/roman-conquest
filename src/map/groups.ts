@@ -20,7 +20,7 @@ const pickers = (states: States) => ({
 
 const RUSSIA: Area[] = [
   { name: 'Прибалтика и Беларусь', at: [645, 385], lands: ['est', 'ost', 'kur', 'lit', 'zmu', 'bel', 'grd', 'pol', 'vit', 'mog'] },
-  { name: 'Украина', at: [745, 497], lands: ['ukr', 'chk', 'eli', 'vln', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'nov', 'nik', 'hrs', 'kry', 'ekt', 'zap'] },
+  { name: 'Украина', at: [745, 497], lands: ['ukr', 'prl', 'chk', 'eli', 'vln', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'nov', 'nik', 'hrs', 'kry', 'ekt', 'zap'] },
   { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
   { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru'] },
 ];
@@ -64,7 +64,7 @@ const CRIMEA = old.of('KRI');
 /** Края 1756 года: те же места, но у других хозяев. */
 const RUSSIA_1756: Area[] = [
   { name: 'Прибалтика', at: [640, 345], lands: ['est', 'ost'] },
-  { name: 'Украина', at: [775, 480], lands: ['ukr', 'eli', 'lev', 'chg', 'sum', 'slo', 'bgd', 'stb', 'nik', 'ekt'] },
+  { name: 'Украина', at: [775, 480], lands: ['ukr', 'prl', 'eli', 'lev', 'chg', 'sum', 'slo', 'bgd', 'stb', 'nik', 'ekt'] },
   { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
   { name: 'Дон', at: [900, 480], lands: ['don', 'vgd'] },
 ];

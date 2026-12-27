@@ -1745,8 +1745,8 @@ function helpAllies(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>
 
 /** Где копятся нераспределённые рекруты державы. */
 function camp(s: GameState, f: FactionId): RegionId | undefined {
-  // Роман: во Франции или, после Абукира, в первой земле Востока
-  if (f === 'R' && s.scenario === 'egypt' && fleetLost(s)) return scenario(s).goals.find((id) => s.regions[id].owner === 'R');
+  // Роман: во Франции или, после Абукира и без Тулона, в первой земле Востока
+  if (f === 'R' && s.scenario === 'egypt' && (fleetLost(s) || s.regions[home(s)].owner !== 'R')) return scenario(s).goals.find((id) => s.regions[id].owner === 'R');
   const capital = f === 'R' ? home(s) : CAPITALS[f];
   if (capital && s.regions[capital].owner === f) return capital;
   return f === 'R' ? home(s) : refuge(s, f);
@@ -1797,7 +1797,10 @@ function endTurn(s: GameState) {
   if (s.over) return;
   const capital = s.regions[home(s)];
   if (isHuman(s, 'R') && capital.owner !== 'R') {
-    if (s.elbaUsed) romanFalls(s, 'waterloo');
+    // Египетский поход: Париж далеко, а без Тулона армии Востока не на чем плыть и неоткуда ждать помощи
+    if (s.scenario === 'egypt') {
+      if (goalsTaken(s) === 0) romanFalls(s, 'toulon');
+    } else if (s.elbaUsed) romanFalls(s, 'waterloo');
     else {
       s.elbaUsed = true;
       s.dialog = 'elba';
@@ -2055,7 +2058,7 @@ const PARENT: Record<string, string> = {
   // Греция начетверо
   sal: 'gre', att: 'gre', pel: 'gre',
   // границы 1756 года: Речь Посполитая, Пруссия, Саксония, Италия
-  ltg: 'ost', bct: 'ukr', erm: 'epr', gum: 'epr', obl: 'epr', usl: 'sil', glz: 'sil', nmk: 'brb', klb: 'pom', klv: 'rhl', ans: 'enk', lie: 'blg', lmb: 'blg', nan: 'shm', hdm: 'hes', old: 'wes', brw: 'wes', lpz: 'sax', inn: 'oen', fbg: 'bad', svy: 'dau', nic: 'prv', bgm: 'ita', prm: 'ita', dlm: 'ill', ist: 'ill', mnr: 'val',
+  ltg: 'ost', bct: 'ukr', prl: 'ukr', erm: 'epr', gum: 'epr', obl: 'epr', usl: 'sil', glz: 'sil', nmk: 'brb', klb: 'pom', klv: 'rhl', ans: 'enk', lie: 'blg', lmb: 'blg', nan: 'shm', hdm: 'hes', old: 'wes', brw: 'wes', lpz: 'sax', inn: 'oen', fbg: 'bad', svy: 'dau', nic: 'prv', bgm: 'ita', prm: 'ita', dlm: 'ill', ist: 'ill', mnr: 'val',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };
