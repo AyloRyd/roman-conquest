@@ -455,6 +455,9 @@ def borders(geo, states, land):
     res = [{'type': 'Feature', 'id': 'base:land', 'properties': {}, 'geometry': mapping(land)}, *outlines(geo, states, land)]
     # the same for the states of 1756: state7:X, inner7:X
     res += outlines(geo, load_states('states1756.json'), land, '7')
+    # and for the scenarios of src/game/chapters.ts: state@thirty:X, inner@thirty:X
+    for era, name in (('thirty', 'states1618.json'), ('north', 'states1700.json')):
+        res += outlines(geo, load_states(name), land, '@' + era)
     for union, (parts, extra) in unions().items():
         sets = {union: between(geo, parts)}
         # an optional land has its borders apart, union:X:land, and so has a pair of them: the game shows them once both are in

@@ -15,6 +15,8 @@ for(const f of fc.features){
   if(f.id.startsWith('inner:')){(out.inner??={})[f.id.slice(6)]=path(f);continue;}
   if(f.id.startsWith('union:')){(out.unions??={})[f.id.slice(6)]=path(f);continue;}
   if(f.id.startsWith('state:')){(out.states??={})[f.id.slice(6)]=path(f);continue;}
+  const era=f.id.match(/^(state|inner)@(\w+):(.+)$/);
+  if(era){const e=((out.eras??={})[era[2]]??={states:{},inner:{}});e[era[1]==='state'?'states':'inner'][era[3]]=path(f);continue;}
   if(f.id.startsWith('state7:')){(out.states7??={})[f.id.slice(7)]=path(f);continue;}
   if(f.id.startsWith('inner7:')){(out.inner7??={})[f.id.slice(7)]=path(f);continue;}
   const a=d3.geoArea(f); if(a>2*Math.PI) console.error('WINDING?',f.id,a);

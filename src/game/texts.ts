@@ -1,6 +1,7 @@
 import { BALANCE, CAPITAL_CITY, FACTIONS, REGION_IDS, SCENARIOS, UNION_IDS, UNIONS } from './data';
 import { men } from './men';
 import { livingSides, relation, sideName } from './diplomacy';
+import { chapterOf } from './chapters';
 import { EARLY, GRACE } from './course';
 import { LAST_TURN as LAST_1815, NAPOLEON } from './napoleon';
 import { AIMS, LAST_TURN } from './seven';
@@ -271,6 +272,16 @@ function foreignIntro(s: GameState, f: FactionId) {
   if (s.scenario === 'egypt') return { title: 'Султан', text: 'Роман плывёт из Тулона в Египет. Не дай ему взять Каир с Дельтой, Палестину и Сирию.', button: 'К оружию!' };
   const list = (kind: 'war' | 'ally') => livingSides(s).filter((x) => x !== f && relation(s, f, x) === kind).map(sideName).join(', ');
   const [foes, friends] = [list('war'), list('ally')];
+  const chapter = chapterOf(s.scenario);
+  if (chapter)
+    return {
+      title: `${FACTIONS[f].name}, ${chapter.year}`,
+      text:
+        `${chapter.scene} Твоя столица — ${CAPITAL_CITY[f]}.\n\n` +
+        (foes ? `Враги: ${foes}.\n` : 'Ты пока ни с кем не воюешь.\n') + (friends ? `Союзники: ${friends}.\n` : '') +
+        `\nТвоя цель ${chapter.deadline}: ${lower(chapter.history.aims[f]?.text)}. Ход — ${chapter.months === 1 ? 'месяц' : `месяцев: ${chapter.months}`}.\n\nПока ты держишься истории, компьютер тоже воюет как в учебнике; что было дальше, подскажет «Штаб». Свернёшь — он свернёт следом.`,
+      button: 'Начать!',
+    };
   if (s.scenario === 'seven')
     return {
       title: `${FACTIONS[f].name}, 1756`,
@@ -324,6 +335,12 @@ export const DIALOGS = {
           text: `Второй Парижский мир подписан, всё вышло как в учебнике.\n\n${FACTIONS[s.winner ?? s.players[0]].name} добилась своего: ${lower(NAPOLEON.aims[s.winner ?? s.players[0]]?.text)}.`,
           button: 'Ещё раз',
         }
+      : chapterOf(s.scenario) && s.turn >= chapterOf(s.scenario)!.history.last
+      ? {
+          title: 'Победа! 🏆',
+          text: `${s.astray ? `История пошла другим путём: ${s.astray}.` : chapterOf(s.scenario)!.peace.text}\n\n${FACTIONS[s.winner ?? s.players[0]].name} добилась своего: ${lower(chapterOf(s.scenario)!.history.aims[s.winner ?? s.players[0]]?.text)}.`,
+          button: 'Ещё раз',
+        }
       : s.scenario === 'seven' && s.turn >= LAST_TURN
       ? {
           title: 'Победа! 🏆',
@@ -354,6 +371,13 @@ export const DIALOGS = {
         text: 'Двенадцать лет войн позади. Роман на острове Святой Елены, Венский конгресс поделил Европу заново. Всё как в учебнике.' + (f ? `\n\nТвоя цель не достигнута: ${lower(NAPOLEON.aims[f]?.text)}.` : ''),
         button: 'Ещё раз',
       };
+    const chapter = chapterOf(s.scenario);
+    if (chapter)
+      return {
+        title: chapter.peace.title,
+        text: (s.astray ? `Войны позади, и история пошла другим путём: ${s.astray}. Каждый остался при том, что занял.` : chapter.peace.text) + (f ? `\n\nТвоя цель не достигнута: ${lower(chapter.history.aims[f]?.text)}.` : ''),
+        button: 'Ещё раз',
+      };
     return {
       title: 'Мир 1763 года 🕊️',
       text:
@@ -377,6 +401,7 @@ export const MULTI_RULES = `🌐 Игра по сети: каждый играе
 
 /** Правила сценария для меню партии. */
 export const rulesOf = (id: ScenarioId) => [
+  ...(chapterOf(id) ? [{ title: chapterOf(id)!.name, text: chapterOf(id)!.rules }] : []),
   ...(id === 'seven' ? [{ title: 'Семилетняя война', text: SEVEN_RULES }] : []),
   ...(id === 'europe' ? [{ title: 'Наполеоновские войны', text: NAPOLEON_RULES }] : []),
   { title: 'Правила', text: id === 'egypt' ? EGYPT_RULES : RULES },

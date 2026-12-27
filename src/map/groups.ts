@@ -97,4 +97,4 @@ const GROUPS_1756: Group[] = [
   { name: 'Балканы', at: [612, 668], lands: old.rest('OTT', ...OTTOMANS.slice(1)) },
   ...OTTOMANS.slice(1),
 ];
-export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756 };
+export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756, north: GROUPS_1756, thirty: GROUPS_1756 };

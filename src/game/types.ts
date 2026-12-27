@@ -1,4 +1,4 @@
-export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'BOU' | 'POL' | 'NEU';
+export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'BOU' | 'POL' | 'NEU' | 'MOS' | 'ENG' | 'BRA' | 'DNK' | 'NLD';
 
 export type RegionId =
   | 'ltg'
@@ -296,17 +296,19 @@ export type RegionId =
 
 export type UnionId = 'warsaw' | 'rhine' | 'italy';
 
-/** europe — вся Европа 1803 года; seven — Семилетняя война, 1756–1763; egypt — Египетский поход 1798 года. */
-export type ScenarioId = 'europe' | 'seven' | 'egypt';
+/** europe — вся Европа 1803 года; seven — Семилетняя война, 1756–1763; north — Северная война и война за испанское наследство, 1700–1721; thirty — Тридцатилетняя война и Потоп, 1618–1660; egypt — Египетский поход 1798 года. */
+export type ScenarioId = 'europe' | 'seven' | 'north' | 'thirty' | 'egypt';
 
 /** Государства эпохи: провинции, хозяин по праву (home) и название. */
 export type States = Record<string, { name: string; home: FactionId; parts: RegionId[] }>;
 
 export interface ScenarioInfo {
   name: string;
-  /** Ход — месяц. Год и месяц первого хода. */
+  /** Год и месяц первого хода. */
   year: number;
   month: number;
+  /** Сколько месяцев в ходу, обычно один. */
+  months?: number;
   /** Какая часть рекрутов из таблицы земель приходит за ход. */
   pace: number;
   states: States;

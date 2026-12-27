@@ -3,7 +3,7 @@ import type { FactionId, GameState, ScenarioId } from './types';
 
 // v2: 29 земель, союзы и Египетский поход — старые сохранения не подходят
 const SAVE_KEY = 'roman_save_v2';
-const BEST_KEY: Record<ScenarioId, string> = { europe: 'roman_best_v3', seven: 'roman_best_seven', egypt: 'roman_best_egypt' };
+const BEST_KEY: Record<ScenarioId, string> = { europe: 'roman_best_v3', seven: 'roman_best_seven', egypt: 'roman_best_egypt', north: 'roman_best_north', thirty: 'roman_best_thirty' };
 
 // Хранилище бывает недоступно (приватный режим, песочница) — тогда играем без сохранений.
 const attempt = <T>(fn: () => T, fallback: T): T => {

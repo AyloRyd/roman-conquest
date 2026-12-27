@@ -1,4 +1,5 @@
 import { EARLY, GRACE, type History, type Step } from './course';
+import { CHAPTERS } from './chapters';
 import { CAPITALS, FACTIONS, REGIONS } from './data';
 import { allied, atWar, landsOf, lawful, livingSides, ownerOf, sideName, sideOf } from './diplomacy';
 import { NAPOLEON } from './napoleon';
@@ -9,7 +10,7 @@ import type { FactionId, GameState, RegionId, ScenarioId, Side } from './types';
  * Историческая линия: идёт ли партия как в учебнике и что по нему впереди.
  * Пока её держатся люди, компьютер тоже воюет по расписанию; сойдёт кто-то с неё — дальше каждый за себя.
  */
-export const HISTORY: Partial<Record<ScenarioId, History>> = { europe: NAPOLEON, seven: SEVEN };
+export const HISTORY: Partial<Record<ScenarioId, History>> = { europe: NAPOLEON, seven: SEVEN, north: CHAPTERS.north.history, thirty: CHAPTERS.thirty.history };
 const NOTHING: History = { last: Infinity, belligerents: [], wars: [], allies: [], passages: [], course: {}, key: [], chronicle: [], aims: {}, strength: {}, posts: [] };
 export const historyOf = (s: GameState) => HISTORY[s.scenario] ?? NOTHING;
 export const onCourse = (s: GameState) => s.scenario in HISTORY && !s.astray;

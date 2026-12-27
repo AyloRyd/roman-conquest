@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FACTIONS, PLAYABLE, SCENARIOS } from '../game/data';
 import type { ScenarioId } from '../game/types';
+import { CHAPTER_IDS, chapterOf } from '../game/chapters';
 import { Atlas, AtlasView, eraOf } from './Atlas';
 import { ChatBox } from './ChatBox';
 import { Face, Flag } from './Flag';
@@ -85,10 +86,10 @@ export function OnlineStart({ code: linked, onEnter, onBack }: StartProps) {
         </form>
         <h2>Или создай свою комнату</h2>
         <div className="campaigns">
-          {(['europe', 'seven', 'egypt'] as const).map((id) => (
+          {(['europe', 'seven', ...CHAPTER_IDS, 'egypt'] as const).map((id) => (
             <button key={id} className="campaign" disabled={busy} onClick={() => create(id)}>
               <span className="thumb">
-                {id === 'seven' ? <Atlas era="seven" view="380 330 420 300" /> : <AtlasView view={id === 'europe' ? '170 400 420 300' : '560 760 420 300'} />}
+                {id === 'seven' || chapterOf(id) ? <Atlas era={eraOf(id)} view={chapterOf(id)?.card.view ?? '380 330 420 300'} /> : <AtlasView view={id === 'europe' ? '170 400 420 300' : '560 760 420 300'} />}
               </span>
               <span className="about">
                 <b>{SCENARIOS[id].name}</b>

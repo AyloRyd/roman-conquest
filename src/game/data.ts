@@ -1,3 +1,4 @@
+import { type ChapterId, CHAPTER_IDS, CHAPTERS } from './chapters';
 import { LAST_TURN, SEVEN_POWERS, sevenStart } from './seven';
 import statesJson from './states.json';
 import states1756 from './states1756.json';
@@ -16,6 +17,12 @@ export const FACTIONS: Record<FactionId, { name: string; color: string; dark: st
   // Семилетняя война: Франция Людовика XV и Речь Посполитая
   BOU: { name: 'Франция', color: '#4f7fdc', dark: '#23479c' },
   POL: { name: 'Речь Посполитая', color: '#d98aa5', dark: '#8f3f5c' },
+  // 1618 и 1700 годы: те же земли под прежними именами
+  MOS: { name: 'Русское царство', color: '#43a06a', dark: '#1e6038' },
+  ENG: { name: 'Англия', color: '#d0464d', dark: '#8e1f25' },
+  BRA: { name: 'Бранденбург', color: '#6a6a6a', dark: '#2e2e2e' },
+  DNK: { name: 'Дания-Норвегия', color: '#9c4a6b', dark: '#5f2340' },
+  NLD: { name: 'Нидерланды', color: '#8fae3e', dark: '#4f6518' },
   NEU: { name: 'Нейтралы', color: '#cdbf99', dark: '#7d6e48' },
 };
 
@@ -345,10 +352,12 @@ export const STATES = statesJson as States;
 export const STATES_1756 = states1756 as States;
 const stateOf = (states: States) => Object.fromEntries(Object.entries(states).flatMap(([state, info]) => info.parts.map((id) => [id, state]))) as Record<RegionId, string>;
 /** В каком государстве земля лежит в каждом сценарии. */
-export const STATE_IN: Record<ScenarioId, Record<RegionId, string>> = { europe: stateOf(STATES), egypt: stateOf(STATES), seven: stateOf(STATES_1756) };
+/** Одно и то же для каждого сценария из `chapters.ts`. */
+const eachChapter = <T,>(make: (id: ChapterId) => T) => Object.fromEntries(CHAPTER_IDS.map((id) => [id, make(id)])) as Record<ChapterId, T>;
+export const STATE_IN: Record<ScenarioId, Record<RegionId, string>> = { europe: stateOf(STATES), egypt: stateOf(STATES), seven: stateOf(STATES_1756), ...eachChapter((id) => stateOf(CHAPTERS[id].states)) };
 export const STATE_OF = STATE_IN.europe;
-/** Названия всех государств обеих эпох: одинаковые ключи значат одно и то же государство. */
-export const STATE_NAMES: Record<string, string> = Object.fromEntries([STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])));
+/** Названия всех государств всех эпох: одинаковые ключи значат одно и то же государство. */
+export const STATE_NAMES: Record<string, string> = Object.fromEntries([...CHAPTER_IDS.map((id) => CHAPTERS[id].states), STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])));
 /** Земля занята чужими войсками: у неё есть законный хозяин, и это не тот, кто в ней стоит. */
 export const occupied = (id: RegionId, owner: FactionId, era: ScenarioId = 'europe') => SCENARIOS[era].states[STATE_IN[era][id]].home !== owner;
 
@@ -1158,7 +1167,7 @@ export const OPEN_TO = ['PRU', 'AUT'];
 export const START_FRIENDS = ['ESP', 'BAV', 'WUR', 'BAD'];
 
 /** Столица Романа. В Египетском походе это Прованс: армия и флот стоят в Тулоне. */
-export const CAPITAL: Record<ScenarioId, RegionId> = { europe: 'fra', seven: 'fra', egypt: 'prv' };
+export const CAPITAL: Record<ScenarioId, RegionId> = { europe: 'fra', seven: 'fra', egypt: 'prv', ...eachChapter((): RegionId => 'fra') };
 /** Собственно Россия: зимой нападать сюда дорого, и над ней идёт снег. */
 export const WINTER_LANDS: RegionId[] = [
   'rus', 'smo', 'std', 'yar', 'vla', 'tve', 'krs', 'tul', 'bgd', 'tam', 'vrn', 'ryz', 'spb', 'ing', 'psk', 'nvg', 'olo', 'arh', 'kol', 'vlg',
@@ -1177,19 +1186,25 @@ export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
   POR: 'por',
   BOU: 'fra',
   POL: 'ppl',
+  MOS: 'rus',
+  ENG: 'gbr',
+  BRA: 'pru',
+  DNK: 'den',
+  NLD: 'ned',
 };
 /** Столица каждого государства, большого и малого: там на карте его флаг. */
 const seats = (states: States) =>
   Object.fromEntries(Object.entries(states).map(([state, { home, parts }]) => (home === 'NEU' ? [parts[0], state] : [CAPITALS[home]!, home]))) as Partial<Record<RegionId, Side>>;
 export const SEATS = seats(STATES);
-export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756) };
+export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756), ...eachChapter((id) => seats(CHAPTERS[id].states)) };
 /** Города-столицы: провинция часто зовётся иначе. */
-export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон', BOU: 'Париж', POL: 'Варшава' };
+export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон', BOU: 'Париж', POL: 'Варшава', MOS: 'Москва', ENG: 'Лондон', BRA: 'Берлин', DNK: 'Копенгаген', NLD: 'Амстердам' };
 /** За кого можно играть в каждом сценарии. */
 export const PLAYABLE: Record<ScenarioId, FactionId[]> = {
   europe: ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'],
   seven: ['PRU', 'GBR', 'AUT', 'BOU', 'RUS', 'SWE', 'ESP', 'POR', 'POL', 'OTT'],
   egypt: ['R', 'OTT'],
+  ...eachChapter((id) => CHAPTERS[id].powers),
 };
 
 /** Земли Египетского похода: Прованс с Тулоном, весь Египет, Палестина, Сирия, Мекка с Мединой и остальная Османская империя. */
@@ -1225,6 +1240,11 @@ export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
     turns: LAST_TURN,
     view: { x: 200, y: 230, w: 620, h: 620 },
   },
+  ...eachChapter((id): ScenarioInfo => {
+    const { name, year, month, months, pace, powers, states, armies, history, view } = CHAPTERS[id];
+    const start = Object.fromEntries(REGION_IDS.map((x) => [x, { owner: states[STATE_IN[id][x]].home, troops: armies[x] ?? 0 }]));
+    return { name, year, month, months, pace, states, lands: REGION_IDS, goals: REGION_IDS, ai: powers, land: LAND_EDGES, sea: SEA_EDGES, start, turns: history.last, view };
+  }),
   egypt: {
     name: 'Египетский поход',
     year: 1798,
