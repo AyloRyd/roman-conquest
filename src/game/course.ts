@@ -46,6 +46,8 @@ export interface Step {
   loss?: number;
   /** Гарнизон переходит к новому хозяину. */
   join?: boolean;
+  /** Сколько войск встаёт в земле, которую по договору или восстанием получило малое государство; обычно одно. */
+  troops?: number;
 }
 /** Дело без взятых земель: строка летописи, если условие выполнено. */
 export interface Note {
@@ -87,6 +89,8 @@ export interface Chapter {
   /** Державы, которые ходят сами; за любую можно играть. */
   powers: FactionId[];
   states: States;
+  /** Малые государства, которых в начале ещё нет: ключ и название. */
+  later?: Record<string, string>;
   /** Армии в начале, остальные земли пустые. */
   armies: Partial<Record<RegionId, number>>;
   history: History;
