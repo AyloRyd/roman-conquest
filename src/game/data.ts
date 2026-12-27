@@ -1442,6 +1442,8 @@ export const BALANCE = {
   courseRatio: 1.6,
   courseEdge: 2,
   courseLeast: 1.2,
+  /** Во сколько раз против живого игрока армия больше исторической в сценариях из `chapters.ts`. */
+  courseRally: 1.5,
   /** Сколько земель армия проходит за месяц по расписанию и сколько остаётся в столице. */
   courseMarch: 3,
   courseGuard: 1,

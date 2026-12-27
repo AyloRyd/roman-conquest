@@ -1060,7 +1060,7 @@ function answer(s: GameState, id: number, accept: boolean, counter?: Terms) {
   }
   const foes = all ? bloc(s, from, to) : [to];
   // пока предложение ждало, мир вокруг мог измениться
-  if (accept && !forbidden(s, kind, from, to) && validDemand(s, foes, demand) && validGive(s, from, foes, give)) {
+  if (accept && !forbidden(s, kind, from, to) && validDemand(s, foes, demand) && (offer.course ? give.every((x) => sideOf(s, x) === from) : validGive(s, from, foes, give))) {
     if (kind === 'peace') makePeace(s, from, foes, '', demand, give);
     else agree(s, kind, from, to);
     return checkVictory(s);
@@ -1493,7 +1493,7 @@ function armistice(s: GameState, [a, b, , to]: History['wars'][number]) {
   if ((x && y) || s.turn > to + EARLY) return;
   const [from, man] = x ? [b, a] : [a, b];
   if (!(from in FACTIONS)) return makePeace(s, from, [man]);
-  sendOffer(s, { kind: 'peace', from: from as FactionId, to: man as FactionId, demand: ceded(s, man, from), give: ceded(s, from, man) });
+  sendOffer(s, { kind: 'peace', from: from as FactionId, to: man as FactionId, demand: ceded(s, man, from), give: ceded(s, from, man), course: true });
   proclaim(s, `📨 Предложение (мир): ${sideName(from)} → ${sideName(man)}, на условиях истории.`, [from, man], 'plain');
 }
 /** Мирные договоры, присоединения и Венский конгресс: земли меняют хозяев без боя. У человека их силой не отнимают, но занятую Францию союзники возвращают Бурбонам. */
@@ -1566,7 +1566,9 @@ function followHistory(s: GameState, f: FactionId, landed: Set<RegionId>, hit: (
   // рекруты — ближе к следующему делу; армия больше исторической не растёт, пока не пришлось воевать с человеком
   const fighting = s.players.some((p) => isHuman(s, p) && atWar(s, f, p) && (!posted || atBorder(s, f, (x) => x === p)));
   let recruits = botRecruits(s, f);
-  if (!fighting) recruits = Math.min(recruits, Math.max(0, strengthOf(s, f) - troopsOf(s, f)));
+  // в большой войне у врага человека есть и другие дела по расписанию: без предела он сорвал бы их союзникам
+  const most = strengthOf(s, f) * (!fighting ? 1 : chapterOf(s.scenario) ? B.courseRally : Infinity);
+  recruits = Math.min(recruits, Math.max(0, Math.ceil(most) - troopsOf(s, f)));
   const drafted = new Map<RegionId, number>();
   const trapped = cut()(f);
   const mine = ownedBy(s, f).filter((id) => !trapped.has(id));

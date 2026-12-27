@@ -98,6 +98,51 @@ const GROUPS_1756: Group[] = [
   { name: 'Балканы', at: [612, 668], lands: old.rest('OTT', ...OTTOMANS.slice(1)) },
   ...OTTOMANS.slice(1),
 ];
+const early = pickers(CHAPTERS.thirty.states);
+const DENMARK_1618: RegionId[] = [...DENMARK, 'skn', 'gtl'];
+/** Края 1618 года: Чехия, Нидерланды и земли Речи Посполитой отдельно, потому что войны шли именно за них. */
+const BALTIC_1618: Area = { name: 'Прибалтика', at: [640, 345], lands: ['est', 'ing', 'spb', 'drp', 'ost', 'ltg', 'kur'] };
+const POLAND_1618: Area[] = [
+  BALTIC_1618,
+  { name: 'Литва и Беларусь', at: [660, 410], lands: ['lit', 'zmu', 'bia', 'grd', 'bel', 'vit', 'mog', 'pol', 'smo'] },
+  { name: 'Украина', at: [735, 497], lands: ['ukr', 'prl', 'chk', 'eli', 'lev', 'bct', 'vln', 'zhi', 'pod', 'vin', 'ter', 'ekt', 'chg'] },
+];
+const RUSSIA_1618: Area[] = [
+  { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
+  { name: 'Дон', at: [900, 480], lands: ['don', 'azv', 'vgd'] },
+];
+const FAR_1618: Area[] = [
+  { name: 'Нидерланды', at: [345, 463], lands: early.of('NLD', 'SPN') },
+  { name: 'Ломбардия', at: [400, 595], lands: early.of('LOM', 'MAN') },
+  { name: 'Верхний Рейн', at: [366, 545], lands: early.of('VOR', 'CMT', 'LOR') },
+];
+const GROUPS_1618: Group[] = [
+  { name: 'Франция', at: [287, 562], lands: early.of('BOU') },
+  { name: 'Испания', at: [160, 690], lands: early.rest('ESP', { lands: ['sar'] }) },
+  { name: 'Португалия', at: [78, 680], lands: early.of('PRT') },
+  { name: 'Британия', at: [262, 405], lands: early.rest('ENG', ...ISLES) },
+  ...ISLES,
+  ...FAR_1618,
+  { name: 'Швейцария', at: [381, 577], lands: early.of('HEL'), minor: true },
+  { name: 'Германия', at: [420, 490], lands: [...early.of('PLZ', 'SXN', 'POM', 'BAV', 'SLZ', 'FRK', 'ANS', 'SWA', 'WUR', 'BAD', 'COL', 'LIE', 'MUN', 'HKA', 'HDA', 'BRW', 'VER', 'MGD', 'OLD', 'THU', 'MEC'), 'enk', 'klv'], minor: true },
+  { name: 'Чехия', at: [500, 510], lands: early.of('CZE') },
+  { name: 'Италия', at: [447, 680], lands: [...early.rest('VEN', { lands: ['krt'] }), ...early.of('SVY', 'GEN', 'PRM', 'GDT', 'PAP', 'NAP'), 'sar'], minor: true },
+  { name: 'Дания', at: [431, 376], lands: DENMARK_1618 },
+  { name: 'Норвегия', at: [432, 258], lands: early.rest('DNK', { lands: DENMARK_1618 }) },
+  { name: 'Швеция', at: [518, 268], lands: early.rest('SWE', BALTIC_1618) },
+  { name: 'Бранденбург', at: [482, 440], lands: early.rest('BRA', { lands: ['enk', 'klv'] }) },
+  { name: 'Восточная Пруссия', at: [592, 402], lands: early.of('DPR') },
+  { name: 'Австрия', at: [525, 565], lands: early.of('AUT') },
+  { name: 'Трансильвания', at: [628, 585], lands: early.of('ERD') },
+  { name: 'Польша', at: [585, 465], lands: early.rest('POL', ...POLAND_1618) },
+  ...POLAND_1618,
+  { name: 'Россия', at: [785, 318], lands: early.rest('MOS', ...POLAND_1618, ...RUSSIA_1618) },
+  ...RUSSIA_1618,
+  { name: 'Крым и Кубань', at: [800, 560], lands: early.of('KRI') },
+  { name: 'Кавказ', at: [945, 590], lands: early.of('KAB', 'DAG', 'GEO') },
+  { name: 'Балканы', at: [612, 668], lands: [...early.rest('OTT', ...RUSSIA_1618, ...OTTOMANS.slice(1)), 'krt'] },
+  ...OTTOMANS.slice(1),
+];
 const late = pickers(CHAPTERS.north.states);
 const RUSSIA_1700: Area[] = [
   { name: 'Украина', at: [775, 480], lands: [...late.of('COS', 'ZPR'), 'ukr', 'slo'] },
@@ -142,4 +187,4 @@ const GROUPS_1700: Group[] = [
   { name: 'Балканы', at: [612, 668], lands: [...late.rest('OTT', ...OTTOMANS.slice(1)), 'pel'] },
   ...OTTOMANS.slice(1),
 ];
-export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756, north: GROUPS_1700, thirty: GROUPS_1756 };
+export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756, north: GROUPS_1700, thirty: GROUPS_1618 };
