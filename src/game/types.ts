@@ -394,6 +394,19 @@ export interface Offer {
   counter?: boolean;
 }
 
+/** Линия снабжения армии: земли от склада до неё. Готовы первые `head` и все с `tail`; сошлись — дорога работает. */
+export interface SupplyLine {
+  path: RegionId[];
+  head: number;
+  tail: number;
+  /** Дорога, по которой возят, пока строится новая. */
+  old?: RegionId[];
+  /** Линию перерезали: 1 — чинить ещё не начали, 2 — чинят со следующего хода. */
+  cut?: 1 | 2;
+  /** Проложена игроком: сама игра её не меняет, только чинит. */
+  manual?: true;
+}
+
 /** Десант в море: вышел в один ход, высаживается в следующий. */
 export interface Landing {
   id: number;
@@ -457,6 +470,8 @@ export interface GameState {
   stand?: Partial<Record<RegionId, FactionId>>;
   /** Неполный отряд рекрутов, который копится до следующего хода: доли от земель с малым набором. */
   carry?: Partial<Record<FactionId, number>>;
+  /** Линии снабжения, ключ — «держава>земля». Чего нет — самая короткая дорога, уже готовая. */
+  supply?: Record<string, SupplyLine>;
   /** Десанты в море: их видят все. */
   landings?: Landing[];
   offers: Offer[];
@@ -538,6 +553,8 @@ export type Action =
   | { type: 'reclaim'; region: RegionId }
   /** Приказ своей земле: стоять насмерть или отступить; повтор переключает обратно. */
   | { type: 'stand'; region: RegionId }
+  /** Проложить линию снабжения к своей армии по этим землям; path: null — снова доверить её игре. */
+  | { type: 'supply'; region: RegionId; path: RegionId[] | null }
   /** Общая атака: взять землю в удар или оставить в стороне; ударить по просматриваемой земле. */
   | { type: 'aside'; region: RegionId }
   | { type: 'assault' }

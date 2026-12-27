@@ -9,7 +9,10 @@ export interface Line {
   color?: string;
   /** Стрелка похода: белый пунктир с галочкой на конце, одинаковый для атаки и переброски. */
   arrow?: boolean;
+  /** Линия снабжения: работает, готовый кусок, ещё строится; `mark` — отмеченная игроком земля. */
+  supply?: 'on' | 'part' | 'gap' | 'mark';
 }
+const SUPPLY = { on: '#f2c230', part: '#f08a24', gap: '#f08a24', mark: '#fff' };
 
 /** Галочка на конце стрелки: длина её крыльев и угол между крылом и линией. */
 const HEAD = { long: 8, angle: 0.6 };
@@ -130,7 +133,18 @@ export class Pins {
       return { line: { points: [...points.slice(0, -1), tip], goal: points.at(-1)! }, head: { points: [wing(1), tip, wing(-1)], color: '#fff' } };
     });
     ctx.lineJoin = 'round';
-    stroke(orders.filter((line) => !line.arrow), 3.5, 0.9, []);
+    stroke(orders.filter((line) => !line.arrow && !line.supply), 3.5, 0.9, []);
+    const supply = orders.filter((line) => line.supply).map((line) => ({ ...line, color: SUPPLY[line.supply!] }));
+    if (supply.length) {
+      // тёмная обводка: золото видно и на светлых землях
+      const [solid, gaps, marks] = [['on', 'part'], ['gap'], ['mark']].map((kinds) => supply.filter((line) => kinds.includes(line.supply!)));
+      stroke([...solid, ...marks].map((line) => ({ ...line, color: '#2b2010' })), 6.5, 0.8, []);
+      stroke(gaps.map((line) => ({ ...line, color: '#2b2010' })), 5.5, 0.8, [9, 7]);
+      stroke(gaps, 3, 1, [9, 7]);
+      stroke(solid, 3.5, 1, []);
+      stroke(marks.map((line) => ({ ...line, color: '#2b2010' })), 15, 0.9, []);
+      stroke(marks, 10, 1, []);
+    }
     const pen = goal ? 1.9 : 1.4;
     // у путей бывают общие отрезки: рисуем каждый один раз, иначе полупрозрачные линии сложатся и станут ярче
     const legs = new Map<string, Line>();

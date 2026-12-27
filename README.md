@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.18.1**
+**Version 2.19.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -27,8 +27,9 @@ To raise recruits, tap your province, set the number with the slider and press "
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 
-Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An allied power feeds its guests too, and the lands of its friend that it can reach, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
-part of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
+Every army is fed by a supply line: a chain of provinces from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An allied power feeds its guests too, and the lands of its friend that it can reach.
+The longer the line, the weaker the army: the number next to its strength (×0,85) is the share that counts in battle. Your own provinces cost under a percent each, occupied ones near the enemy five. Select an army and press "Показать линию снабжения" (show the supply line) to see it on the map, and "Проложить самому" (lay it yourself) to choose its route; otherwise it follows the army and moves to a better road on its own.
+Cut the line and the army is encircled, even if another road exists: the line has to be laid again, growing from both surviving ends at the speed of a march. Until they meet, a part of the army dies every turn, it attacks and defends a quarter weaker still, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens in the last
 spring of the Peace of Amiens: the great wars are still ahead. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings

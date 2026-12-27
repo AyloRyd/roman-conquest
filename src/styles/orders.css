@@ -675,3 +675,29 @@
   min-height: 34px;
   padding-block: 4px;
 }
+
+/* линия снабжения выбранной армии */
+.supply {
+  padding: 10px 12px;
+}
+.supply p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.supply-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.supply .quiet {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+/* на телефоне карточки закрыли бы саму линию: пока её смотрят, остаётся только снабжение */
+.phone .orders:has(.supply.on) .brief > :not(.supply),
+.phone .orders:has(.supply.on) .controls > :not(.finish) {
+  display: none;
+}

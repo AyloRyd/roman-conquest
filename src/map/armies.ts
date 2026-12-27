@@ -1,6 +1,6 @@
 import { FACTIONS, REGIONS, SEATS_IN } from '../game/data';
 import { atWar, guestsIn, sideName, sideOf } from '../game/diplomacy';
-import { cutOff } from '../game/supply';
+import { counted, type Pockets, pockets } from '../game/supply';
 import { canMarch, force, frozen, home, lands, me } from '../game/engine';
 import { menShort } from '../game/men';
 import type { FactionId, GameState, Landing, RegionId, Side } from '../game/types';
@@ -11,6 +11,8 @@ export interface Army {
   side: Side;
   color: string;
   troops: number;
+  /** Какая доля силы осталась на конце линии снабжения; полная или неизвестна — нет. */
+  power?: number;
   /** Не гарнизон, а десант в море. */
   landing?: boolean;
 }
@@ -57,12 +59,17 @@ function seatOf(game: GameState, id: RegionId): Post['seat'] {
   return side ? { side, held: sideOf(game, id) === side, power: side in FACTIONS } : null;
 }
 
-/** Земли, где стоит чья-нибудь окружённая армия. */
-function trapped(game: GameState) {
-  const cut = new Set<RegionId>();
-  for (const f of Object.keys(FACTIONS) as FactionId[]) for (const id of cutOff(game, f)) if (force(game, f, id)) cut.add(id);
-  return cut;
+/** Армии земли вместе с их силой: она зависит от длины линии снабжения. */
+function rated(game: GameState, id: RegionId, rations: Pockets): Army[] {
+  return stack(game, id).map((army) => {
+    if (!(army.side in FACTIONS) || !counted(game, army.side as FactionId)) return army;
+    const power = Math.round(rations(army.side as FactionId).power(id) * 100) / 100;
+    return power < 1 ? { ...army, power } : army;
+  });
 }
+/** Стоит ли здесь чья-нибудь окружённая армия. */
+const trapped = (game: GameState, id: RegionId, rations: Pockets) =>
+  (Object.keys(FACTIONS) as FactionId[]).some((f) => force(game, f, id) > 0 && rations(f).has(id));
 
 /** Страна, которая подписана у этой земли: здесь её столица, и она её держит. */
 function countryOf(game: GameState, id: RegionId) {
@@ -88,15 +95,15 @@ const rankOf = (seat: Post['seat']) => (!seat ? 0 : seat.side === 'R' ? 3 : seat
 
 export function posts(game: GameState, diplo: boolean): Post[] {
   const tired = (id: RegionId, f: FactionId) => !diplo && game.mode === 'march' && game.regions[id].owner === f && !canMarch(game, id);
-  const cut = trapped(game);
+  const rations = pockets(game);
   return lands(game)
     .map((id): Post => {
       const seat = seatOf(game, id);
       const [x, y] = REGIONS[id].pos;
-      const armies = stack(game, id);
+      const armies = rated(game, id, rations);
       // пустая столица показывает один флаг
       if (!armies.length && seat?.held) armies.push({ side: seat.side, color: '', troops: 0 });
-      return { id, name: countryOf(game, id), x, y, armies, seat, snow: frozen(game, id), cut: cut.has(id), dim: !!armies.length && tired(id, me(game)), rank: rankOf(seat) };
+      return { id, name: countryOf(game, id), x, y, armies, seat, snow: frozen(game, id), cut: trapped(game, id, rations), dim: !!armies.length && tired(id, me(game)), rank: rankOf(seat) };
     })
     .sort((a, b) => a.rank - b.rank)
     .concat(fleets(game));

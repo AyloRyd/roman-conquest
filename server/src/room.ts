@@ -105,6 +105,7 @@ function move(game: GameState, action: unknown): Action | null {
   const land = (id: unknown) => REGION_IDS.includes(id as RegionId);
   if (a.type === 'lend' && land(a.region) && FACTIONS[a.to as FactionId]) return { type: 'lend', region: a.region as RegionId, to: a.to as FactionId };
   if (a.type === 'stand' && land(a.region)) return { type: 'stand', region: a.region as RegionId };
+  if (a.type === 'supply' && land(a.region) && (a.path === null || (Array.isArray(a.path) && a.path.length <= REGION_IDS.length && a.path.every(land)))) return { type: 'supply', region: a.region as RegionId, path: a.path as RegionId[] | null };
   if (a.type === 'reclaim' && land(a.region)) return { type: 'reclaim', region: a.region as RegionId };
   if (a.type === 'peace' && typeof a.side === 'string' && (livingSides(game).includes(a.side) || conquered(game, me(game), a.side))) {
     const terms = termsOf(a);

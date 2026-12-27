@@ -7,7 +7,7 @@ import { EARLY, GRACE, LEAD, type History } from './course';
 import { deviation, historyOf, holder, inForce, lawfulOwner, aimMet, onCourse, scheduled, stepOf, strengthOf, tasksOf, titled } from './history';
 import { NAPOLEON, THIRD } from './napoleon';
 import { at as turnAt, SEVEN_ALLIES, SEVEN_EVENTS, SEVEN_PASSAGES, SEVEN_WARS } from './seven';
-import { cutOff, type Pockets, pockets, refuge, resistance, vigour } from './supply';
+import { breakLines, carryLine, cutOff, orderLine, type Pockets, pockets, refuge, resistance, tendLines, vigour } from './supply';
 import type { Action, FactionId, GameState, Landing, LogKind, News, Notice, Offer, OfferKind, RegionId, RegionState, ScenarioId, Side, Terms, UnionId } from './types';
 
 /** Копия простых данных. В партии только они: числа, строки, списки и таблицы, а structuredClone на них в разы медленнее. */
@@ -222,8 +222,7 @@ export const draftCap = (id: RegionId, cut = false) => (!REGIONS[id].income ? 0 
 /** Окружена ли армия хозяина земли: пути к его столице нет. В землю малого союзника рекрутов везут из столицы того, кто ходит, даже если его армии там ещё нет. */
 export const besieged = (s: GameState, id: RegionId) => {
   const { owner } = s.regions[id];
-  if (owner !== 'NEU') return cutOff(s, owner).has(id);
-  return cutOff({ ...s, guests: { ...s.guests, [id]: { ...s.guests[id], [me(s)]: 1 } } }, me(s)).has(id);
+  return pockets(s)(owner === 'NEU' ? me(s) : owner).has(id);
 };
 export const draftRoom = (s: GameState, id: RegionId) => Math.max(0, draftCap(id, besieged(s, id)) - (s.drafted?.[id] ?? 0));
 
@@ -323,8 +322,9 @@ function startTurn(s: GameState, first = false) {
   const whose = multiplayer(s) ? ` · ${FACTIONS[me(s)].name}` : '';
   log(s, `Ход ${s.turn} · ${month(s)}${whose} · рекруты +${men(fresh < Math.floor(ready) ? fresh : recruits)}`, 'turn');
   if (fresh < Math.floor(ready) && !s.log.some((l) => l.text.startsWith('🪖 Армия мирного'))) log(s, `🪖 Армия мирного времени полна, больше ${men(peaceArmy(s, me(s)))} казна не содержит. Набор пойдёт, когда война подойдёт к границе или история свернёт.`);
+  tendLines(s, me(s));
   const trapped = [...cutOff(s, me(s))].filter((id) => force(s, me(s), id));
-  if (trapped.length) proclaim(s, `⚠️ В окружении: ${someLands(trapped)}. Пробей путь к столице, иначе армии там тают.`, [me(s)], 'bad');
+  if (trapped.length) proclaim(s, `⚠️ В окружении: ${someLands(trapped)}. Пока линию снабжения не проложат заново, армии там тают.`, [me(s)], 'bad');
   if (!round) return;
   if (!first && me(s) === 'R' && random(s) < B.eventChance) {
     const event = pick(s, s.scenario === 'egypt' ? EGYPT_EVENTS : EVENTS);
@@ -403,6 +403,7 @@ function withdraw(s: GameState, id: RegionId, by: FactionId) {
   const left = saved(troops);
   if (!to || !left) return;
   reinforce(s, owner, to, left);
+  carryLine(s, owner, id, to);
   if (isHuman(s, owner)) proclaim(s, `🏃 Армия отступила из «${REGIONS[id].name}» в «${REGIONS[to].name}», уцелело ${men(left)}.`, [owner], 'plain');
 }
 /** Переключатель приказа: сколько угодно раз, но в свой ход и пока есть куда отступать. */
@@ -489,6 +490,11 @@ function comeBack(s: GameState, f: FactionId, armies: Army[], left: number) {
 function take(s: GameState, f: FactionId, to: RegionId, left: number): Side | null {
   const { owner } = s.regions[to];
   const freed = seize(s, f, to, left);
+  const hungry = breakLines(s, to);
+  for (const x of s.players) {
+    const mine = hungry.filter(([side, id]) => side === x && id !== to).map(([, id]) => id);
+    if (mine.length) proclaim(s, `✂️ Линия снабжения перерезана в «${REGIONS[to].name}». Без снабжения: ${someLands(mine)}.`, [x], 'bad');
+  }
   if (onCourse(s)) remember(s, to);
   if (s.scenario !== 'egypt' && !s.classic) {
     if (CAPITALS[owner] === to) panic(s, owner, f);
@@ -603,6 +609,7 @@ function attack(s: GameState, sources: Army[], to: RegionId, fleet: Army[] = [])
   }
   const victim = sideOf(s, to);
   const freed = take(s, f, to, result.left);
+  for (const { from } of armies) carryLine(s, f, from, to);
   s.arrived.push(to);
   if (roman) s.wins++;
   if (freed) {
@@ -679,6 +686,7 @@ function sailHome(s: GameState, l: Landing, why = '') {
 function stepAshore(s: GameState, l: Landing) {
   if (s.regions[l.to].owner !== l.owner && !allied(s, l.owner, sideOf(s, l.to))) return false;
   leaveSea(s, [l]);
+  carryLine(s, l.owner, berth(s, l) ?? l.from, l.to);
   reinforce(s, l.owner, l.to, l.troops);
   if (l.owner === me(s)) rest(s, l.to, l.troops);
   log(s, `⛵ ${FACTIONS[l.owner].name}: десант (${men(l.troops)}) сошёл на берег, «${REGIONS[l.to].name}».`);
@@ -790,7 +798,9 @@ function tap(s: GameState, id: RegionId) {
   const n = marchSize(s, from);
   s.selected = s.viewed = null;
   if (friendly) {
+    const way = routes(s, from, me(s)).get(id);
     reinforce(s, me(s), from, -n);
+    carryLine(s, me(s), from, id, way);
     reinforce(s, me(s), id, n);
     rest(s, id, n);
     if (!own) return proclaim(s, `🛡️ ${sideName(me(s))}: армия (${men(n)}) встала ${allied(s, me(s), side) ? 'у союзника, ' : ''}в «${REGIONS[id].name}».`, [me(s), side], 'plain');
@@ -1187,7 +1197,10 @@ function enemiesTurn(s: GameState) {
     const whom = defender === 'R' ? 'Романа' : `стороны «${sideName(defender)}»`;
     if (result.won) {
       cut = pockets(s);
-      if (!take(s, faction, targetId, result.left))
+      const freed = take(s, faction, targetId, result.left);
+      carryLine(s, faction, id, targetId);
+      cut = pockets(s);
+      if (!freed)
         log(s, `🔥 ${FACTIONS[faction].name}: «${REGIONS[targetId].name}» отбита у ${whom}!`, human ? 'bad' : 'plain');
       if (!human && !landsOf(s, defender).length) log(s, `🏳️ ${sideName(defender)}: капитуляция перед державой «${FACTIONS[faction].name}»!`);
     } else {
@@ -1220,6 +1233,8 @@ function enemiesTurn(s: GameState) {
     }
     const mine = ownedBy(s, faction);
     if (!mine.length) continue;
+    tendLines(s, faction);
+    cut = pockets(s);
     if (onCourse(s)) {
       followHistory(s, faction, landed, (id, n, to, power) => aiStrike(faction, id, n, to, power), () => cut);
       starve(s, faction);
@@ -1275,7 +1290,7 @@ function enemiesTurn(s: GameState) {
         .filter((x) => foe(x) && !(abroad && crossing(s, id, x, faction)))
         .sort((a, b) => wall(a, faction) - wall(b, faction));
       // окружённая армия сначала ищет, где пробиться к своим
-      const out = power < 1 ? goals.find((x) => troops * power > wall(x, faction) * ratioOf(x) && neighbors(s, x).some((n) => at(n).owner === faction && !cut(faction).has(n))) : undefined;
+      const out = trapped.has(id) ? goals.find((x) => troops * power > wall(x, faction) * ratioOf(x) && neighbors(s, x).some((n) => at(n).owner === faction && !cut(faction).has(n))) : undefined;
       // враг за землёй, где пропускают: сначала войти в неё, ударить можно только следующим ходом
       const detour = goals.length ? undefined : throughHost(s, faction, id, foe).sort((a, b) => wall(a.to, faction) - wall(b.to, faction))[0];
       const targetId = out ?? goals[0] ?? detour?.to;
@@ -1290,6 +1305,7 @@ function enemiesTurn(s: GameState) {
       if (sea) embark(s, faction, id, targetId, n, sea);
       else if (detour) {
         reinforce(s, faction, id, -n);
+        carryLine(s, faction, id, detour.via);
         reinforce(s, faction, detour.via, n);
         landed.add(detour.via);
         continue; // это ещё не атака
@@ -1643,6 +1659,7 @@ function followHistory(s: GameState, f: FactionId, landed: Set<RegionId>, hit: (
       here = neighbors(s, here).filter((n) => steps.has(n)).sort((a, b) => steps.get(a)! - steps.get(b)!)[0];
     }
     reinforce(s, f, from, -size);
+    carryLine(s, f, from, here);
     reinforce(s, f, here, size);
     busy.set(here, (busy.get(here) ?? 0) + size);
   }
@@ -1652,7 +1669,10 @@ function retreat(s: GameState, f: FactionId, id: RegionId, to: Side, open: (id: 
   const troops = Math.ceil(s.regions[id].troops * (1 - loss));
   const near = neighbors(s, id).filter(open).sort((a, b) => Number(s.regions[b].owner === f) - Number(s.regions[a].owner === f))[0] ?? camp(s, f);
   s.regions[id] = { owner: ownerOf(to), troops: 0 };
-  if (near && troops) reinforce(s, f, near, troops);
+  if (near && troops) {
+    carryLine(s, f, id, near);
+    reinforce(s, f, near, troops);
+  }
   log(s, `🏳️ ${sideName(f)}: армия ушла из «${REGIONS[id].name}», земля снова у своего хозяина (${sideName(to)}).`);
   remember(s, id);
 }
@@ -1698,6 +1718,7 @@ function closeRanks(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>
     const n = Math.min(s.regions[id].troops, B.supplyLimit - s.regions[to].troops);
     if (n <= 0) continue;
     reinforce(s, f, id, -n);
+    carryLine(s, f, id, to);
     reinforce(s, f, to, n);
   }
 }
@@ -1724,6 +1745,7 @@ function helpAllies(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>
     if (!next) continue;
     const go = s.regions[next].owner === f ? n : Math.min(n, B.supplyLimit - all(next));
     reinforce(s, f, id, -go);
+    carryLine(s, f, id, next);
     reinforce(s, f, next, go);
   }
   const abroad = Object.values(s.guests).reduce((sum, g) => sum + (g[f] ?? 0), 0);
@@ -1738,6 +1760,7 @@ function helpAllies(s: GameState, f: FactionId, reach: Map<RegionId, RegionId[]>
     const n = Math.min(s.regions[from].troops, B.supplyLimit - all(to), spare);
     if (n <= 0) continue;
     reinforce(s, f, from, -n);
+    carryLine(s, f, from, to);
     reinforce(s, f, to, n);
     return proclaim(s, `🛡️ ${sideName(f)}: армия (${men(n)}) пришла на помощь союзнику, в «${REGIONS[to].name}».`, [sideOf(s, to)], 'plain');
   }
@@ -1970,6 +1993,9 @@ export function apply(s: GameState, action: Action): GameState {
     case 'reclaim':
       reclaim(s, action.region);
       break;
+    case 'supply':
+      if (!orderLine(s, me(s), action.region, action.path)) notify(s, 'Здесь линию снабжения не провести');
+      break;
     case 'stand':
       toggleStand(s, action.region);
       break;
@@ -2155,5 +2181,6 @@ function withNewLands(s: GameState): GameState {
   }
   // Египетский поход раньше начинался во «Франции», теперь — в Провансе: армия переходит туда
   if (s.scenario === 'egypt' && !old.prv && old.fra) regions.prv = { ...old.fra };
-  return { ...s, regions, selected: null, viewed: null };
+  // карта другая: линии снабжения шли по прежним землям, игра проложит новые
+  return { ...s, regions, supply: undefined, selected: null, viewed: null };
 }

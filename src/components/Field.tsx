@@ -11,6 +11,7 @@ import { GameMap } from './GameMap';
 import { Icon } from './Icon';
 import { Orders } from './Orders';
 import { Powers, Staff } from './Staff';
+import { mark, NO_SUPPLY, supplied } from './Supply';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { WarLetter } from './WarLetter';
@@ -73,7 +74,10 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
     setPicked(id && sideOf(game, id));
     setDiploOn(!diplo);
   };
+  const [supply, setSupply] = useState(NO_SUPPLY);
+  const drafting = !diplo && !waiting && viewer === me(game) && supply.draft && supply.draft.id === (shown.selected ?? shown.viewed);
   const tap = (region: RegionId | null) => {
+    if (drafting) return region ? setSupply(mark(shown, viewer!, supply, region)) : undefined;
     if (diplo) setPicked(region && sideOf(game, region));
     else dispatch(region ? { type: 'tap', region } : { type: 'deselect' });
   };
@@ -85,6 +89,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal')) return;
       if (e.target instanceof HTMLElement && e.target.matches('textarea, input:not([type=range])')) return e.target.blur();
       if (sheet && !docked(layout)) setSheet(false);
+      else if (drafting) setSupply({ on: true, draft: null });
       else if (diplo) setPicked(null);
       else if (shown.selected || shown.viewed) dispatch({ type: 'deselect' });
       else if (shown.party) dispatch({ type: 'party' });
@@ -116,7 +121,7 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
     >
       {!bare && <TopBar game={game} viewer={viewer} onMenu={onMenu} />}
       <main className="stage">
-        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} diplo={diplo} onToggleDiplo={toggleDiplo} country={country} inset={inset} onOpenLog={beside ? undefined : () => open('log')} />
+        <GameMap key={game.scenario} game={shown} bare={bare} viewer={viewer} onToggleBare={() => setBare(!bare)} onTap={tap} diplo={diplo} onToggleDiplo={toggleDiplo} country={country} supply={diplo ? null : supplied(shown, viewer, supply)} inset={inset} onOpenLog={beside ? undefined : () => open('log')} />
         {!bare && layout !== 'phone' && (
           <button className="handle" aria-label={noRight ? 'Показать панель' : 'Спрятать панель'} aria-expanded={!noRight} onClick={() => toggle()}>
             <Icon name={noRight ? 'back' : 'next'} />
@@ -137,6 +142,8 @@ export function Field({ desk, game, shown = game, dispatch, viewer = me(game), n
             diplo={diplo}
             onToggleDiplo={toggleDiplo}
             country={country}
+            supply={supply}
+            onSupply={setSupply}
             roomy={layout === 'tablet' && !slim}
             tabs={beside ? undefined : <Tabs tabs={tabs} active={sheet ? tab : null} onPick={open} />}
           />
