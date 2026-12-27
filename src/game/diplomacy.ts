@@ -1,3 +1,5 @@
+import { onCourse } from './history';
+import { claimant, SINCE_1789, wishes } from './designs';
 import { BALANCE as B, CAPITALS, FACTIONS, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS, STATE_IN, STATE_NAMES } from './data';
 import { men } from './men';
 import type { FactionId, GameState, OfferKind, RegionId, Relation, ScenarioId, Side } from './types';
@@ -176,7 +178,11 @@ export function concessions(s: GameState, ai: Camp, from: Side, returned = 0): n
   return Math.min(B.demandMax, 1 + B.demandStrength.filter((x) => strength >= x).length + (fallenCapitals(s, ai).length ? 1 : 0));
 }
 
-/** Что требует тот, кто не проигрывает: сначала занятое у него, потом богатые земли у его границ. need — сколько из этого хватит для мира: запрошено с запасом, часть можно не отдавать. */
+/**
+ * Что требует тот, кто не проигрывает. Сначала вернуть занятое: у него самого и у третьих стран, с которыми он не воюет. Потом то, за что державы и правда воевали (`designs.ts`):
+ * от Франции — границ 1789 года, от Австрии — Силезии или Венгрии. Просить больше нечего — богатые земли у своих границ.
+ * need — сколько из этого хватит для мира: запрошено с запасом, часть можно не отдавать.
+ */
 export function claims(s: GameState, ai: Camp, from: Side): { lands: RegionId[]; need: number } {
   const none = { lands: [], need: 0 };
   if (peaceAnswer(s, ai, from).yes) return none;
@@ -184,11 +190,18 @@ export function claims(s: GameState, ai: Camp, from: Side): { lands: RegionId[];
   const wish = B.claimLeast + B.claimStrength.filter((x) => strength < x).length;
   const near = (id: RegionId) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => list(ai).includes(sideOf(s, n)));
   const rich = (a: RegionId, b: RegionId) => REGIONS[b].income - REGIONS[a].income;
-  const back = occupied(s, from, ai);
-  const border = landsOf(s, from).filter((id) => !back.includes(id) && near(id) && validGive(s, from, ai, [id]));
-  const lands = [...back.sort(rich), ...border.sort(rich)].slice(0, Math.min(wish + B.claimSpare, landsOf(s, from).length - 1));
-  return lands.length < B.claimLeast ? none : { lands, need: Math.max(B.claimLeast, lands.length - B.claimSpare) };
+  const own = landsOf(s, from).filter((id) => validGive(s, from, ai, [id]));
+  const back = own.filter((id) => list(ai).includes(lawful(s, id)));
+  const freed = own.filter((id) => !back.includes(id) && seizedFrom(s, from, id) && !list(ai).some((x) => atWar(s, x, lawful(s, id))));
+  const lands = [...back.sort(rich), ...freed.sort(rich)];
+  const old = wishes(s.scenario, list(ai), from).filter((id) => own.includes(id) && !lands.includes(id));
+  lands.push(...old.slice(0, Math.max(B.claimLeast, wish + B.claimSpare - lands.length)));
+  if (lands.length < B.claimLeast + B.claimSpare) lands.push(...own.filter((id) => !lands.includes(id) && near(id)).sort(rich).slice(0, B.claimLeast + B.claimSpare - lands.length));
+  lands.length = Math.min(lands.length, landsOf(s, from).length - 1);
+  return lands.length < B.claimLeast ? none : { lands, need: Math.max(B.claimLeast, Math.min(wish, lands.length - B.claimSpare)) };
 }
+/** Земля третьей страны, которую держит эта сторона. */
+const seizedFrom = (s: GameState, side: Side, id: RegionId) => lawful(s, id) !== side && s.granted?.[id] !== side;
 
 /** Что можно потребовать: всё, чем сторона владеет. Последнюю землю отнять миром нельзя. */
 export const validDemand = (s: GameState, camp: Camp, demand: RegionId[]) =>
@@ -198,16 +211,35 @@ export const validDemand = (s: GameState, camp: Camp, demand: RegionId[]) =>
     const own = landsOf(s, side);
     return !own.some((id) => demand.includes(id)) || own.some((id) => !demand.includes(id));
   });
-/** Отдать можно занятое у этой стороны и свои законные земли, кроме столицы. Последнюю землю отдать нельзя, а малые государства чужого не берут. */
+/** Отдать можно всё занятое и свои законные земли, кроме столицы. Последнюю землю отдать нельзя, а малые государства чужого не берут. */
 export const validGive = (s: GameState, from: Side, camp: Camp, give: RegionId[]) =>
   new Set(give).size === give.length &&
-  give.every((id) => sideOf(s, id) === from && (list(camp).includes(lawful(s, id)) || (lawful(s, id) === from && id !== CAPITALS[from as FactionId] && list(camp).some(isPower)))) &&
+  give.every((id) => sideOf(s, id) === from && (list(camp).includes(lawful(s, id)) || (id !== CAPITALS[from as FactionId] && list(camp).some(isPower)))) &&
   (!give.length || give.length < landsOf(s, from).length);
-/** Кому из альянса достанется отданная земля: законному хозяину, а если его там нет — соседней державе посильнее. */
+/**
+ * Кому достанется отданная земля. Законному хозяину: он в альянсе или, если там одни компьютеры, хотя бы не воюет с ними. Иначе тому в альянсе, кто на неё давно метит,
+ * завоевания Франции после 1789 года — прежним странам, остальное — соседней державе посильнее.
+ */
 export function heir(s: GameState, camp: Camp, id: RegionId): Side {
-  if (list(camp).includes(lawful(s, id))) return lawful(s, id);
+  const [owner, from] = [lawful(s, id), sideOf(s, id)];
+  // живой игрок за третьих не хлопочет: что ему отдают, то его
+  const peaceful = (x: Side) => x !== from && !list(camp).some((y) => atWar(s, x, y) || isHumanSide(s, y));
+  if (list(camp).includes(owner) || peaceful(owner)) return owner;
+  const wants = claimant(s.scenario, list(camp), from, id);
+  if (wants) return wants;
+  const before = s.scenario === 'europe' && from === 'R' ? SINCE_1789[id] : undefined;
+  if (before && peaceful(before)) return before;
   const powers = list(camp).filter(isPower).sort((a, b) => troopsOf(s, b) - troopsOf(s, a));
   return powers.find((x) => SCENARIO_NEIGHBORS[s.scenario][id].some((n) => sideOf(s, n) === x)) ?? powers[0] ?? list(camp)[0];
+}
+/** Кому достанется земля, которую требует asker: человек берёт её себе, по договорам из истории её получает он сам, а в остальном компьютер возвращает занятое третьим странам. */
+export const taker = (s: GameState, asker: Side, id: RegionId): Side => (isHumanSide(s, asker) || onCourse(s) ? asker : heir(s, asker, id));
+/** Почему лагерь просит эти земли у стороны from: строки для переговоров. */
+export function grounds(s: GameState, camp: Camp, from: Side, lands: RegionId[]): { title: string; lands: RegionId[] }[] {
+  const old = s.scenario === 'europe' && from === 'R';
+  const why = (id: RegionId) =>
+    seizedFrom(s, from, id) ? 'Вернуть занятое' : old && id in SINCE_1789 ? 'Границы 1789 года' : claimant(s.scenario, list(camp), from, id) ? 'Давние притязания' : 'Земли у границы';
+  return [...new Set(lands.map(why))].map((title) => ({ title, lands: lands.filter((id) => why(id) === title) }));
 }
 
 /** Мир с требованиями: сначала — нужен ли он вообще, потом — не слишком ли много просят. Кто не проигрывает, согласится только за свои требования. */

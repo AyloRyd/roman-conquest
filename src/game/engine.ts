@@ -1,7 +1,7 @@
 import { men, people } from './men';
 import { BALANCE as B, POPULATION, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PLAYABLE, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, START_COALITION, START_FRIENDS, OPEN_GERMANY, OPEN_TO, STATES, SCENARIOS, SEASONS, startingRegions, UNION_IDS, UNIONS, WINTER_LANDS, occupied, MONTHS } from './data';
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
-import { allied, allyAnswer, atWar, bloc, canPass, heir, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, troopsOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps, welcome } from './diplomacy';
+import { allied, allyAnswer, atWar, bloc, canPass, heir, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, troopsOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps, welcome, claims, peaceAnswer, taker } from './diplomacy';
 import type { Deed } from './diplomacy';
 import { chapterOf } from './chapters';
 import { EARLY, GRACE, LEAD, type History } from './course';
@@ -343,6 +343,7 @@ function startTurn(s: GameState, first = false) {
   if (s.scenario === 'egypt') egyptTurnStory(s);
   else if (s.scenario === 'seven') sevenNews(s);
   if (dated(s)) napoleonNews(s);
+  peaceFeelers(s);
   if (s.scenario === 'europe' && month(s).endsWith('Декабрь')) log(s, 'Зима! Поход в Россию сейчас — плохая идея…', 'bad');
   const left = turnsLeft(s);
   if (left !== null && left <= 3 && left > 0) log(s, s.scenario !== 'egypt' ? `⏳ До мирного конгресса ходов: ${left}.` : `⏳ До отплытия во Францию ходов: ${left}.`, 'bad');
@@ -925,8 +926,14 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
     { who: a, verb: 'отдаёт', lands: give.filter((id) => lawful(s, id) === a) },
   ].filter(({ lands }) => lands.length);
   // кому что достанется, решаем до передачи: она меняет границы
-  const heirs = give.map((id) => ownerOf(heir(s, foes, id)));
-  const left = [...demand.map((id) => handOver(s, id, a as FactionId, demand)), ...give.map((id, i) => handOver(s, id, heirs[i], give))].filter((x) => !!x);
+  const gone = [...demand.map((id) => ({ id, to: taker(s, a, id), with: demand })), ...give.map((id) => ({ id, to: heir(s, foes, id), with: give }))];
+  const third = [...new Set(gone.map(({ to }) => to))].filter((x) => x !== a && !foes.includes(x));
+  const dead = [...new Set(gone.map(({ to }) => to))].filter((x) => !landsOf(s, x).length);
+  const left = gone.map(({ id, to, with: skip }) => {
+    const moved = handOver(s, id, ownerOf(to), skip);
+    if (sideOf(s, id) !== to) (s.granted ??= {})[id] = to;
+    return moved;
+  }).filter((x) => !!x);
   const settle = (x: Side, y: Side) => {
     setRelation(s, x, y, 'peace');
     // если по расписанию впереди новая война, перемирие кончится к ней
@@ -934,6 +941,11 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
     s.truces[pair(x, y)] = Math.min(s.turn + B.truceTurns, ...next);
   };
   for (const b of foes) settle(a, b);
+  // страна, которую вернули на карту, не воюет с теми, кто её отпустил
+  for (const x of dead) {
+    comeAlive(s, x);
+    for (const y of [a, ...foes]) if (x !== y && atWar(s, x, y)) settle(x, y);
+  }
   // малые союзники сами не ходят и договориться не могут: мирятся вместе с покровителем, если их не держит в войне другая держава
   const followed: Side[] = [];
   const powers = livingSides(s).filter((x) => x in FACTIONS);
@@ -948,6 +960,7 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
     s,
     `🕊️ Мир: ${sideName(a)} и ${names(foes)}${why && ` (${why})`}. ${give.length ? 'Перемирие' : 'Каждый оставляет себе занятое, перемирие'} ходов: ${B.truceTurns}.` +
       moves.map(({ who, verb, lands }) => ` ${sideName(who)} ${verb}: ${landNames(lands)}.`).join('') +
+      third.map((x) => ` ${sideName(x)} получает: ${landNames(gone.filter(({ to }) => to === x).map(({ id }) => id))}.`).join('') +
       (followed.length ? ` Мирятся и малые союзники: ${names(followed)}.` : ''),
     [a, ...foes],
   );
@@ -994,6 +1007,28 @@ const agree = (s: GameState, kind: OfferKind, a: Side, b: Side, why?: string, de
 function refuse(s: GameState, kind: OfferKind, from: Side, to: Side, why: string) {
   s.refusals[refusalKey(kind, from, to)] = { turn: s.turn, why };
   proclaim(s, `✋ Отказ (${KIND[kind]}), ${sideName(to)}: ${why}.`, [from, to], 'plain');
+}
+
+/**
+ * Послы компьютера: каждая воюющая держава время от времени сама предлагает человеку мир. Кто не проигрывает, просит то, за что воюет;
+ * кто проигрывает — готов вернуть занятое. Пока идёт история, о мире договариваются по её датам.
+ */
+function peaceFeelers(s: GameState) {
+  if (s.scenario === 'egypt' || s.classic || onCourse(s)) return;
+  for (const man of s.players) {
+    if (!ownedBy(s, man).length) continue;
+    const foes = bots(s).filter((x) => atWar(s, x, man) && ownedBy(s, x).length && s.turn - (s.since?.[pair(x, man)]?.turn ?? -B.envoyEvery) >= B.envoyEvery);
+    // послы приезжают по очереди, не больше одного за ход
+    const from = foes.find((x) => (s.turn + bots(s).indexOf(x)) % B.envoyEvery === 0);
+    if (!from || forbidden(s, 'peace', from, man)) continue;
+    const { lands: ask } = claims(s, from, man);
+    const losing = peaceAnswer(s, from, man).yes;
+    if (!losing && !ask.length) continue;
+    const give = losing ? landsOf(s, from).filter((id) => lawful(s, id) === man) : [];
+    if (!validDemand(s, man, ask) || !validGive(s, from, man, give)) continue;
+    sendOffer(s, { kind: 'peace', from, to: man, demand: ask, give });
+    proclaim(s, `📨 Предложение (мир): ${sideName(from)} → ${sideName(man)}${inWords(ask, give)}.`, [from, man], 'plain');
+  }
 }
 
 /** Условия словами: что требуют и что отдают. */
@@ -1073,6 +1108,14 @@ function answer(s: GameState, id: number, accept: boolean, counter?: Terms) {
   if (accept && !forbidden(s, kind, from, to) && validDemand(s, foes, demand) && (offer.course ? give.every((x) => sideOf(s, x) === from) : validGive(s, from, foes, give))) {
     if (kind === 'peace') makePeace(s, from, foes, '', demand, give);
     else agree(s, kind, from, to);
+    return checkVictory(s);
+  }
+  if (!accept && counter && kind === 'peace' && atWar(s, asker, side) && !isHuman(s, from)) {
+    // компьютер отвечает на встречные условия сразу
+    if (!validDemand(s, from, counter.demand) || !validGive(s, to, from, counter.give)) return refuse(s, kind, to, from, 'такие условия невозможны');
+    const reply = termsAnswer(s, from, to, counter.demand, counter.give);
+    if (!reply.yes) return refuse(s, kind, to, from, reply.why);
+    makePeace(s, to, [from], reply.why, counter.demand, counter.give);
     return checkVictory(s);
   }
   if (!accept && counter && kind === 'peace' && atWar(s, asker, side)) {
