@@ -1,4 +1,5 @@
 import { STATES, STATES_1756 } from '../game/data';
+import { CHAPTERS } from '../game/chapters';
 import type { RegionId, ScenarioId, States } from '../game/types';
 
 /** Большой край: издалека у всех его армий одна общая метка. */
@@ -97,4 +98,48 @@ const GROUPS_1756: Group[] = [
   { name: 'Балканы', at: [612, 668], lands: old.rest('OTT', ...OTTOMANS.slice(1)) },
   ...OTTOMANS.slice(1),
 ];
-export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756, north: GROUPS_1756, thirty: GROUPS_1756 };
+const late = pickers(CHAPTERS.north.states);
+const RUSSIA_1700: Area[] = [
+  { name: 'Украина', at: [775, 480], lands: [...late.of('COS', 'ZPR'), 'ukr', 'slo'] },
+  { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
+  { name: 'Дон', at: [900, 480], lands: ['don', 'azv', 'vgd'] },
+];
+const SWEDEN_1700: Area[] = [
+  { name: 'Шведская Прибалтика', at: [640, 345], lands: ['est', 'drp', 'ost', 'ing', 'spb'] },
+  { name: 'Финляндия', at: [625, 235], lands: ['hel', 'fin', 'tav', 'vas', 'sav', 'oul', 'vyb'] },
+];
+const SPAIN_1700: Area[] = [
+  { name: 'Минорка', at: [262, 735], lands: ['mnr'] },
+  { name: 'Испанские Нидерланды', at: [345, 463], lands: late.of('SNL') },
+  { name: 'Милан', at: [400, 595], lands: [...late.of('MIL'), 'mtu'] },
+  { name: 'Неаполь и Сицилия', at: [500, 745], lands: late.of('NSS') },
+];
+const PRUSSIA_1700: Area = { name: 'Восточная Пруссия', at: [592, 402], lands: ['epr', 'gum', 'obl'] };
+/** Края 1700 года: у Швеции полморя, у Испании — земли по всей Европе. */
+const GROUPS_1700: Group[] = [
+  { name: 'Франция', at: [287, 562], lands: late.of('BOU', 'LOR') },
+  { name: 'Испания', at: [160, 690], lands: late.rest('ESP', ...SPAIN_1700) },
+  ...SPAIN_1700,
+  { name: 'Португалия', at: [78, 680], lands: late.of('POR') },
+  { name: 'Британия', at: [262, 405], lands: [...late.rest('ENG', ...ISLES), ...late.of('SCT')] },
+  ...ISLES,
+  { name: 'Нидерланды', at: [362, 432], lands: late.of('NLD') },
+  { name: 'Швейцария', at: [381, 577], lands: late.of('HEL'), minor: true },
+  { name: 'Германия', at: [400, 500], lands: [...late.of('HAN', 'VOR', 'BRV', 'SXN', 'BAV', 'SLZ', 'FRK', 'ANS', 'SWA', 'WUR', 'BAD', 'PFA', 'COL', 'LIE', 'MUN', 'HKA', 'HDA', 'BRW', 'THU', 'MEC'), ...OLDENBURG, 'spo', 'enk', 'klv', 'klb'], minor: true },
+  { name: 'Италия', at: [447, 680], lands: late.of('SVY', 'VEN', 'GEN', 'PRM', 'GDT', 'PAP').filter((id) => id !== 'pel'), minor: true },
+  { name: 'Дания', at: [431, 376], lands: DENMARK },
+  { name: 'Норвегия', at: [432, 258], lands: late.rest('DNK', { lands: [...DENMARK, ...OLDENBURG] }) },
+  { name: 'Швеция', at: [518, 268], lands: late.rest('SWE', { lands: ['spo', 'pom'] }, ...SWEDEN_1700) },
+  ...SWEDEN_1700,
+  { name: 'Бранденбург', at: [505, 443], lands: [...late.rest('BRA', { lands: ['enk', 'klv', 'klb'] }, PRUSSIA_1700), 'pom'] },
+  PRUSSIA_1700,
+  { name: 'Австрия', at: [548, 562], lands: late.of('AUT') },
+  { name: 'Речь Посполитая', at: [640, 450], lands: late.of('POL', 'KUR') },
+  { name: 'Россия', at: [785, 318], lands: late.rest('MOS', ...RUSSIA_1700) },
+  ...RUSSIA_1700,
+  { name: 'Крым и Кубань', at: [800, 560], lands: late.of('KRI') },
+  { name: 'Кавказ', at: [945, 590], lands: late.of('KAB', 'DAG', 'GEO') },
+  { name: 'Балканы', at: [612, 668], lands: [...late.rest('OTT', ...OTTOMANS.slice(1)), 'pel'] },
+  ...OTTOMANS.slice(1),
+];
+export const GROUPS: Record<Exclude<ScenarioId, 'egypt'>, Group[]> = { europe: GROUPS_1803, seven: GROUPS_1756, north: GROUPS_1700, thirty: GROUPS_1756 };
