@@ -19,13 +19,13 @@ const pickers = (states: States) => ({
 });
 
 const RUSSIA: Area[] = [
-  { name: 'Прибалтика и Беларусь', at: [645, 385], lands: ['est', 'ost', 'kur', 'lit', 'zmu', 'bel', 'grd', 'pol', 'vit', 'mog'] },
+  { name: 'Прибалтика и Беларусь', at: [645, 385], lands: ['est', 'drp', 'ost', 'kur', 'lit', 'zmu', 'bel', 'grd', 'pol', 'vit', 'mog'] },
   { name: 'Украина', at: [745, 497], lands: ['ukr', 'prl', 'chk', 'eli', 'vln', 'zhi', 'pod', 'vin', 'lev', 'chg', 'sum', 'slo', 'stb', 'nov', 'nik', 'hrs', 'kry', 'ekt', 'zap'] },
   { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
-  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru'] },
+  { name: 'Дон и Кавказ', at: [925, 545], lands: ['don', 'azv', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru'] },
 ];
 const OTTOMANS: Area[] = [
-  { name: 'Балканы', at: [612, 668], lands: ['bul', 'sof', 'rum', 'thr', 'dob', 'gre', 'sal', 'att', 'pel', 'ser', 'kos', 'mac', 'bos', 'hrz', 'alb', 'mng', 'wal', 'olt', 'mol', 'bes'] },
+  { name: 'Балканы', at: [612, 668], lands: ['bul', 'sof', 'rum', 'thr', 'dob', 'gre', 'sal', 'att', 'pel', 'krt', 'ser', 'kos', 'mac', 'bos', 'hrz', 'alb', 'mng', 'wal', 'olt', 'mol', 'bes'] },
   { name: 'Турция', at: [835, 728], lands: ['ott', 'brs', 'izm', 'ana', 'krm', 'trb', 'arm', 'diy'] },
   { name: 'Ближний Восток', at: [925, 838], lands: ['syr', 'pal', 'mes', 'mos', 'bsr', 'has', 'hej'] },
   { name: 'Египет', at: [808, 975], lands: ['egy', 'meg', 'ueg', 'lib', 'sin'] },
@@ -63,15 +63,15 @@ const old = pickers(STATES_1756);
 const CRIMEA = old.of('KRI');
 /** Края 1756 года: те же места, но у других хозяев. */
 const RUSSIA_1756: Area[] = [
-  { name: 'Прибалтика', at: [640, 345], lands: ['est', 'ost'] },
+  { name: 'Прибалтика', at: [640, 345], lands: ['est', 'drp', 'ost'] },
   { name: 'Украина', at: [775, 480], lands: ['ukr', 'prl', 'eli', 'lev', 'chg', 'sum', 'slo', 'bgd', 'stb', 'nik', 'ekt'] },
   { name: 'Поволжье и Урал', at: [935, 300], lands: ['vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'ura', 'orb', 'sib'] },
-  { name: 'Дон', at: [900, 480], lands: ['don', 'vgd'] },
+  { name: 'Дон', at: [900, 480], lands: ['don', 'azv', 'vgd'] },
 ];
 const FAR: Area[] = [
   { name: 'Минорка', at: [262, 735], lands: ['mnr'] },
   { name: 'Нидерланды', at: [345, 463], lands: ['blg', 'lmb', 'lux'] },
-  { name: 'Ломбардия', at: [400, 595], lands: ['ita'] },
+  { name: 'Ломбардия', at: [400, 595], lands: ['ita', 'mtu'] },
 ];
 const GROUPS_1756: Group[] = [
   { name: 'Франция', at: [287, 562], lands: old.of('BOU', 'LOR') },
