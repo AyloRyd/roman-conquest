@@ -1,4 +1,4 @@
-"""Borders of 1756, before the partitions of Poland: provinces cut out of the finished map, so that both 1803 and the Seven Years' War fit on it.
+"""Borders of 1618, 1700 and 1756: provinces cut out of the finished map, so that the older wars fit on it as well as 1803.
 splits.py calls carve() after everything else: the outlines of the other provinces stay as they are."""
 from shapely.geometry import MultiPolygon, Polygon, box, shape
 from shapely.geometry.polygon import orient
@@ -126,6 +126,36 @@ def moves(folder):
     move('dlm', 'ill', box(15.0, 44.305, 15.27, 44.45))
     # Istria, Venetian until 1797, behind the ridge of Ucka
     move('ill', 'ist', area(line([(14.2, 45.62), (14.23, 45.52), (14.24, 45.45), (14.28, 45.4), (14.31, 45.345), (14.28, 45.2)], 33, 0.05), [(14.2, 44.95), (14.2, 44.6), (13.2, 44.6), (13.2, 45.8), (14.0, 45.8)]))
+    # ---------- 1618 and 1700: the Thirty Years' War and the Great Northern War ----------
+    # Swedish until 1721: Vyborg with Kexholm and Sortavala, Ingria with Narva and Noteburg; behind the Lava Ladoga and Tikhvin were always Russian
+    move('ing', 'vyb', area(line([(29.5, 60.05), (29.95, 60.18), (30.3, 60.27), (30.65, 60.38), (31.1, 60.5)], 40, 0.06), [(32.0, 61.4), (32.0, 62.6), (26, 62.6), (26, 60.05)]))
+    move('olo', 'vyb', area(line([(31.05, 62.7), (31.3, 62.3), (31.65, 62.0), (32.0, 61.75), (32.25, 61.45), (32.2, 61.0)], 41), [(29, 61.0), (29, 62.7)]))
+    move('ing', 'ldg', area(line([(31.5, 60.6), (31.52, 59.95), (31.42, 59.6), (31.5, 59.3), (31.4, 58.8)], 42), [(37, 58.8), (37, 62), (31.5, 62)]))
+    # Livonian Dorpat and Pernau, Polish before 1625, apart from Estonia with Reval
+    move('est', 'drp', area(line([(23.45, 58.74), (24.4, 58.66), (25.1, 58.72), (25.8, 58.82), (26.5, 58.86), (27.6, 58.95)], 43), [(28.3, 57), (23.45, 57)]))
+    # Bremen and Verden were Swedish, the heath of Lueneburg with Celle belonged to the Guelphs
+    move('brm', 'lun', area(line([(9.85, 53.75), (9.78, 53.42), (9.6, 53.2), (9.55, 52.95), (9.45, 52.6)], 44), [(12, 52.3), (12, 53.75)]))
+    move('han', 'lun', area(line([(9.35, 52.95), (9.55, 52.66), (9.85, 52.52), (10.15, 52.5), (10.4, 52.45), (10.7, 52.4)], 45), [(10.7, 53.1), (9.35, 53.1)]))
+    # Swedish Stettin on the Oder, Stargard and Cammin behind it in Brandenburg's Pomerania
+    move('pom', 'klb', area(line([(14.4, 52.9), (14.5, 53.2), (14.68, 53.42), (14.72, 53.6), (14.76, 53.8), (14.76, 54.2)], 46, 0.05), [(15.6, 54.2), (15.6, 52.9)]))
+    # Azov and Taganrog at the mouth of the Don
+    move('don', 'azv', area(line([(38.0, 47.62), (38.7, 47.64), (39.3, 47.48), (39.72, 47.25), (39.85, 46.9), (39.8, 46.5), (39.9, 46.1)], 47), [(37.8, 46.1)]))
+    move('pel', 'krt', box(23, 34.5, 26.8, 35.9))
+    # Artois, Lille and Cambrai, Spanish until 1659; Calais and the Boulonnais were French
+    move('pic', 'art', area(line([(2.0, 51.2), (2.05, 50.9), (1.98, 50.65), (1.98, 50.42), (2.2, 50.24), (2.6, 50.14), (3.0, 50.06), (3.35, 50.02), (3.8, 50.02), (4.4, 49.98)], 48, 0.07), [(4.4, 51.2)]))
+    # Mantua of the Gonzaga
+    move('ita', 'mtu', area(line([(10.32, 45.6), (10.36, 45.3), (10.33, 45.1), (10.38, 44.85)], 49, 0.06), [(11.8, 44.85), (11.8, 45.6)]))
+    # the archbishopric of Magdeburg with Halberstadt and Halle
+    move('brb', 'mgd', area(line([(10.3, 52.42), (10.9, 52.4), (11.4, 52.38), (11.85, 52.42), (12.2, 52.4), (12.32, 52.2), (12.3, 51.9)], 50), [(12.3, 51.3), (10.3, 51.3)]))
+    move('enk', 'mgd', box(11.2, 51.3, 12.2, 51.85))
+    # Dutch Brabant south of the Meuse: Breda and 's-Hertogenbosch
+    move('ned', 'nbr', area(line([(4.18, 51.67), (4.6, 51.69), (4.95, 51.73), (5.3, 51.76), (5.65, 51.8), (5.8, 51.76), (6.3, 51.74)], 51, 0.05), [(6.3, 51.1), (4.18, 51.1)]))
+    # the Swedish coast of the gulf apart from Jaemtland, Norwegian until 1645; Danish Gotland and Halland
+    move('jmt', 'hls', area(line([(15.0, 61.2), (15.35, 61.75), (15.55, 62.25), (15.85, 62.7), (16.1, 63.1), (16.45, 63.5), (16.8, 64.2)], 52), [(21, 64.2), (21, 60), (15.0, 60)]))
+    move('sma', 'gtl', box(17.6, 56.8, 19.7, 58.2))
+    move('got', 'skn', area(line([(11.6, 57.42), (12.3, 57.4), (12.65, 57.12), (12.95, 56.88), (13.2, 56.65), (13.7, 56.4)], 53), [(13.7, 56.0), (11.6, 56.0)]))
+    # the part of Hungary beyond the Danube that the Turks never held: Gyoer, Sopron, Neuhaeusel
+    move('zad', 'gyr', area(line([(15.8, 46.72), (16.6, 46.85), (17.2, 47.05), (17.6, 47.3), (18.0, 47.47), (18.35, 47.63), (18.6, 47.83), (19.3, 47.86)], 54), [(19.3, 48.6), (15.8, 48.6)]))
     return out
 
 
@@ -180,8 +210,12 @@ def carve(geo, folder):
     """{province: geometry} -> the same with the lands moved and the new provinces added"""
     geo = dict(geo)
     prussia(geo, folder)
+    return cut(geo, moves(folder))
+
+
+def cut(geo, cuts):
     order = list(geo)
-    for old, new, where in moves(folder):
+    for old, new, where in cuts:
         pieces, rest = [], []
         for whole in polygons(geo[old]):
             inside = polygons(whole.intersection(where))
