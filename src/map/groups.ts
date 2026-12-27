@@ -150,12 +150,12 @@ const RUSSIA_1700: Area[] = [
   { name: 'Дон', at: [900, 480], lands: ['don', 'azv', 'vgd'] },
 ];
 const SWEDEN_1700: Area[] = [
-  { name: 'Шведская Прибалтика', at: [640, 345], lands: ['est', 'drp', 'ost', 'ing', 'spb'] },
+  { name: 'Прибалтика', at: [640, 345], lands: ['est', 'drp', 'ost', 'ing', 'spb'] },
   { name: 'Финляндия', at: [625, 235], lands: ['hel', 'fin', 'tav', 'vas', 'sav', 'oul', 'vyb'] },
 ];
 const SPAIN_1700: Area[] = [
   { name: 'Минорка', at: [262, 735], lands: ['mnr'] },
-  { name: 'Испанские Нидерланды', at: [345, 463], lands: late.of('SNL') },
+  { name: 'Южные Нидерланды', at: [345, 463], lands: late.of('SNL') },
   { name: 'Милан', at: [400, 595], lands: [...late.of('MIL'), 'mtu'] },
   { name: 'Неаполь и Сицилия', at: [500, 745], lands: late.of('NSS') },
 ];

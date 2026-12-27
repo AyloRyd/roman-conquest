@@ -130,9 +130,9 @@ describe('Северная война: компьютер ведёт её как
     expect(who(s, 'ost', 'est', 'spb', 'vyb', 'hel', 'spo', 'pom', 'sch', 'sic', 'sar', 'blg', 'nav')).toEqual(['MOS', 'MOS', 'MOS', 'MOS', 'SWE', 'SWE', 'BRA', 'DNK', 'AUT', 'SVY', 'AUT', 'ESP']);
   });
 
-  // Швеция войну проиграла, а Августу Рига так и не досталась: их цели в истории не сбылись
-  it.each(PLAYABLE.north)('человек (%s) держится истории: она не сбивается, и цель к миру выполнена, если её добились', (f) => {
-    const won = f !== 'SWE' && f !== 'SXN';
+  // Августу Рига так и не досталась: его цель в истории не сбылась. Швеция — в отдельном тесте
+  it.each(PLAYABLE.north.filter((f) => f !== 'SWE'))('человек (%s) держится истории: она не сбивается, и цель к миру выполнена, если её добились', (f) => {
+    const won = f !== 'SXN';
     // битвы компьютера друг с другом решает и удача: берём первую партию, где она не вмешалась
     let s: GameState | undefined;
     const why: string[] = [];
@@ -164,6 +164,17 @@ describe('Северная война: история сворачивает', (
     const s = play(game('OTT'), { type: 'declare', side: 'GEO' });
     expect(atWar(s, 'OTT', 'GEO')).toBe(true);
     expect(onCourse(play(s, end))).toBe(true);
+  });
+
+  it('Швед под началом человека сберёг армию и не отдал Ригу или Ревель: дальше всё не по учебнику', () => {
+    const s = until(game('SWE'), at(1711, 6), follow('SWE'));
+    expect(s.astray).toMatch(/Лифляндия|Эстляндия/);
+    expect(s.regions.swe.owner).toBe('SWE');
+  });
+
+  it('Саксонию и Польшу по договору возвращает и человек', () => {
+    const s = until(game('SWE'), at(1707, 11), follow('SWE'));
+    expect([s.astray, sideOf(s, 'sax'), sideOf(s, 'ppl')]).toEqual([undefined, 'SXN', 'POL']);
   });
 
   it('Пётр под началом человека не вышел к Неве: история пошла иначе', () => {
