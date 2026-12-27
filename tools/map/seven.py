@@ -47,6 +47,8 @@ def moves(folder):
     KIEV = area(line([(30.62, 50.85), (30.33, 50.72), (30.2, 50.45), (30.08, 50.2), (30.2, 50.02), (30.55, 50.0), (31.1, 49.98)], 1), [(31.6, 49.98), (31.6, 50.3), (31.0, 50.85)])
     move('ukr', 'bct', box(28, 48, 34, 52).difference(LEFT).difference(KIEV))
     move('chk', 'ukr', LEFT)
+    # Kiev alone on its hills, Pereiaslav with Zolotonosha across the river
+    move('ukr', 'prl', LEFT)
     # west of the Syniukha is Polish Podolia, east of it New Serbia
     move('eli', 'vin', area(line([(30.85, 48.95), (30.9, 48.6), (30.87, 48.3), (30.86, 48.05), (30.9, 47.8)], 2), [(29, 47.8), (29, 48.95)]))
     # Ochakov with the steppe up to the Southern Bug is Ottoman, the Cossack lands begin beyond it

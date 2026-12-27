@@ -322,6 +322,22 @@ describe('Египетский поход', () => {
     expect(income(s)).toBeCloseTo((BALANCE.egyptBase + REGIONS.egy.income) * SCENARIOS.egypt.pace, 0);
   });
 
+  it('Тулон взят до высадки — поход сорвался, а не ссылка на Эльбу; с землями на Востоке поход идёт дальше', () => {
+    const s = newGame(1, 'egypt');
+    s.regions.prv = { owner: 'OTT', troops: 5 };
+    expect(play(s, { type: 'endTurn' })).toMatchObject({ over: true, dialog: 'defeat', ending: 'toulon', elbaUsed: false });
+    const east = newGame(1, 'egypt');
+    east.regions.prv = { owner: 'OTT', troops: 5 };
+    east.regions.pal = { owner: 'R', troops: 90 };
+    east.reserve = 4;
+    const after = play(east, { type: 'endTurn' });
+    expect(after).toMatchObject({ over: false, elbaUsed: false });
+    // рекруты не достаются врагу в Тулоне
+    expect(after.regions.prv.owner).toBe('OTT');
+    expect(after.regions.pal.owner).toBe('R');
+    expect(after.log.some((l) => l.text.includes('ушли в «Палестина»'))).toBe(true);
+  });
+
   it('неудачный штурм Акры открывает сцену про осаду', () => {
     const s = newGame(1, 'egypt');
     s.regions.pal = { owner: 'R', troops: 3 };

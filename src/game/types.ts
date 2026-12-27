@@ -214,6 +214,7 @@ export type RegionId =
   | 'vit'
   | 'mog'
   | 'ukr'
+  | 'prl'
   | 'vln'
   | 'pod'
   | 'lev'
