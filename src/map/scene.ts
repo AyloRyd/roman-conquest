@@ -1,7 +1,9 @@
 import { MAP } from '../assets/map';
-import { FACTIONS, occupied, REGION_IDS, UNIONS } from '../game/data';
+import { CHAPTER_IDS, chapterOf, type ChapterId } from '../game/chapters';
+import { FACTIONS, REGION_IDS, UNIONS } from '../game/data';
 import { lands, me, party, routes, scenario, united as joined } from '../game/engine';
 import { atWar, landsOf, sideOf, welcome } from '../game/diplomacy';
+import { seized } from '../game/history';
 import type { GameState, RegionId, Side } from '../game/types';
 import { STANCE, stance } from '../components/Diplomacy';
 
@@ -36,6 +38,10 @@ for (const [union, d] of Object.entries(MAP.unions)) OUTLINES['un:' + union] = d
 for (const [state, d] of Object.entries(MAP.states)) OUTLINES['st:' + state] = d;
 for (const [state, d] of Object.entries(MAP.inner7)) OUTLINES['in7:' + state] = d;
 for (const [state, d] of Object.entries(MAP.states7)) OUTLINES['st7:' + state] = d;
+for (const id of CHAPTER_IDS) {
+  for (const [state, d] of Object.entries(MAP.eras[id].inner)) OUTLINES[`in@${id}:${state}`] = d;
+  for (const [state, d] of Object.entries(MAP.eras[id].states)) OUTLINES[`st@${id}:${state}`] = d;
+}
 
 /** Сюда можно привести войска миром: своя земля или земля союзника. */
 export const friendly = (game: GameState, id: RegionId) => game.regions[id].owner === me(game) || welcome(game, me(game), sideOf(game, id));
@@ -53,10 +59,11 @@ const dashes = (path: string): Op => ({ paths: [path], stroke: '#4a3a1a', alpha:
 /** Границы эпохи: у 1756 года свои государства. */
 function borders(game: GameState) {
   const seven = game.scenario === 'seven';
-  const tag = seven ? '7:' : ':';
+  const chapter = chapterOf(game.scenario) && (game.scenario as ChapterId);
+  const tag = chapter ? `@${chapter}:` : seven ? '7:' : ':';
   return {
     /** Государства, у которых внутри есть границы провинций. */
-    split: seven ? MAP.inner7 : MAP.inner,
+    split: chapter ? MAP.eras[chapter].inner : seven ? MAP.inner7 : MAP.inner,
     inner: (state: string) => dashes('in' + tag + state),
     border: (state: string): Op => ({ paths: ['st' + tag + state], stroke: INK, width: 2.2 }),
   };
@@ -72,8 +79,8 @@ function brushes(game: GameState, diplomacy: Side | null) {
     const fill = active.has(id) ? own : pale(own);
     return { paths: [id], fill, stroke: fill, width: 0.8, ...outline };
   };
-  // занята чужими войсками — штриховка; у выбранной земли она тоже остаётся, меняется только контур
-  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && occupied(id, game.regions[id].owner, game.scenario) ? [{ paths: [id], fill: 'hatch' }] : []);
+  // занята чужими войсками — штриховка, а по договору своя или отвоёванная исконная уже нет; у выбранной земли она тоже остаётся, меняется только контур
+  const hatch = (id: RegionId): Op[] => (active.has(id) && !united(id) && seized(game, id) ? [{ paths: [id], fill: 'hatch' }] : []);
   return { color, land, hatch };
 }
 

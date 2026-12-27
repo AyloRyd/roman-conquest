@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.19.0**
+**Version 2.20.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. When enemies stand i
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-292 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+305 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland; Austrian Poland is optional and joins once taken), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover; the Prussian enclaves and Swedish Pomerania are optional and join once taken). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
@@ -47,6 +47,12 @@ Attack before your time, take a wrong province or keep one you should have lost,
 Ten powers can be played, each with its own aim. While the people at the table fight the war as it was, the computer does the same: it declares wars, takes and leaves provinces and makes peace on the dates in `src/game/seven.ts`, and "Штаб" (headquarters) tells you what your power is expected to do next.
 Start a war that never was, take a wrong province, make an early peace or miss your part, and history turns: from then on every power fights by the situation (`src/game/history.ts`). Battles are still decided by troops and luck, so left alone the computer reaches the historical peace in 80–95% of the games.
 
+**The Thirty Years' War and the Deluge** (1618–1660): from the Defenestration of Prague in May 1618 to the Peace of Oliva, 169 turns of three months each, twelve powers to play. White Mountain, Gustavus Adolphus landing in Germany, the sack of Magdeburg, the Peace of Westphalia, Khmelnytsky's rising,
+the Swedish Deluge in Poland and Charles X marching over the ice to Copenhagen come on the dates in `src/game/thirty.ts`; the borders are in `src/game/states1618.json`.
+
+**The Great Northern War and the Spanish Succession** (1700–1721): two great wars on one map, from the Saxons before Riga in February 1700 to the Peace of Nystad, 260 turns of a month each, thirteen powers to play. Peter I and his allies fight Charles XII while the rest of Europe fights over Spain:
+Narva, the founding of Petersburg, Blenheim, Poltava, the Pruth, Gangut, Belgrade (`src/game/north.ts`, borders in `src/game/states1700.json`). In both, the computer follows history while the players do, and once it turns, everyone is on their own.
+
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 18 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
 France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing.
@@ -55,7 +61,7 @@ Mecca and Medina are optional: across the Red Sea from Egypt, they add recruits.
 sails home for 18 Brumaire.
 
 **Online multiplayer:** create a room, send the link, everyone picks a power (Roman, Britain, Austria, Prussia,
-Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan; in the Seven Years' War, any of its ten powers), the computer plays the rest. Players move in turn,
+Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan; in the older wars, any of their powers), the computer plays the rest. Players move in turn,
 then the computer. The last power standing, or an alliance of players that holds all of Europe, wins. Peace and alliance offers
 to another player can be answered out of turn. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
@@ -140,7 +146,7 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
 The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
-The borders of 1756 are cut by `tools/map/seven.py`, called from there: 28 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
+The borders of 1756 are cut by `tools/map/seven.py`, called from there: 41 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves all the eras; who owns what in 1756 is in `src/game/states1756.json`.
 To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes about half a minute.
 `<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)

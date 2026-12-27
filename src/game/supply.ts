@@ -1,5 +1,6 @@
 import { BALANCE as B, CAPITALS, occupied, REGION_IDS, REGIONS, SCENARIO_NEIGHBORS, SCENARIOS } from './data';
 import { allied, atWar, canPass, guestsIn, sideOf } from './diplomacy';
+import { seized } from './history';
 import type { FactionId, GameState, RegionId, Side, SupplyLine } from './types';
 
 /**
@@ -129,7 +130,7 @@ function depots(s: GameState, f: FactionId, open: (id: RegionId) => boolean): Ma
   const line = lifeline(s, f, open, own);
   if (capital && s.regions[capital].owner === f && line.has(capital)) return new Map([[capital, 0]]);
   const part = own.filter((id) => line.has(id));
-  const lawful = part.filter((id) => !occupied(id, f, s.scenario));
+  const lawful = part.filter((id) => !seized(s, id));
   return new Map((lawful.length ? lawful : part).map((id) => [id, REFUGE]));
 }
 /**
@@ -149,6 +150,8 @@ const sameKeys = (a: object = {}, b: object = {}) => {
 };
 const same = (s: GameState, was: GameState) =>
   s.scenario === was.scenario &&
+  s.turn === was.turn && // по договорам земли делят в свой срок
+  s.astray === was.astray &&
   s.classic === was.classic &&
   REGION_IDS.every((id) => s.regions[id].owner === was.regions[id].owner) &&
   s.passages.length === was.passages.length &&
@@ -181,7 +184,7 @@ function lay(s: GameState, f: FactionId): Net {
   const rear = (id: RegionId) => NEAR[id].every((n, j) => BY_SEA[INDEX[id]][j] || open(n));
   const cost = (from: RegionId, to: RegionId) => {
     const i = INDEX[to];
-    known[i] ||= s.regions[to].owner !== f ? FRIEND : !occupied(to, f, s.scenario) ? HOME : rear(to) ? REAR : OCCUPIED;
+    known[i] ||= s.regions[to].owner !== f ? FRIEND : !seized(s, to) ? HOME : rear(to) ? REAR : OCCUPIED;
     return known[i] + (BY_SEA[INDEX[from]][NEAR[from].indexOf(to)] ? SEA : 0);
   };
   let tree: Map<RegionId, RegionId | null> | undefined;

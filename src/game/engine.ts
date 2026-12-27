@@ -3,6 +3,7 @@ import { BALANCE as B, POPULATION, CAPITAL, CAPITAL_CITY, CAPITALS, FACTIONS, PL
 import { EGYPT_EVENTS, EVENTS, FOREIGN_EVENTS, STORY, VICTORY_QUOTES } from './texts';
 import { allied, allyAnswer, atWar, bloc, canPass, heir, defence, guestsIn, KIND, passageAnswer, passageKey, clash, europeWon, forbidden, landsOf, lendBar, termsAnswer, validDemand, validGive, lawful, livingSides, ownerOf, troopsOf, pair, refusalKey, relation, setRelation, sideName, sideOf, truceLeft, warCamps, welcome } from './diplomacy';
 import type { Deed } from './diplomacy';
+import { chapterOf } from './chapters';
 import { EARLY, GRACE, LEAD, type History } from './course';
 import { deviation, historyOf, holder, inForce, lawfulOwner, aimMet, onCourse, scheduled, stepOf, strengthOf, tasksOf, titled } from './history';
 import { NAPOLEON, THIRD } from './napoleon';
@@ -32,10 +33,11 @@ function copy({ regions, ...rest }: GameState): GameState {
 
 export const scenario = (s: GameState) => SCENARIOS[s.scenario];
 export const lands = (s: GameState) => scenario(s).lands;
+/** Сколько месяцев прошло с января того года, когда начался сценарий. */
+const calendar = (s: GameState) => scenario(s).month - 1 + (s.turn - 1) * (scenario(s).months ?? 1);
 /** Какой сейчас сезон: 0 — весна, 3 — зима. */
 export const seasonIndex = (s: GameState) => {
-  const { month } = scenario(s);
-  return Math.floor(((month - 3 + s.turn - 1) % 12) / 3);
+  return Math.floor(((calendar(s) + 10) % 12) / 3);
 };
 /** Месяц и год хода словами. */
 export const monthAt = (s: GameState, turn: number) => {
@@ -43,11 +45,10 @@ export const monthAt = (s: GameState, turn: number) => {
   return `${month(at).split(' ')[1].toLowerCase()} ${year(at)}`;
 };
 /** Какой сейчас месяц, со значком времени года. */
-export const month = (s: GameState) => `${SEASONS[seasonIndex(s)].split(' ')[0]} ${MONTHS[(scenario(s).month + s.turn - 2) % 12]}`;
+export const month = (s: GameState) => `${SEASONS[seasonIndex(s)].split(' ')[0]} ${MONTHS[calendar(s) % 12]}`;
 /** Год на календаре: каждый сценарий начинается в своём году. */
 export const year = (s: GameState) => {
-  const { month, year: first } = scenario(s);
-  return first + Math.floor((month + s.turn - 2) / 12);
+  return scenario(s).year + Math.floor(calendar(s) / 12);
 };
 export const isWinter = (s: GameState) => seasonIndex(s) === 3;
 /** Сколько рекрутов земля даёт за ход. */
@@ -174,7 +175,7 @@ function fullIncome(s: GameState, f: FactionId) {
 /** Рекруты в ход у державы компьютера. */
 function botIncome(s: GameState, f: FactionId) {
   const share = (s.scenario === 'seven' && f === 'PRU' ? B.frederick : 1) * (f === 'R' ? B.romanAiIncome : s.scenario === 'egypt' || (s.classic && s.players.includes('R')) ? 1 : B.foreignAiIncome) * (capitalLost(s, f) ? B.capitalIncome : 1);
-  const n = (ownedBy(s, f).reduce((sum, id) => sum + REGIONS[id].income, 0) * scenario(s).pace * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (f === 'GBR' ? scenario(s).pace : 0);
+  const n = (ownedBy(s, f).reduce((sum, id) => sum + REGIONS[id].income, 0) * scenario(s).pace * share * (s.scenario === 'egypt' ? B.egyptAiIncome : s.classic ? B.classicAiIncome : B.aiIncome)) + (f === 'GBR' || f === 'ENG' ? scenario(s).pace : 0);
   return Math.ceil(n * 4) / 4;
 }
 /** Рекруты в ход у любой державы: и человека, и компьютера. */
@@ -288,23 +289,25 @@ function starve(s: GameState, f: FactionId) {
   if (lost) log(s, `💀 ${FACTIONS[f].name}: в окружении без снабжения погибло ${men(lost)}, ${someLands(where)}.`, isHuman(s, f) ? 'bad' : 'plain');
 }
 /** Сюжетная сцена: один раз за партию, с окном и записью в летописи. */
-function scene(s: GameState, flag: keyof typeof STORY, extra = '') {
+function scene(s: GameState, flag: string, extra = '') {
   if (s.flags.includes(flag)) return false;
   s.flags.push(flag);
-  const { title, text, button } = STORY[flag];
+  const { title, text, button } = chapterOf(s.scenario)?.stories[flag] ?? STORY[flag as keyof typeof STORY];
   s.stories.push({ title, text: text + extra, button });
   if (!s.dialog) s.dialog = 'story';
   log(s, `📖 ${title}${extra ? `. ${extra.trim()}` : ''}`, 'event');
   return true;
 }
 
+/** Войны, союзы и договоры сценария идут по датам, как в Наполеоновских войнах. */
+const dated = (s: GameState) => s.scenario === 'europe' || !!chapterOf(s.scenario);
 /** Идёт ли война с этим врагом через сухопутную границу. Воевать через море можно годами, армий это не требует. */
 const atBorder = (s: GameState, f: FactionId, foe: (x: Side) => boolean) =>
   ownedBy(s, f).some((id) => neighbors(s, id).some((n) => sideOf(s, n) !== f && foe(sideOf(s, n)) && atWar(s, f, sideOf(s, n)) && !crossing(s, id, n, f, [])));
 /** Сколько отрядов человек содержит в Наполеоновских войнах, пока история идёт своим чередом и враг не у границы: иначе за два мирных года он набрал бы армию больше всей Европы. */
 const peaceArmy = (s: GameState, f: FactionId) => Math.round(Math.max(strengthOf(s, f), historyOf(s).strength[f]?.[0][1] ?? 0) * B.peaceArmy);
 function peaceRoom(s: GameState, f: FactionId) {
-  if (s.scenario !== 'europe' || !onCourse(s) || !(f in historyOf(s).strength) || atBorder(s, f, () => true)) return Infinity;
+  if (!dated(s) || !onCourse(s) || !(f in historyOf(s).strength) || atBorder(s, f, () => true)) return Infinity;
   return Math.max(0, peaceArmy(s, f) - troopsOf(s, f) - s.reserve);
 }
 
@@ -333,13 +336,13 @@ function startTurn(s: GameState, first = false) {
     log(s, event.text, 'event');
   }
   if (!first && !s.players.includes('R') && random(s) < B.eventChance) {
-    const event = pick(s, s.scenario === 'seven' ? SEVEN_EVENTS : FOREIGN_EVENTS);
+    const event = pick(s, s.scenario === 'seven' ? SEVEN_EVENTS : (chapterOf(s.scenario)?.events ?? FOREIGN_EVENTS));
     s.reserve = Math.max(0, s.reserve + event.reserve);
     log(s, event.text, 'event');
   }
   if (s.scenario === 'egypt') egyptTurnStory(s);
   else if (s.scenario === 'seven') sevenNews(s);
-  if (s.scenario === 'europe') napoleonNews(s);
+  if (dated(s)) napoleonNews(s);
   if (s.scenario === 'europe' && month(s).endsWith('Декабрь')) log(s, 'Зима! Поход в Россию сейчас — плохая идея…', 'bad');
   const left = turnsLeft(s);
   if (left !== null && left <= 3 && left > 0) log(s, s.scenario !== 'egypt' ? `⏳ До мирного конгресса ходов: ${left}.` : `⏳ До отплытия во Францию ходов: ${left}.`, 'bad');
@@ -935,7 +938,7 @@ function makePeace(s: GameState, a: Side, foes: Side[], why = '', demand: Region
   const followed: Side[] = [];
   const powers = livingSides(s).filter((x) => x in FACTIONS);
   // в Наполеоновских войнах у каждого свой срок мира
-  if (s.scenario !== 'europe' || !onCourse(s)) for (const [lord, foe] of foes.flatMap((b) => [[a, b], [b, a]]))
+  if (!dated(s) || !onCourse(s)) for (const [lord, foe] of foes.flatMap((b) => [[a, b], [b, a]]))
     for (const x of livingSides(s))
       if (!(x in FACTIONS) && allied(s, x, lord) && atWar(s, x, foe) && !powers.some((p) => allied(s, x, p) && atWar(s, p, foe))) {
         settle(x, foe);
@@ -1067,7 +1070,7 @@ function answer(s: GameState, id: number, accept: boolean, counter?: Terms) {
   }
   const foes = all ? bloc(s, from, to) : [to];
   // пока предложение ждало, мир вокруг мог измениться
-  if (accept && !forbidden(s, kind, from, to) && validDemand(s, foes, demand) && validGive(s, from, foes, give)) {
+  if (accept && !forbidden(s, kind, from, to) && validDemand(s, foes, demand) && (offer.course ? give.every((x) => sideOf(s, x) === from) : validGive(s, from, foes, give))) {
     if (kind === 'peace') makePeace(s, from, foes, '', demand, give);
     else agree(s, kind, from, to);
     return checkVictory(s);
@@ -1298,7 +1301,7 @@ function enemiesTurn(s: GameState) {
       const ratio = ratioOf(targetId);
       const sea = detour ? null : crossing(s, id, targetId, faction);
       const chance = (sea && s.scenario !== 'egypt' ? B.aiLanding : 1) * (roman ? B.romanAiChance : s.scenario === 'egypt' ? B.egyptAiAttackChance : s.classic ? B.classicAiAttackChance : B.aiAttackChance);
-      if (!out && (troops * power <= wall(targetId, faction) * ratio + 2 || random(s) >= (detour ? (s.scenario === 'seven' ? B.sevenApproach : B.aiApproach) : chance))) continue;
+      if (!out && (troops * power <= wall(targetId, faction) * ratio + 2 || random(s) >= (detour ? (s.scenario === 'seven' || chapterOf(s.scenario) ? B.sevenApproach : B.aiApproach) : chance))) continue;
 
       // пустую землю занимает половина армии, другая прикрывает свою
       const n = defence(s, targetId, faction) ? troops : Math.ceil(troops / 2);
@@ -1322,7 +1325,7 @@ function enemiesTurn(s: GameState) {
 
   for (const id of lands(s)) {
     const land = at(id);
-    if (land.owner === 'NEU' && land.troops && s.turn % (s.scenario === 'seven' || onCourse(s) ? B.sevenNeutralEvery : B.neutralEvery) === 0) {
+    if (land.owner === 'NEU' && land.troops && s.turn % (s.scenario === 'seven' || chapterOf(s.scenario) || onCourse(s) ? B.sevenNeutralEvery : B.neutralEvery) === 0) {
       land.troops++;
     }
     // слишком большие вражеские армии голодают
@@ -1367,7 +1370,9 @@ function thirdCoalition(s: GameState) {
 /** Земля досталась тому, кому должна была: строка летописи или сюжетное окно. */
 function remember(s: GameState, id: RegionId) {
   const steps = (historyOf(s).course[id] ?? []).filter((x) => x.turn <= s.turn + EARLY && holder(s, id, x) === sideOf(s, id));
-  const step = steps.at(-1);
+  // сначала то, чему пора сейчас: у следующего дела хозяин может быть тот же
+  const now = stepOf(s, id, s.turn);
+  const step = now && steps.includes(now) && !s.flags.includes(`${id}:${now.turn}`) ? now : steps.at(-1);
   const flag = `${id}:${step?.turn}`;
   // взяли раньше срока — засчитываем, только если это не прошлое дело: Москва у Романа всего месяц
   if (!step || (stepOf(s, id, s.turn) !== step && stepOf(s, id, s.turn + EARLY) !== step) || s.flags.includes(flag)) return;
@@ -1504,7 +1509,7 @@ function armistice(s: GameState, [a, b, , to]: History['wars'][number]) {
   if ((x && y) || s.turn > to + EARLY) return;
   const [from, man] = x ? [b, a] : [a, b];
   if (!(from in FACTIONS)) return makePeace(s, from, [man]);
-  sendOffer(s, { kind: 'peace', from: from as FactionId, to: man as FactionId, demand: ceded(s, man, from), give: ceded(s, from, man) });
+  sendOffer(s, { kind: 'peace', from: from as FactionId, to: man as FactionId, demand: ceded(s, man, from), give: ceded(s, from, man), course: true });
   proclaim(s, `📨 Предложение (мир): ${sideName(from)} → ${sideName(man)}, на условиях истории.`, [from, man], 'plain');
 }
 /** Мирные договоры, присоединения и Венский конгресс: земли меняют хозяев без боя. У человека их силой не отнимают, но занятую Францию союзники возвращают Бурбонам. */
@@ -1519,17 +1524,17 @@ function cessions(s: GameState) {
     const { troops } = s.regions[id];
     if (step.join) s.regions[id].troops = 0;
     else if (step.loss && !mine) s.regions[id].troops = Math.floor(troops * (1 - step.loss));
-    settle(s, id, to);
+    settle(s, id, to, step.troops);
     if (step.join) s.regions[id].troops = troops;
     remember(s, id);
   }
 }
 /** Земля переходит стороне: державе или малому государству, даже если раньше была не его. */
-function settle(s: GameState, id: RegionId, to: Side) {
+function settle(s: GameState, id: RegionId, to: Side, troops = 1) {
   handOver(s, id, ownerOf(to));
   if (ownerOf(to) !== 'NEU') return;
   if (sideOf(s, id) !== to) (s.granted ??= {})[id] = to;
-  s.regions[id].troops = 1;
+  s.regions[id].troops = troops;
 }
 /** Когда Португалия просит помощи у Британии. */
 const WARS_ALLY = turnAt(1762, 5);
@@ -1577,7 +1582,9 @@ function followHistory(s: GameState, f: FactionId, landed: Set<RegionId>, hit: (
   // рекруты — ближе к следующему делу; армия больше исторической не растёт, пока не пришлось воевать с человеком
   const fighting = s.players.some((p) => isHuman(s, p) && atWar(s, f, p) && (!posted || atBorder(s, f, (x) => x === p)));
   let recruits = botRecruits(s, f);
-  if (!fighting) recruits = Math.min(recruits, Math.max(0, strengthOf(s, f) - troopsOf(s, f)));
+  // в большой войне у врага человека есть и другие дела по расписанию: без предела он сорвал бы их союзникам
+  const most = strengthOf(s, f) * (!fighting ? 1 : chapterOf(s.scenario) ? B.courseRally : Infinity);
+  recruits = Math.min(recruits, Math.max(0, Math.ceil(most) - troopsOf(s, f)));
   const drafted = new Map<RegionId, number>();
   const trapped = cut()(f);
   const mine = ownedBy(s, f).filter((id) => !trapped.has(id));
@@ -1678,9 +1685,14 @@ function retreat(s: GameState, f: FactionId, id: RegionId, to: Side, open: (id: 
 }
 /** Мир подписан. В 1763-м всем вернули их земли, в 1815-м границы уже поделил конгресс; история свернула — каждый остаётся при своём. */
 function finishHistory(s: GameState) {
+  const chapter = chapterOf(s.scenario);
   if (s.scenario === 'europe') {
     s.relations = {};
     log(s, '🕊️ Второй Парижский мир: Европа поделена заново, Роман на острове Святой Елены.', 'event');
+  } else if (chapter && onCourse(s)) {
+    // договоры уже поделили земли в свой срок
+    s.relations = {};
+    log(s, `🕊️ ${chapter.peace.log}`, 'event');
   } else if (onCourse(s)) {
     for (const id of lands(s)) {
       const owner = lawfulOwner(s, id);
@@ -1842,7 +1854,7 @@ function endTurn(s: GameState) {
     else if (turnsLeft(s) === 1) romanFalls(s, 'brumaire');
     if (s.over) return;
   }
-  if (s.scenario === 'seven' ? s.turn >= historyOf(s).last : s.scenario === 'europe' && onCourse(s) && s.turn >= historyOf(s).last) return finishHistory(s);
+  if (s.scenario === 'seven' || chapterOf(s.scenario) ? s.turn >= historyOf(s).last : s.scenario === 'europe' && onCourse(s) && s.turn >= historyOf(s).last) return finishHistory(s);
   s.turn++;
   s.current = s.players.findIndex((p) => !s.out.includes(p));
   startTurn(s);
@@ -1863,7 +1875,9 @@ function startingRelations() {
   return relations;
 }
 
-const napoleonRelations = (): GameState['relations'] => Object.fromEntries(NAPOLEON.allies.filter(([, , from]) => from === 1).map(([a, b]) => [pair(a, b), 'ally' as const]));
+const firstBonds = ({ allies }: History): GameState['relations'] => Object.fromEntries(allies.filter(([, , from]) => from === 1).map(([a, b]) => [pair(a, b), 'ally' as const]));
+/** Союзы и войны первого хода у сценария из `chapters.ts`. */
+const firstRelations = (history: History): GameState['relations'] => ({ ...firstBonds(history), ...Object.fromEntries(history.wars.filter(([, , from]) => from === 1).map(([a, b]) => [pair(a, b), 'war' as const])) });
 const sevenRelations = (): GameState['relations'] => ({
   ...Object.fromEntries(SEVEN_ALLIES.map(([a, b]) => [pair(a, b), 'ally' as const])),
   ...Object.fromEntries(SEVEN_WARS.map(([a, b]) => [pair(a, b), 'war' as const])),
@@ -1871,10 +1885,11 @@ const sevenRelations = (): GameState['relations'] => ({
 
 export function newGame(seed: number, id: ScenarioId = 'europe', players: FactionId[] = ['R']): GameState {
   const regions = startingRegions(id);
+  const chapter = chapterOf(id);
   const s: GameState = {
     ...NO_DIPLOMACY(),
-    relations: id === 'europe' ? napoleonRelations() : id === 'seven' ? sevenRelations() : {},
-    passages: id === 'europe' ? OPEN_TO.flatMap((guest) => OPEN_GERMANY.map((host) => passageKey(guest, host))) : id === 'seven' ? SEVEN_PASSAGES.map(([guest, host]) => passageKey(guest, host)) : [],
+    relations: chapter ? firstRelations(chapter.history) : id === 'europe' ? firstBonds(NAPOLEON) : id === 'seven' ? sevenRelations() : {},
+    passages: chapter ? chapter.history.passages.filter(([, , from]) => from === 1).map(([guest, host]) => passageKey(guest, host)) : id === 'europe' ? OPEN_TO.flatMap((guest) => OPEN_GERMANY.map((host) => passageKey(guest, host))) : id === 'seven' ? SEVEN_PASSAGES.map(([guest, host]) => passageKey(guest, host)) : [],
     scenario: id,
     players,
     current: 0,
@@ -1906,7 +1921,7 @@ export function newGame(seed: number, id: ScenarioId = 'europe', players: Factio
     notice: null,
   };
   startTurn(s, true);
-  log(s, id === 'seven' ? 'Май 1756 года. Британия объявила войну Франции, старые союзы Европы перевернулись.' : id === 'egypt' ? 'Тулон, 1798. Роман смотрит на карту и шепчет: «Египет…»' : 'Весна 1803 года. Роман — первый консул Франции, и Амьенский мир с Британией трещит по швам.', 'event');
+  log(s, chapter ? chapter.opening : id === 'seven' ? 'Май 1756 года. Британия объявила войну Франции, старые союзы Европы перевернулись.' : id === 'egypt' ? 'Тулон, 1798. Роман смотрит на карту и шепчет: «Египет…»' : 'Весна 1803 года. Роман — первый консул Франции, и Амьенский мир с Британией трещит по швам.', 'event');
   return s;
 }
 
@@ -2085,6 +2100,8 @@ const PARENT: Record<string, string> = {
   sal: 'gre', att: 'gre', pel: 'gre',
   // границы 1756 года: Речь Посполитая, Пруссия, Саксония, Италия
   ltg: 'ost', bct: 'ukr', prl: 'ukr', erm: 'epr', gum: 'epr', obl: 'epr', usl: 'sil', glz: 'sil', nmk: 'brb', klb: 'pom', klv: 'rhl', ans: 'enk', lie: 'blg', lmb: 'blg', nan: 'shm', hdm: 'hes', old: 'wes', brw: 'wes', lpz: 'sax', inn: 'oen', fbg: 'bad', svy: 'dau', nic: 'prv', bgm: 'ita', prm: 'ita', dlm: 'ill', ist: 'ill', mnr: 'val',
+  // границы 1618 и 1700 годов: шведская Прибалтика, Бремен с Верденом, Магдебург, Артуа, Азов, Крит
+  vyb: 'ing', ldg: 'ing', drp: 'est', lun: 'brm', azv: 'don', krt: 'pel', art: 'pic', mtu: 'ita', mgd: 'brb', nbr: 'ned', hls: 'jmt', gtl: 'sma', gyr: 'zad',
 };
 /** Провинции, которые влились в соседние: Ровно — в Волынь, Елисаветград — в Черкассы, Бахмут — в Донбасс. */
 const MERGED: Record<string, RegionId> = { riv: 'vln', kir: 'chk', dnc: 'stb' };

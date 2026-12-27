@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { version } from '../../package.json';
+import { CHAPTER_IDS, chapterOf, CHAPTERS } from '../game/chapters';
 import { goalsTaken, lands, ownedBy, scenario, month, year } from '../game/engine';
 import { FACTIONS, PLAYABLE, REGION_IDS, SCENARIOS, startingRegions } from '../game/data';
 import { menShort } from '../game/men';
 import { loadBest } from '../game/storage';
 import type { FactionId, GameState, ScenarioId } from '../game/types';
-import { Atlas, AtlasView } from './Atlas';
+import { Atlas, AtlasView, eraOf } from './Atlas';
 import { Face } from './Flag';
 import { Icon, plain } from './Icon';
 import { Portrait } from './Portrait';
@@ -24,6 +25,7 @@ interface Props {
 const CAMPAIGNS: { id: ScenarioId; name: string; when: string; about: string; view: string }[] = [
   { id: 'europe', name: 'Завоевание Европы', when: '1803', about: 'Наполеоновские войны до 1815 года: по истории или своим путём', view: '170 400 420 300' },
   { id: 'seven', name: 'Семилетняя война', when: '1756', about: 'Фридрих против трёх империй: 82 месяца, десять держав', view: '380 330 420 300' },
+  ...CHAPTER_IDS.map((id) => ({ id, name: CHAPTERS[id].name, ...CHAPTERS[id].card })),
   { id: 'egypt', name: 'Египетский поход', when: '1798', about: 'Три цели за 18 ходов', view: '560 760 420 300' },
 ];
 
@@ -37,7 +39,7 @@ const CHALLENGE: Partial<Record<FactionId, string>> = { R: 'против коа�
 /** В Семилетней войне: чего держава добивалась и вышло ли у неё. */
 const FATE: Partial<Record<FactionId, string>> = { PRU: 'одна против всех', GBR: 'главный победитель', AUT: 'вернуть Силезию', BOU: 'война на два фронта', RUS: 'взять Кёнигсберг', SWE: 'вернуть Штеттин', ESP: 'поход на Лиссабон', POR: 'устоять', POL: 'без армии', OTT: 'в стороне' };
 
-function PowerPick({ era, onPick, onBack }: { era: 'europe' | 'seven'; onPick: (f: FactionId) => void; onBack: () => void }) {
+function PowerPick({ era, onPick, onBack }: { era: Exclude<ScenarioId, 'egypt'>; onPick: (f: FactionId) => void; onBack: () => void }) {
   const start = startingRegions(era);
   return (
     <>
@@ -53,7 +55,7 @@ function PowerPick({ era, onPick, onBack }: { era: 'europe' | 'seven'; onPick: (
               <small aria-label={`Земель: ${own.length}`}>
                 <Icon name="map" /> {own.length} <Icon name="shako" /> {menShort(own.reduce((sum, id) => sum + start[id].troops, 0))}
               </small>
-              <small className={best ? 'best' : undefined}>{best ? `рекорд, ходов: ${best}` : (era === 'seven' ? FATE : CHALLENGE)[f]}</small>
+              <small className={best ? 'best' : undefined}>{best ? `рекорд, ходов: ${best}` : (chapterOf(era)?.fate ?? (era === 'seven' ? FATE : CHALLENGE))[f]}</small>
             </button>
           );
         })}
@@ -68,7 +70,7 @@ function PowerPick({ era, onPick, onBack }: { era: 'europe' | 'seven'; onPick: (
 }
 
 export function TitleScreen({ saved, onResume, onNew, onRules, onOnline }: Props) {
-  const [picking, setPicking] = useState<'europe' | 'seven' | null>(null);
+  const [picking, setPicking] = useState<Exclude<ScenarioId, 'egypt'> | null>(null);
   if (picking)
     return (
       <Tent className="title">
@@ -82,7 +84,7 @@ export function TitleScreen({ saved, onResume, onNew, onRules, onOnline }: Props
         </nav>
       </Tent>
     );
-  const bests = { seven: null, europe: loadBest('europe'), egypt: loadBest('egypt') };
+  const bests: Partial<Record<ScenarioId, number | null>> = { europe: loadBest('europe'), egypt: loadBest('egypt') };
   return (
     <Tent className="title">
       <div className="hero">
@@ -106,14 +108,14 @@ export function TitleScreen({ saved, onResume, onNew, onRules, onOnline }: Props
           {CAMPAIGNS.map(({ id, name, when, about, view }) => (
             <button key={id} className="campaign" onClick={() => (id === 'egypt' ? onNew(id, 'R') : setPicking(id))}>
               <span className="thumb">
-                {id === 'seven' ? <Atlas era="seven" view={view} /> : <AtlasView view={view} />}
+                {id === 'seven' || chapterOf(id) ? <Atlas era={eraOf(id)} view={view} /> : <AtlasView view={view} />}
               </span>
               <span className="about">
                 <b>
                   {name}, {when}
                 </b>
                 <small>{about}</small>
-                {bests[id] !== null && (
+                {!!bests[id] && (
                   <small className="best">
                     <Icon name="trophy" /> рекорд, ходов: {bests[id]}
                   </small>

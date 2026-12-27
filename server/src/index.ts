@@ -1,6 +1,7 @@
 // Сервер игры по сети: Cloudflare Worker и по одному Durable Object на комнату.
 // Комната хранит партию и гоняет тот же движок, что и браузер: ходы проверяются здесь, а не у игроков.
 import { DurableObject } from 'cloudflare:workers';
+import { PLAYABLE } from '../../src/game/data';
 import { migrate } from '../../src/game/engine';
 import type { ScenarioId } from '../../src/game/types';
 import { type ClientMsg, createRoom, handle, newCode, type PublicRoom, publicRoom, type Room as RoomState, seatIndex, type ServerMsg } from './room';
@@ -33,7 +34,7 @@ export default {
 
     if (url.pathname === '/rooms' && request.method === 'POST') {
       const body = (await request.json().catch(() => ({}))) as { scenario?: string };
-      const scenario: ScenarioId = body.scenario === 'egypt' || body.scenario === 'seven' ? body.scenario : 'europe';
+      const scenario: ScenarioId = body.scenario && Object.hasOwn(PLAYABLE, body.scenario) ? (body.scenario as ScenarioId) : 'europe';
       for (let i = 0; i < 5; i++) {
         const code = newCode(5);
         const room = env.ROOMS.get(env.ROOMS.idFromName(code));

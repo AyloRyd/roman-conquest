@@ -16,7 +16,7 @@ const recruit = (region: RegionId): Action => ({ type: 'recruit', region });
 describe('правила', () => {
   it('начинается с французских земель и Пьемонта', () => {
     const s = newGame(1);
-    expect(ownedBy(s, 'R').sort()).toEqual([...STATES.FRA.parts, 'ita', 'bgm', 'prm', 'bol'].sort());
+    expect(ownedBy(s, 'R').sort()).toEqual([...STATES.FRA.parts, 'ita', 'mtu', 'bgm', 'prm', 'bol'].sort());
     expect(s.reserve).toBe(Math.floor(income(s)));
   });
 
@@ -99,7 +99,8 @@ describe('правила', () => {
     // а пустая вражеская земля достаётся без потерь
     const t = newGame(1);
     t.regions.ven.troops = 0;
-    expect(play(t, { type: 'mode', mode: 'march' }, tap('ita'), tap('ven')).regions.ven).toEqual({ owner: 'R', troops: t.regions.ita.troops });
+    t.regions.mtu.troops = 4;
+    expect(play(t, { type: 'mode', mode: 'march' }, tap('mtu'), tap('ven')).regions.ven).toEqual({ owner: 'R', troops: 4 });
   });
 
   it('на старте войска стоят на границах и в столицах, а силы держав прежние', () => {

@@ -8,7 +8,7 @@ const isPower = (side: Side): side is FactionId => side in FACTIONS && side !== 
 /** Ничья земля бывшей державы («~AUT»): сама держава может быть ещё жива, путать их нельзя. */
 const STRAY = '~';
 const neutralSides = (era: ScenarioId) => Object.fromEntries(REGION_IDS.map((id) => [id, isPower(STATE_IN[era][id]) ? STRAY + STATE_IN[era][id] : STATE_IN[era][id]])) as Record<RegionId, Side>;
-const NEUTRAL_SIDE: Record<ScenarioId, Record<RegionId, Side>> = { europe: neutralSides('europe'), seven: neutralSides('seven'), egypt: neutralSides('egypt') };
+const NEUTRAL_SIDE: Record<ScenarioId, Record<RegionId, Side>> = Object.fromEntries((Object.keys(STATE_IN) as ScenarioId[]).map((id) => [id, neutralSides(id)])) as Record<ScenarioId, Record<RegionId, Side>>;
 
 /** Кому принадлежит земля: держава или отдельное малое государство. */
 export const sideOf = (s: GameState, id: RegionId): Side => {

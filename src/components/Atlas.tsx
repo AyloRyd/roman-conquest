@@ -1,13 +1,15 @@
 import { memo } from 'react';
 import { MAP } from '../assets/map';
+import { CHAPTER_IDS, type ChapterId } from '../game/chapters';
 import { FACTIONS, REGION_IDS, SCENARIOS, startingRegions } from '../game/data';
 import type { FactionId, ScenarioId } from '../game/types';
 
 /** Карта эпохи: в Египетском походе границы те же, что в 1803 году. */
 type Era = Exclude<ScenarioId, 'egypt'>;
-export const eraOf = (id: ScenarioId): Era => (id === 'seven' ? 'seven' : 'europe');
-const START = { europe: startingRegions(), seven: startingRegions('seven') };
-const BORDERS = { europe: MAP.states, seven: MAP.states7 };
+export const eraOf = (id: ScenarioId): Era => (id === 'egypt' ? 'europe' : id);
+const each = <T,>(make: (id: ChapterId) => T) => Object.fromEntries(CHAPTER_IDS.map((id) => [id, make(id)])) as Record<ChapterId, T>;
+const START = { europe: startingRegions(), seven: startingRegions('seven'), ...each((id) => startingRegions(id)) };
+const BORDERS = { europe: MAP.states, seven: MAP.states7, ...each((id) => MAP.eras[id].states) };
 
 /** Неподвижная карта Европы для меню и комнаты. `lit` — какие державы в цвете, остальные блёклые. */
 const Lands = memo(({ lit, era = 'europe' }: { lit?: FactionId[]; era?: Era }) => (

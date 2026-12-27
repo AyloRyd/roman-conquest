@@ -1,4 +1,4 @@
-export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'BOU' | 'POL' | 'NEU';
+export type FactionId = 'R' | 'GBR' | 'AUT' | 'PRU' | 'RUS' | 'ESP' | 'OTT' | 'SWE' | 'POR' | 'BOU' | 'POL' | 'NEU' | 'MOS' | 'ENG' | 'BRA' | 'DNK' | 'NLD' | 'SXN';
 
 export type RegionId =
   | 'ltg'
@@ -34,6 +34,8 @@ export type RegionId =
   | 'sof'
   | 'thr'
   | 'ing'
+  | 'ldg'
+  | 'vyb'
   | 'zhi'
   | 'vin'
   | 'ter'
@@ -49,9 +51,11 @@ export type RegionId =
   | 'tve'
   | 'vgd'
   | 'sma'
+  | 'gtl'
   | 'skn'
   | 'spo'
   | 'jmt'
+  | 'hls'
   | 'nbt'
   | 'tav'
   | 'vas'
@@ -61,6 +65,7 @@ export type RegionId =
   | 'lim'
   | 'nmd'
   | 'pic'
+  | 'art'
   | 'loi'
   | 'poi'
   | 'lan'
@@ -117,6 +122,7 @@ export type RegionId =
   | 'mlt'
   | 'mun'
   | 'ned'
+  | 'nbr'
   | 'fri'
   | 'wes'
   | 'hes'
@@ -126,6 +132,7 @@ export type RegionId =
   | 'osw'
   | 'han'
   | 'brm'
+  | 'lun'
   | 'mec'
   | 'bav'
   | 'aug'
@@ -139,6 +146,7 @@ export type RegionId =
   | 'bsl'
   | 'zur'
   | 'ita'
+  | 'mtu'
   | 'bol'
   | 'ven'
   | 'flo'
@@ -171,6 +179,7 @@ export type RegionId =
   | 'oul'
   | 'pru'
   | 'brb'
+  | 'mgd'
   | 'enk'
   | 'pom'
   | 'sil'
@@ -191,6 +200,7 @@ export type RegionId =
   | 'mor'
   | 'hun'
   | 'zad'
+  | 'gyr'
   | 'zat'
   | 'ban'
   | 'svk'
@@ -206,6 +216,7 @@ export type RegionId =
   | 'ost'
   | 'kur'
   | 'est'
+  | 'drp'
   | 'lit'
   | 'zmu'
   | 'bel'
@@ -247,6 +258,7 @@ export type RegionId =
   | 'sim'
   | 'ast'
   | 'don'
+  | 'azv'
   | 'kub'
   | 'stv'
   | 'kab'
@@ -259,6 +271,7 @@ export type RegionId =
   | 'sal'
   | 'att'
   | 'pel'
+  | 'krt'
   | 'bul'
   | 'rum'
   | 'dob'
@@ -296,17 +309,19 @@ export type RegionId =
 
 export type UnionId = 'warsaw' | 'rhine' | 'italy';
 
-/** europe — вся Европа 1803 года; seven — Семилетняя война, 1756–1763; egypt — Египетский поход 1798 года. */
-export type ScenarioId = 'europe' | 'seven' | 'egypt';
+/** europe — вся Европа 1803 года; seven — Семилетняя война, 1756–1763; north — Северная война и война за испанское наследство, 1700–1721; thirty — Тридцатилетняя война и Потоп, 1618–1660; egypt — Египетский поход 1798 года. */
+export type ScenarioId = 'europe' | 'seven' | 'north' | 'thirty' | 'egypt';
 
 /** Государства эпохи: провинции, хозяин по праву (home) и название. */
 export type States = Record<string, { name: string; home: FactionId; parts: RegionId[] }>;
 
 export interface ScenarioInfo {
   name: string;
-  /** Ход — месяц. Год и месяц первого хода. */
+  /** Год и месяц первого хода. */
   year: number;
   month: number;
+  /** Сколько месяцев в ходу, обычно один. */
+  months?: number;
   /** Какая часть рекрутов из таблицы земель приходит за ход. */
   pace: number;
   states: States;
@@ -392,6 +407,8 @@ export interface Offer {
   agreed?: boolean;
   /** Ответ на чужое предложение своими условиями. */
   counter?: boolean;
+  /** Мир на условиях истории: землю отдают тому, кому она досталась, даже если раньше была не его. */
+  course?: true;
 }
 
 /** Линия снабжения армии: земли от склада до неё. Готовы первые `head` и все с `tail`; сошлись — дорога работает. */
