@@ -3,7 +3,7 @@ import { Flag } from './Flag';
 import { BALANCE, CAPITALS, FACTIONS, REGIONS } from '../game/data';
 import { assault, crossing, landingReady, marchSize, me, neighbors } from '../game/engine';
 import { men, menShort } from '../game/men';
-import { bloc, claims, defence, canPass, concessions, type Deed, forbidden, heir, landsOf, lawful, lendBar, livingSides, occupied, ownerOf, relation, sideName, sideOf, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
+import { bloc, claims, defence, canPass, concessions, type Deed, forbidden, grounds, heir, landsOf, lawful, lendBar, livingSides, occupied, ownerOf, relation, sideName, sideOf, taker, termsAnswer, validDemand, validGive, warCamps } from '../game/diplomacy';
 import type { Action, FactionId, GameState, Offer, RegionId, Side } from '../game/types';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -106,12 +106,12 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
   /** То же от лица asker. */
   const [ask, get] = invited ? [ours, theirs] : [theirs, ours];
   const possible = validDemand(game, givers, ask) && validGive(game, asker, givers, get);
-  const answer = human || !possible || offer ? null : termsAnswer(game, foes, viewer, theirs, ours);
+  const answer = human || !possible || (offer && !edited) ? null : termsAnswer(game, foes, viewer, theirs, ours);
   const extra = human || offer ? 0 : concessions(game, foes, viewer, ours.length);
 
   const plots = useMemo(() => {
     const landing = new Set(moving);
-    const next = (id: RegionId, now: Side) => (!landing.has(id) ? now : now === asker ? heir(game, givers, id) : asker);
+    const next = (id: RegionId, now: Side) => (!landing.has(id) ? now : now === asker ? heir(game, givers, id) : taker(game, asker, id));
     return [...camp, ...foes].flatMap((now) => landsOf(game, now).map((id): Plot => ({ id, now, then: next(id, now), wanted: wanted.includes(id) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- списки собираются заново каждый раз, сравниваем их содержимое
   }, [game, camp, foes, asker, givers, moving.join(), wanted.join()]);
@@ -125,7 +125,7 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
 
   const toggle = (id: RegionId) => {
     const off = moving.includes(id);
-    // отдают занятое и своё законное: столицу и землю третьей страны на стол не положить
+    // отдают занятое и своё законное: столицу на стол не положить
     if (!off && sideOf(game, id) === asker && !validGive(game, asker, givers, [id]))
       return setHint(CAPITALS[asker as FactionId] === id ? 'Столицу отдать нельзя' : `«${REGIONS[id].name}» отдать нельзя`);
     setHint('');
@@ -197,6 +197,9 @@ export function PeaceTalks({ game, viewer, side, offer, onSend, onAccept, onClos
         {line('Вернёшь занятое', ours.filter((id) => lawful(game, id) !== sideOf(game, id)))}
         {line(camp.length > 1 ? 'Отдаст ваш альянс' : 'Отдашь своё', ours.filter((id) => lawful(game, id) === sideOf(game, id)))}
         {line('Ты отказываешься отдать', kept)}
+        {wanted.length > 0 && !game.players.includes(side as FactionId) && (
+          <p className="soft">Чего они хотят. {grounds(game, foes, viewer, wanted).map((x) => `${x.title}: ${lands(x.lands)}.`).join(' ')}</p>
+        )}
         {!offer && (
           <p className="soft">
             {human

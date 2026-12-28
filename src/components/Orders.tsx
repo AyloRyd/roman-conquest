@@ -9,6 +9,7 @@ import { CountryCard } from './CountryCard';
 import { Assault, Deeds, Landings, Loan } from './Diplomacy';
 import { Icon, type IconName } from './Icon';
 import { Border } from './Staff';
+import { Supply, type SupplyDesk } from './Supply';
 
 export const Tag = ({ icon, kind = '', children }: { icon: IconName; kind?: string; children: ReactNode }) => (
   <span className={`tag ${kind}`}>
@@ -95,7 +96,7 @@ function LandCard({ game, viewer, id, onCountry, children }: { game: GameState; 
       </div>
       {starving && (
         <p className="route">
-          Пути к столице нет:{' '}
+          Без линии снабжения{' '}
           {force(game, viewer, id) > 0 && (
             <>
               в конце хода здесь погибнет <b>{men(Math.ceil(force(game, viewer, id) * BALANCE.cutOffLoss))}</b>,{' '}
@@ -270,6 +271,9 @@ interface Props {
   diplo: boolean;
   onToggleDiplo: () => void;
   country: Side | null;
+  /** Показ линии снабжения на карте. */
+  supply: SupplyDesk;
+  onSupply: (desk: SupplyDesk) => void;
   /** На планшете под запиской много места: показываем слабые места границы. */
   roomy?: boolean;
   /** Закладки рядом с «Концом хода»: на телефоне. */
@@ -280,7 +284,7 @@ interface Props {
 const foreign = (game: GameState, viewer: FactionId | null) =>
   game.viewed && viewer === me(game) && !game.over && game.scenario !== 'egypt' && game.regions[game.viewed].owner !== viewer ? sideOf(game, game.viewed) : null;
 
-export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy, diplo, onToggleDiplo, country }: Props) {
+export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy, diplo, onToggleDiplo, country, supply, onSupply }: Props) {
   const off = !!waiting || game.over;
   const talks = !off && viewer === me(game) && country !== viewer;
   const side = diplo ? (talks ? country : null) : off ? null : foreign(game, viewer);
@@ -312,6 +316,7 @@ export function Orders({ game, dispatch, viewer = me(game), waiting, tabs, roomy
             <Border game={game} f={viewer} />
           </section>
         )}
+        {!diplo && !game.over && <Supply game={game} viewer={viewer} desk={supply} onDesk={onSupply} dispatch={dispatch} active={!off} />}
         {!diplo && !off && viewer === me(game) && <Assault game={game} dispatch={dispatch} />}
         {open && fleets}
         {!diplo && !off && viewer === me(game) && <Stand game={game} dispatch={dispatch} />}

@@ -1,5 +1,6 @@
 import { EARLY, GRACE, type History, type Step } from './course';
-import { CAPITALS, FACTIONS, REGIONS } from './data';
+import { CHAPTERS } from './chapters';
+import { CAPITALS, FACTIONS, occupied, REGIONS } from './data';
 import { allied, atWar, landsOf, lawful, livingSides, ownerOf, sideName, sideOf } from './diplomacy';
 import { NAPOLEON } from './napoleon';
 import { SEVEN } from './seven';
@@ -9,7 +10,7 @@ import type { FactionId, GameState, RegionId, ScenarioId, Side } from './types';
  * Историческая линия: идёт ли партия как в учебнике и что по нему впереди.
  * Пока её держатся люди, компьютер тоже воюет по расписанию; сойдёт кто-то с неё — дальше каждый за себя.
  */
-export const HISTORY: Partial<Record<ScenarioId, History>> = { europe: NAPOLEON, seven: SEVEN };
+export const HISTORY: Partial<Record<ScenarioId, History>> = { europe: NAPOLEON, seven: SEVEN, north: CHAPTERS.north.history, thirty: CHAPTERS.thirty.history };
 const NOTHING: History = { last: Infinity, belligerents: [], wars: [], allies: [], passages: [], course: {}, key: [], chronicle: [], aims: {}, strength: {}, posts: [] };
 export const historyOf = (s: GameState) => HISTORY[s.scenario] ?? NOTHING;
 export const onCourse = (s: GameState) => s.scenario in HISTORY && !s.astray;
@@ -35,6 +36,8 @@ export const titled = (s: GameState, id: RegionId): Side => {
   const step = historyOf(s).course[id]?.findLast((x) => x.turn <= s.turn && x.leave === 'treaty');
   return holder(s, id, step);
 };
+/** Земля занята чужими войсками. Полученная по договору своя, и отвоёванная исконная тоже. */
+export const seized = (s: GameState, id: RegionId) => (onCourse(s) ? ![titled(s, id), lawful(s, id)].includes(sideOf(s, id)) : occupied(id, s.regions[id].owner, s.scenario));
 /** Дела, которые по расписанию ждут прямо сейчас или вот-вот: земля ещё не у того, кто её должен взять. */
 export interface Task {
   id: RegionId;

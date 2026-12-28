@@ -26,6 +26,9 @@ interface Row {
   /** Чей флаг; портрет — Роман в своей столице. */
   side: Side;
   text: string;
+  /** Доля силы на конце линии снабжения, мелко после числа. */
+  power: string;
+  weak: string;
   color: string;
   radius: number;
   /** Золотой ободок столицы. */
@@ -66,6 +69,11 @@ interface Pin {
   /** Прежняя картинка: новая ляжет на её место. */
   old?: Sprite;
 }
+
+/** Долю силы пишем мельче числа; чем армия слабее, тем тревожнее цвет. */
+const POWER = 9;
+const POWER_WIDTH = 23;
+const tint = (power: number) => (power < 0.7 ? '#ffb3a8' : power < 0.9 ? '#ffe08a' : 'rgba(255,255,255,.8)');
 
 const font = (size: number) => `700 ${size}px 'Приказ', 'Noto Sans', system-ui, sans-serif`;
 export const LABEL_FONT = font(FONT);
@@ -174,14 +182,15 @@ export class Sheet {
       const text = armyText(army);
       // место под все цифры одинаковое: число сменилось — ярлык и соседи не дрогнут
       const width = this.ctx.measureText(text.replace(/\d/g, '0')).width;
-      return { side: army.side, text, color: army.color, radius, gold: own, portrait, grey: false, x: 0, y: 0, right: radius + ring(own) + (text ? 2.5 + width + 5 : 0) };
+      const power = text && army.power ? `×${army.power.toFixed(2).replace('.', ',')}` : '';
+      return { side: army.side, text, power, weak: tint(army.power ?? 1), color: army.color, radius, gold: own, portrait, grey: false, x: 0, y: 0, right: radius + ring(own) + (text ? 2.5 + width + (power ? 2 + POWER_WIDTH : 0) + 5 : 0) };
     });
     const columns = split ? [rows.slice(0, split), rows.slice(split)] : [rows];
     if (seat && !seat.held) {
       const radius = seat.power ? 9 : 7;
       // флаг потерянной столицы — над столбиком её хозяина
       const own = columns.find((column) => column.some((row) => row.side === seat.side)) ?? columns[0];
-      own.push({ side: seat.side, text: '', color: '', radius, gold: false, portrait: false, grey: true, x: 0, y: 0, right: radius + ring(false) });
+      own.push({ side: seat.side, text: '', power: '', weak: '', color: '', radius, gold: false, portrait: false, grey: true, x: 0, y: 0, right: radius + ring(false) });
     }
     // пустая земля: ярлыка нет, видно только название
     if (!columns[0].length) return { post, rows, rect: { left: 0, right: 0, top: 0, bottom: -NAME / 2 }, half: this.ctx.measureText(post.name).width / 2 };
@@ -349,6 +358,12 @@ export class Sheet {
         g.font = font(FONT);
         g.textAlign = 'left';
         g.fillText(row.text, radius + ring(gold) + 2.5, y + FONT * 0.36);
+        if (row.power) {
+          g.fillStyle = row.weak;
+          g.font = font(POWER);
+          g.textAlign = 'right';
+          g.fillText(row.power, right - 4.5, y + POWER * 0.36);
+        }
       }
       disc(y, radius + ring(gold), gold ? GOLD : '#fff');
       this.drawFace(g, row);

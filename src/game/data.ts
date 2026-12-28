@@ -1,3 +1,4 @@
+import { type ChapterId, CHAPTER_IDS, CHAPTERS } from './chapters';
 import { LAST_TURN, SEVEN_POWERS, sevenStart } from './seven';
 import statesJson from './states.json';
 import states1756 from './states1756.json';
@@ -16,6 +17,13 @@ export const FACTIONS: Record<FactionId, { name: string; color: string; dark: st
   // Семилетняя война: Франция Людовика XV и Речь Посполитая
   BOU: { name: 'Франция', color: '#4f7fdc', dark: '#23479c' },
   POL: { name: 'Речь Посполитая', color: '#d98aa5', dark: '#8f3f5c' },
+  // 1618 и 1700 годы: те же земли под прежними именами
+  MOS: { name: 'Русское царство', color: '#43a06a', dark: '#1e6038' },
+  ENG: { name: 'Англия', color: '#d0464d', dark: '#8e1f25' },
+  BRA: { name: 'Бранденбург', color: '#6a6a6a', dark: '#2e2e2e' },
+  DNK: { name: 'Дания-Норвегия', color: '#9c4a6b', dark: '#5f2340' },
+  SXN: { name: 'Саксония', color: '#6fa8a0', dark: '#2f5f58' },
+  NLD: { name: 'Нидерланды', color: '#8fae3e', dark: '#4f6518' },
   NEU: { name: 'Нейтралы', color: '#cdbf99', dark: '#7d6e48' },
 };
 
@@ -30,7 +38,8 @@ const ROWS: Row[] = [
   ['orl', 'Орлеан', 0.5, 'R', 0, [280, 537]],
   ['lim', 'Берри и Лимузен', 0.5, 'R', 0, [274, 577]],
   ['nmd', 'Нормандия', 1, 'R', 1, [266, 502]],
-  ['pic', 'Пикардия', 1, 'R', 6, [308, 492]],
+  ['pic', 'Пикардия', 0.5, 'R', 6, [307, 496]],
+  ['art', 'Артуа и Фландрия', 0.5, 'R', 0, [312, 481]],
   ['loi', 'Анжу', 0.5, 'R', 0, [247, 535]],
   ['poi', 'Пуату', 0.5, 'R', 0, [244, 564]],
   ['lan', 'Лангедок', 0.25, 'R', 0, [296, 630]],
@@ -92,7 +101,8 @@ const ROWS: Row[] = [
   ['uls', 'Ольстер', 1, 'GBR', 0, [204, 352]],
   ['mun', 'Манстер и Коннахт', 1, 'GBR', 1, [167, 382]],
   ['mlt', 'Мальта', 1, 'GBR', 2, [469, 840]],
-  ['ned', 'Голландия', 1, 'NEU', 5, [343, 454]],
+  ['ned', 'Голландия', 0.75, 'NEU', 5, [347, 448]],
+  ['nbr', 'Северный Брабант', 0.25, 'NEU', 0, [350, 462]],
   ['fri', 'Фрисландия и Гелдерн', 1, 'NEU', 1, [367, 433]],
   ['wes', 'Вестфалия', 0.25, 'NEU', 0, [391, 469]],
   ['old', 'Ольденбург', 0.125, 'NEU', 0, [395, 432]],
@@ -104,8 +114,9 @@ const ROWS: Row[] = [
   ['fbg', 'Брейсгау', 0.25, 'NEU', 0, [384, 552]],
   ['wur', 'Вюртемберг', 0.5, 'NEU', 2, [405, 529]],
   ['osw', 'Швабия', 0.5, 'NEU', 0, [402, 546]],
-  ['han', 'Ганновер', 0.5, 'NEU', 3, [415, 452]],
-  ['brm', 'Бремен и Люнебург', 0.5, 'NEU', 0, [411, 430]],
+  ['han', 'Ганновер', 0.5, 'NEU', 3, [404, 450]],
+  ['brm', 'Бремен и Верден', 0.25, 'NEU', 0, [409, 428]],
+  ['lun', 'Люнебург', 0.25, 'NEU', 0, [424, 438]],
   ['mec', 'Мекленбург', 1, 'NEU', 1, [451, 426]],
   ['bav', 'Бавария', 0.5, 'NEU', 4, [441, 549]],
   ['aug', 'Аугсбург', 0.25, 'NEU', 1, [418, 549]],
@@ -119,7 +130,8 @@ const ROWS: Row[] = [
   ['gva', 'Женева', 0.25, 'NEU', 0, [353, 579]],
   ['bsl', 'Базель', 0.25, 'NEU', 1, [377, 563]],
   ['zur', 'Цюрих', 0.25, 'NEU', 1, [393, 567]],
-  ['ita', 'Милан', 0.125, 'R', 4, [404, 613]],
+  ['ita', 'Милан', 0.0625, 'R', 4, [396, 612]],
+  ['mtu', 'Мантуя', 0.0625, 'R', 0, [416, 620]],
   ['bgm', 'Бергамо и Брешия', 0.0625, 'R', 0, [407, 604]],
   ['prm', 'Парма и Модена', 0.0625, 'R', 0, [407, 629]],
   ['bol', 'Болонья', 0.25, 'R', 1, [432, 635]],
@@ -147,11 +159,13 @@ const ROWS: Row[] = [
   ['ice', 'Исландия', 0, 'NEU', 0, [176, 80]],
   ['swe', 'Стокгольм', 1, 'SWE', 3, [530, 283]],
   ['got', 'Гётеборг', 0.5, 'SWE', 1, [467, 323]],
-  ['sma', 'Смоланд', 0.5, 'SWE', 0, [495, 337]],
-  ['skn', 'Сконе', 0.25, 'SWE', 1, [474, 372]],
+  ['sma', 'Смоланд', 0.375, 'SWE', 0, [495, 337]],
+  ['gtl', 'Готланд', 0.125, 'SWE', 0, [537, 339]],
+  ['skn', 'Сконе', 0.25, 'SWE', 1, [476, 372]],
   ['spo', 'Шведская Померания', 0.25, 'SWE', 0, [465, 414]],
   ['sve', 'Свеаланд', 0.5, 'SWE', 0, [486, 274]],
-  ['jmt', 'Емтланд', 0.5, 'SWE', 0, [501, 213]],
+  ['jmt', 'Емтланд', 0.25, 'SWE', 0, [490, 205]],
+  ['hls', 'Хельсингланд', 0.25, 'SWE', 0, [517, 224]],
   ['nrl', 'Вестерботтен', 0.25, 'SWE', 0, [525, 170]],
   ['nbt', 'Норрботтен', 0.25, 'SWE', 0, [547, 116]],
   ['fin', 'Або', 0.5, 'SWE', 1, [578, 257]],
@@ -162,12 +176,13 @@ const ROWS: Row[] = [
   ['oul', 'Улеаборг', 0.25, 'SWE', 0, [623, 160]],
   ['lap', 'Лапландия', 0.25, 'SWE', 0, [603, 93]],
   ['pru', 'Берлин', 1, 'PRU', 5, [471, 453]],
-  ['brb', 'Бранденбург', 0.25, 'PRU', 0, [446, 447]],
+  ['brb', 'Бранденбург', 0.125, 'PRU', 0, [456, 446]],
+  ['mgd', 'Магдебург', 0.125, 'PRU', 0, [437, 460]],
   ['nmk', 'Неймарк', 0.25, 'PRU', 0, [492, 451]],
   ['enk', 'Прусские анклавы', 0.25, 'PRU', 1, [383, 469]],
   ['ans', 'Ансбах и Байройт', 0.25, 'PRU', 0, [422, 523]],
-  ['pom', 'Штеттин', 0.5, 'PRU', 1, [483, 428]],
-  ['klb', 'Кольберг', 0.5, 'PRU', 0, [510, 419]],
+  ['pom', 'Штеттин', 0.5, 'PRU', 1, [477, 426]],
+  ['klb', 'Кольберг', 0.5, 'PRU', 0, [506, 421]],
   ['sil', 'Нижняя Силезия', 0.625, 'PRU', 4, [509, 482]],
   ['usl', 'Верхняя Силезия', 0.25, 'PRU', 0, [536, 501]],
   ['glz', 'Глац', 0.125, 'PRU', 0, [513, 501]],
@@ -191,7 +206,8 @@ const ROWS: Row[] = [
   ['prg', 'Прага', 0.5, 'AUT', 2, [481, 510]],
   ['mor', 'Моравия', 1, 'AUT', 0, [522, 524]],
   ['hun', 'Буда и Пешт', 0.5, 'AUT', 2, [562, 564]],
-  ['zad', 'Задунайский край', 0.5, 'AUT', 0, [530, 579]],
+  ['zad', 'Задунайский край', 0.25, 'AUT', 0, [533, 588]],
+  ['gyr', 'Дьёр', 0.25, 'AUT', 0, [524, 567]],
   ['zat', 'Затисье', 0.125, 'AUT', 0, [597, 571]],
   ['uzh', 'Закарпатье', 0.125, 'AUT', 0, [614, 544]],
   ['ban', 'Банат и Бачка', 0.25, 'AUT', 1, [581, 611]],
@@ -214,7 +230,8 @@ const ROWS: Row[] = [
   ['ost', 'Лифляндия', 0.75, 'RUS', 3, [625, 338]],
   ['ltg', 'Инфлянты', 0.25, 'RUS', 0, [647, 355]],
   ['kur', 'Курляндия', 0.5, 'RUS', 2, [586, 349]],
-  ['est', 'Эстляндия', 0.5, 'RUS', 0, [624, 304]],
+  ['est', 'Эстляндия', 0.25, 'RUS', 0, [621, 294]],
+  ['drp', 'Дерпт', 0.25, 'RUS', 0, [628, 313]],
   ['lit', 'Вильно', 1, 'RUS', 7, [621, 386]],
   ['zmu', 'Жмудь', 1, 'RUS', 3, [586, 373]],
   ['bel', 'Минск', 0.5, 'RUS', 3, [661, 410]],
@@ -255,7 +272,9 @@ const ROWS: Row[] = [
   ['vrn', 'Воронеж', 0.0625, 'RUS', 0, [849, 436]],
   ['ryz', 'Рязань', 0.125, 'RUS', 0, [830, 361]],
   ['spb', 'Петербург', 0.25, 'RUS', 8, [671, 269]],
-  ['ing', 'Ингерманландия', 0.25, 'RUS', 0, [712, 258]],
+  ['ing', 'Ингерманландия', 0.125, 'RUS', 0, [684, 283]],
+  ['ldg', 'Ладога', 0.0625, 'RUS', 0, [711, 256]],
+  ['vyb', 'Выборг', 0.0625, 'RUS', 0, [657, 241]],
   ['psk', 'Псков', 0.25, 'RUS', 0, [671, 332]],
   ['nvg', 'Новгород', 0.5, 'RUS', 0, [700, 303]],
   ['olo', 'Олонец', 0.25, 'RUS', 0, [686, 175]],
@@ -268,7 +287,8 @@ const ROWS: Row[] = [
   ['srt', 'Саратов', 0.125, 'RUS', 0, [946, 395]],
   ['sim', 'Симбирск', 0.125, 'RUS', 0, [948, 333]],
   ['ast', 'Астрахань', 0.25, 'RUS', 0, [979, 485]],
-  ['don', 'Дон', 0.25, 'RUS', 0, [889, 511]],
+  ['don', 'Дон', 0.125, 'RUS', 0, [891, 499]],
+  ['azv', 'Азов', 0.125, 'RUS', 0, [859, 525]],
   ['vgd', 'Царицын', 0.25, 'RUS', 0, [914, 446]],
   ['kub', 'Кубань', 0.0625, 'RUS', 1, [880, 566]],
   ['stv', 'Ставрополь', 0.0625, 'RUS', 0, [938, 557]],
@@ -281,7 +301,8 @@ const ROWS: Row[] = [
   ['gre', 'Центральная Греция', 0.25, 'OTT', 0, [606, 758]],
   ['sal', 'Салоники', 0.25, 'OTT', 1, [615, 725]],
   ['att', 'Аттика', 0.25, 'OTT', 1, [641, 783]],
-  ['pel', 'Пелопоннес', 0.25, 'OTT', 0, [617, 798]],
+  ['pel', 'Пелопоннес', 0.125, 'OTT', 0, [617, 798]],
+  ['krt', 'Крит', 0.125, 'OTT', 0, [671, 847]],
   ['bul', 'Болгария', 0.5, 'OTT', 2, [663, 655]],
   ['sof', 'София', 0.125, 'OTT', 0, [626, 684]],
   ['rum', 'Пловдив', 0.125, 'OTT', 1, [666, 684]],
@@ -326,14 +347,14 @@ const ROWS: Row[] = [
  * Показывается игроку, чтобы было видно, откуда берутся рекруты.
  */
 export const POPULATION: Record<RegionId, number> = {
-  fra: 1_900, orl: 1_900, lim: 1_800, pic: 2_300, loi: 1_600, poi: 1_300, lan: 900, tls: 800, rou: 500, rge: 700, prv: 850, nic: 90, cor: 160, lyo: 2_500, dau: 900, svy: 400, nmd: 2_200, bre: 2_200, gui: 1_200, gsc: 800, blg: 2_200, lie: 250, lmb: 250, lux: 300, rhl: 750, klv: 150, pfz: 700, als: 700, lor: 450, shm: 250, nan: 200, bur: 1_100, frc: 800, pie: 2_000, gen: 500, sar: 500,
-  spa: 300, man: 1_200, ocs: 1_100, leo: 500, nav: 500, ext: 500, and: 1_200, grn: 900, cat: 900, ara: 650, val: 1_220, mnr: 30, gal: 1_300, asu: 400, por: 1_000, opo: 1_600, ale: 400, gbr: 1_500, wsx: 2_300, mid: 2_000, ean: 1_300, nen: 400, yrk: 1_200, wls: 600, sco: 800, abe: 500, hig: 300, irl: 1_600, uls: 1_400, mun: 2_000, ned: 1_200, fri: 800,
-  wes: 500, old: 100, brw: 200, hes: 400, hdm: 300, thu: 1_000, bad: 800, fbg: 200, wur: 700, osw: 500, han: 500, brm: 400, mec: 400, bav: 1_000, aug: 600, obp: 600, frk: 1_100, sax: 750, lpz: 750, luz: 500, swi: 500, grb: 250, gva: 200, bsl: 300, zur: 450,
-  ita: 1_400, bgm: 600, prm: 700, bol: 900, ven: 2_000, flo: 450, pis: 350, sie: 300, rom: 1_050, anc: 950, nap: 3_000, apu: 1_000, cal: 900, sic: 1_600,
-  den: 350, jut: 370, grl: 10, sch: 120, hol: 150, nor: 250, opl: 200, ber: 250, tro: 120, nno: 80, ice: 50, swe: 500, got: 450, sma: 450, skn: 200, spo: 100, sve: 350, jmt: 180, nrl: 40, nbt: 30, fin: 200, tav: 120, hel: 130, sav: 230, vas: 110, oul: 50, lap: 10,
-  pru: 500, brb: 550, nmk: 350, enk: 350, ans: 350, pom: 250, klb: 250, sil: 1_150, usl: 750, glz: 100, wpr: 700, epr: 350, erm: 100, gum: 280, obl: 170, ppl: 350, plo: 250, kal: 400, poz: 900, bia: 600, mlt: 100, aut: 400, oen: 1_580, inn: 120, sty: 1_500, tir: 700, slz: 200, boh: 2_700, prg: 300, mor: 1_600, hun: 1_000, zad: 1_500, zat: 1_200, uzh: 250, ban: 900, svk: 1_950, tra: 1_700, ill: 150, ist: 120, dlm: 250, cro: 550, slv: 550, apo: 700, lub: 450, sdl: 350, apl: 1_200, ega: 850, ter: 500, sta: 450, buk: 150, suc: 100,
-  ost: 400, ltg: 150, kur: 400, est: 250, lit: 1_000, zmu: 800, bel: 600, grd: 450, pol: 250, vit: 500, mog: 700, ukr: 100, prl: 200, bct: 250, chk: 300, eli: 280, vln: 550, zhi: 350, pod: 550, vin: 450, lev: 800, chg: 400, sum: 300, slo: 350, bgd: 300, stb: 300, nov: 150, nik: 60, hrs: 50, kry: 200, ekt: 200, zap: 60, rus: 1_600, smo: 1_050, std: 450, yar: 750, vla: 650, tve: 1_000, krs: 1_500, tul: 1_300, tam: 700, vrn: 600, ryz: 900, spb: 250, ing: 450, psk: 700, nvg: 700, olo: 300, arh: 200, kol: 50, vlg: 550, vol: 1_200, vya: 1_000, niz: 1_400, srt: 1_500, sim: 800, ast: 400, don: 250, vgd: 150, kub: 60, stv: 80, kab: 80, dag: 80, gru: 300, ura: 1_600, orb: 1_200, sib: 1_200,
-  gre: 300, sal: 250, att: 150, pel: 300, bul: 950, rum: 350, sof: 250, thr: 200, dob: 150, ser: 450, kos: 250, mac: 200, bos: 600, hrz: 200, alb: 400, mng: 100, wal: 600, olt: 400, mol: 450, bes: 300, ott: 800, brs: 900, izm: 1_200, ana: 700, krm: 700, trb: 600, arm: 800, diy: 800, mes: 500, mos: 400, bsr: 250, has: 150,
+  fra: 1_900, orl: 1_900, lim: 1_800, pic: 1_300, art: 1_000, loi: 1_600, poi: 1_300, lan: 900, tls: 800, rou: 500, rge: 700, prv: 850, nic: 90, cor: 160, lyo: 2_500, dau: 900, svy: 400, nmd: 2_200, bre: 2_200, gui: 1_200, gsc: 800, blg: 2_200, lie: 250, lmb: 250, lux: 300, rhl: 750, klv: 150, pfz: 700, als: 700, lor: 450, shm: 250, nan: 200, bur: 1_100, frc: 800, pie: 2_000, gen: 500, sar: 500,
+  spa: 300, man: 1_200, ocs: 1_100, leo: 500, nav: 500, ext: 500, and: 1_200, grn: 900, cat: 900, ara: 650, val: 1_220, mnr: 30, gal: 1_300, asu: 400, por: 1_000, opo: 1_600, ale: 400, gbr: 1_500, wsx: 2_300, mid: 2_000, ean: 1_300, nen: 400, yrk: 1_200, wls: 600, sco: 800, abe: 500, hig: 300, irl: 1_600, uls: 1_400, mun: 2_000, ned: 950, nbr: 250, fri: 800,
+  wes: 500, old: 100, brw: 200, hes: 400, hdm: 300, thu: 1_000, bad: 800, fbg: 200, wur: 700, osw: 500, han: 420, brm: 200, lun: 280, mec: 400, bav: 1_000, aug: 600, obp: 600, frk: 1_100, sax: 750, lpz: 750, luz: 500, swi: 500, grb: 250, gva: 200, bsl: 300, zur: 450,
+  ita: 1_250, mtu: 150, bgm: 600, prm: 700, bol: 900, ven: 2_000, flo: 450, pis: 350, sie: 300, rom: 1_050, anc: 950, nap: 3_000, apu: 1_000, cal: 900, sic: 1_600,
+  den: 350, jut: 370, grl: 10, sch: 120, hol: 150, nor: 250, opl: 200, ber: 250, tro: 120, nno: 80, ice: 50, swe: 500, got: 380, sma: 415, gtl: 35, skn: 270, spo: 100, sve: 350, jmt: 50, hls: 130, nrl: 40, nbt: 30, fin: 200, tav: 120, hel: 130, sav: 230, vas: 110, oul: 50, lap: 10,
+  pru: 500, brb: 300, mgd: 300, nmk: 350, enk: 300, ans: 350, pom: 130, klb: 370, sil: 1_150, usl: 750, glz: 100, wpr: 700, epr: 350, erm: 100, gum: 280, obl: 170, ppl: 350, plo: 250, kal: 400, poz: 900, bia: 600, mlt: 100, aut: 400, oen: 1_580, inn: 120, sty: 1_500, tir: 700, slz: 200, boh: 2_700, prg: 300, mor: 1_600, hun: 1_000, zad: 1_050, gyr: 450, zat: 1_200, uzh: 250, ban: 900, svk: 1_950, tra: 1_700, ill: 150, ist: 120, dlm: 250, cro: 550, slv: 550, apo: 700, lub: 450, sdl: 350, apl: 1_200, ega: 850, ter: 500, sta: 450, buk: 150, suc: 100,
+  ost: 400, ltg: 150, kur: 400, est: 130, drp: 120, lit: 1_000, zmu: 800, bel: 600, grd: 450, pol: 250, vit: 500, mog: 700, ukr: 100, prl: 200, bct: 250, chk: 300, eli: 280, vln: 550, zhi: 350, pod: 550, vin: 450, lev: 800, chg: 400, sum: 300, slo: 350, bgd: 300, stb: 300, nov: 150, nik: 60, hrs: 50, kry: 200, ekt: 200, zap: 60, rus: 1_600, smo: 1_050, std: 450, yar: 750, vla: 650, tve: 1_000, krs: 1_500, tul: 1_300, tam: 700, vrn: 600, ryz: 900, spb: 250, ing: 200, ldg: 120, vyb: 130, psk: 700, nvg: 700, olo: 300, arh: 200, kol: 50, vlg: 550, vol: 1_200, vya: 1_000, niz: 1_400, srt: 1_500, sim: 800, ast: 400, don: 210, azv: 40, vgd: 150, kub: 60, stv: 80, kab: 80, dag: 80, gru: 300, ura: 1_600, orb: 1_200, sib: 1_200,
+  gre: 300, sal: 250, att: 150, pel: 200, krt: 100, bul: 950, rum: 350, sof: 250, thr: 200, dob: 150, ser: 450, kos: 250, mac: 200, bos: 600, hrz: 200, alb: 400, mng: 100, wal: 600, olt: 400, mol: 450, bes: 300, ott: 800, brs: 900, izm: 1_200, ana: 700, krm: 700, trb: 600, arm: 800, diy: 800, mes: 500, mos: 400, bsr: 250, has: 150,
   egy: 2_000, meg: 700, ueg: 800, lib: 30, sin: 40, pal: 300, syr: 1_200, hej: 800,
 };
 
@@ -345,10 +366,15 @@ export const STATES = statesJson as States;
 export const STATES_1756 = states1756 as States;
 const stateOf = (states: States) => Object.fromEntries(Object.entries(states).flatMap(([state, info]) => info.parts.map((id) => [id, state]))) as Record<RegionId, string>;
 /** В каком государстве земля лежит в каждом сценарии. */
-export const STATE_IN: Record<ScenarioId, Record<RegionId, string>> = { europe: stateOf(STATES), egypt: stateOf(STATES), seven: stateOf(STATES_1756) };
+/** Одно и то же для каждого сценария из `chapters.ts`. */
+const eachChapter = <T,>(make: (id: ChapterId) => T) => Object.fromEntries(CHAPTER_IDS.map((id) => [id, make(id)])) as Record<ChapterId, T>;
+export const STATE_IN: Record<ScenarioId, Record<RegionId, string>> = { europe: stateOf(STATES), egypt: stateOf(STATES), seven: stateOf(STATES_1756), ...eachChapter((id) => stateOf(CHAPTERS[id].states)) };
 export const STATE_OF = STATE_IN.europe;
-/** Названия всех государств обеих эпох: одинаковые ключи значат одно и то же государство. */
-export const STATE_NAMES: Record<string, string> = Object.fromEntries([STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])));
+/** Названия всех государств всех эпох: одинаковые ключи значат одно и то же государство. */
+export const STATE_NAMES: Record<string, string> = Object.fromEntries([
+  ...CHAPTER_IDS.flatMap((id) => Object.entries(CHAPTERS[id].later ?? {})),
+  ...[...CHAPTER_IDS.map((id) => CHAPTERS[id].states), STATES_1756, STATES].flatMap((states) => Object.entries(states).map(([id, { name }]) => [id, name])),
+]);
 /** Земля занята чужими войсками: у неё есть законный хозяин, и это не тот, кто в ней стоит. */
 export const occupied = (id: RegionId, owner: FactionId, era: ScenarioId = 'europe') => SCENARIOS[era].states[STATE_IN[era][id]].home !== owner;
 
@@ -377,7 +403,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['gbr', 'wsx'],
   ['ita', 'tir'],
   ['ita', 'pie'],
-  ['ita', 'ven'],
   ['nap', 'rom'],
   ['nap', 'apu'],
   ['nap', 'cal'],
@@ -399,7 +424,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['obp', 'frk'],
   ['sax', 'boh'],
   ['sax', 'sil'],
-  ['brm', 'mec'],
   ['han', 'thu'],
   ['han', 'wes'],
   ['pal', 'syr'],
@@ -485,20 +509,16 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['man', 'grn'],
   ['gbr', 'ean'],
   ['pru', 'brb'],
-  ['brb', 'han'],
   ['brb', 'mec'],
-  ['brb', 'thu'],
   ['brb', 'pom'],
   ['brb', 'wes'],
   ['sty', 'tir'],
   ['sty', 'slz'],
   ['sty', 'ven'],
-  ['sty', 'zad'],
   ['prl', 'chg'],
   ['vln', 'pol'],
   ['vln', 'ega'],
   ['ost', 'kur'],
-  ['ost', 'est'],
   ['ost', 'psk'],
   ['kur', 'lit'],
   ['kur', 'zmu'],
@@ -571,7 +591,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['hun', 'zat'],
   ['hun', 'ban'],
   ['zad', 'ban'],
-  ['zad', 'svk'],
   ['zat', 'ban'],
   ['zat', 'buk'],
   ['zat', 'svk'],
@@ -678,7 +697,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['wes', 'hes'],
   ['han', 'hes'],
   ['han', 'brm'],
-  ['brb', 'brm'],
   ['brm', 'wes'],
   ['bav', 'aug'],
   ['bav', 'obp'],
@@ -721,7 +739,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['boh', 'oen'],
   ['boh', 'prg'],
   ['bol', 'flo'],
-  ['bol', 'ita'],
   ['bol', 'ven'],
   ['brb', 'luz'],
   ['brm', 'hol'],
@@ -742,7 +759,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['oen', 'slz'],
   ['oen', 'sty'],
   ['oen', 'svk'],
-  ['oen', 'zad'],
   ['hol', 'wes'],
   ['apl', 'uzh'],
   ['ast', 'vgd'],
@@ -775,7 +791,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['hrs', 'zap'],
   ['jmt', 'nrl'],
   ['jmt', 'sve'],
-  ['jmt', 'swe'],
   ['jmt', 'tro'],
   ['kol', 'lap'],
   ['krs', 'sum'],
@@ -850,15 +865,11 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['thr', 'rum'],
   ['sof', 'rum'],
   ['svk', 'uzh'],
-  ['hel', 'ing'],
   ['ekt', 'stb'],
   ['stb', 'zap'],
   ['spb', 'ing'],
   ['psk', 'ing'],
-  ['olo', 'ing'],
   ['nvg', 'ing'],
-  ['vlg', 'ing'],
-  ['sav', 'ing'],
   ['als', 'bsl'],
   ['aug', 'zur'],
   ['bsl', 'frc'],
@@ -946,7 +957,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['vol', 'vya'],
   ['vya', 'yar'],
   // разрезы под границы 1756 года
-  ['ned', 'lie'],
   ['ned', 'klv'],
   ['fri', 'klv'],
   ['swi', 'svy'],
@@ -962,7 +972,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['prm', 'pis'],
   ['bgm', 'tir'],
   ['bgm', 'ven'],
-  ['enk', 'lpz'],
   ['enk', 'klv'],
   ['enk', 'old'],
   ['ans', 'aug'],
@@ -972,7 +981,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['ans', 'wur'],
   ['ans', 'frk'],
   ['brb', 'nmk'],
-  ['brb', 'lpz'],
   ['brb', 'brw'],
   ['nmk', 'poz'],
   ['nmk', 'luz'],
@@ -1020,7 +1028,6 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['blg', 'lie'],
   ['lie', 'lux'],
   ['lie', 'rhl'],
-  ['lmb', 'ned'],
   ['lmb', 'lie'],
   ['lmb', 'rhl'],
   ['lmb', 'klv'],
@@ -1065,6 +1072,56 @@ export const LAND_EDGES: [RegionId, RegionId][] = [
   ['klb', 'wpr'],
   ['hes', 'hdm'],
   ['vin', 'nik'],
+  ['art', 'blg'],
+  ['art', 'pic'],
+  ['azv', 'don'],
+  ['azv', 'kub'],
+  ['azv', 'stb'],
+  ['bgm', 'mtu'],
+  ['blg', 'nbr'],
+  ['bol', 'mtu'],
+  ['brb', 'lun'],
+  ['brb', 'mgd'],
+  ['brm', 'lun'],
+  ['brw', 'lun'],
+  ['brw', 'mgd'],
+  ['drp', 'est'],
+  ['drp', 'ost'],
+  ['drp', 'psk'],
+  ['gyr', 'hun'],
+  ['gyr', 'oen'],
+  ['gyr', 'slv'],
+  ['gyr', 'sty'],
+  ['gyr', 'svk'],
+  ['gyr', 'zad'],
+  ['han', 'lun'],
+  ['han', 'mgd'],
+  ['hel', 'vyb'],
+  ['hls', 'jmt'],
+  ['hls', 'nrl'],
+  ['hls', 'sve'],
+  ['hls', 'swe'],
+  ['ing', 'ldg'],
+  ['ing', 'vyb'],
+  ['ita', 'mtu'],
+  ['klv', 'nbr'],
+  ['ldg', 'nvg'],
+  ['ldg', 'olo'],
+  ['ldg', 'vlg'],
+  ['lie', 'nbr'],
+  ['lmb', 'nbr'],
+  ['lpz', 'mgd'],
+  ['lun', 'mec'],
+  ['lun', 'wes'],
+  ['luz', 'mgd'],
+  ['mgd', 'thu'],
+  ['mgd', 'wes'],
+  ['mtu', 'prm'],
+  ['mtu', 'ven'],
+  ['nbr', 'ned'],
+  ['olo', 'vyb'],
+  ['sav', 'vyb'],
+  ['spb', 'vyb'],
 ];
 
 /** Морские пути: через проливы и моря между ближайшими побережьями. */
@@ -1098,7 +1155,11 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['skn', 'spo'],
   ['swe', 'fin'],
   ['swe', 'est'],
-  ['sma', 'kur'],
+  ['sma', 'gtl'],
+  ['gtl', 'kur'],
+  ['sma', 'spo'],
+  ['sma', 'erm'],
+  ['est', 'ost'],
   ['hel', 'est'],
   // Бискайский залив и Западное Средиземноморье, с Балеарами, Корсикой и Сардинией
   ['bre', 'gal'],
@@ -1119,7 +1180,10 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
   ['apu', 'alb'],
   ['apu', 'gre'],
   ['sic', 'pel'],
-  ['pel', 'egy'],
+  ['pel', 'krt'],
+  ['krt', 'egy'],
+  ['krt', 'izm'],
+  ['krt', 'sic'],
   ['izm', 'att'],
   ['krm', 'egy'],
   ['ott', 'nov'],
@@ -1132,8 +1196,8 @@ export const SEA_EDGES: [RegionId, RegionId][] = [
 /** Союзы: возьми все их земли — и они провозглашаются сами. Земли из extra не обязательны, но занятые входят в союз. В Рейнский союз земли союзников входят и без захвата. */
 export const UNIONS: Record<UnionId, UnionInfo> = {
   warsaw: { name: 'Варшавское герцогство', parts: ['ppl', 'plo', 'kal', 'poz'], extra: ['bia', 'apo', 'lub', 'sdl'], bonus: 3 },
-  rhine: { name: 'Рейнский союз', parts: ['wes', 'old', 'brw', 'hes', 'hdm', 'thu', 'bad', 'fbg', 'wur', 'osw', 'han', 'brm', 'mec', 'bav', 'aug', 'obp', 'frk', 'sax', 'lpz', 'luz', 'tir'], extra: ['slz', 'enk', 'ans', 'spo'], withAllies: true, bonus: 7 },
-  italy: { name: 'Королевство Италия', parts: ['ita', 'bgm', 'prm', 'bol', 'ven', 'flo', 'pis', 'sie', 'rom', 'anc'], bonus: 3 },
+  rhine: { name: 'Рейнский союз', parts: ['wes', 'old', 'brw', 'hes', 'hdm', 'thu', 'bad', 'fbg', 'wur', 'osw', 'han', 'brm', 'lun', 'mec', 'bav', 'aug', 'obp', 'frk', 'sax', 'lpz', 'luz', 'tir'], extra: ['slz', 'enk', 'mgd', 'ans', 'spo'], withAllies: true, bonus: 7 },
+  italy: { name: 'Королевство Италия', parts: ['ita', 'mtu', 'bgm', 'prm', 'bol', 'ven', 'flo', 'pis', 'sie', 'rom', 'anc'], bonus: 3 },
 };
 export const UNION_IDS = Object.keys(UNIONS) as UnionId[];
 
@@ -1158,11 +1222,11 @@ export const OPEN_TO = ['PRU', 'AUT'];
 export const START_FRIENDS = ['ESP', 'BAV', 'WUR', 'BAD'];
 
 /** Столица Романа. В Египетском походе это Прованс: армия и флот стоят в Тулоне. */
-export const CAPITAL: Record<ScenarioId, RegionId> = { europe: 'fra', seven: 'fra', egypt: 'prv' };
+export const CAPITAL: Record<ScenarioId, RegionId> = { europe: 'fra', seven: 'fra', egypt: 'prv', ...eachChapter((): RegionId => 'fra') };
 /** Собственно Россия: зимой нападать сюда дорого, и над ней идёт снег. */
 export const WINTER_LANDS: RegionId[] = [
-  'rus', 'smo', 'std', 'yar', 'vla', 'tve', 'krs', 'tul', 'bgd', 'tam', 'vrn', 'ryz', 'spb', 'ing', 'psk', 'nvg', 'olo', 'arh', 'kol', 'vlg',
-  'vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'don', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru', 'ura', 'orb', 'sib',
+  'rus', 'smo', 'std', 'yar', 'vla', 'tve', 'krs', 'tul', 'bgd', 'tam', 'vrn', 'ryz', 'spb', 'ing', 'vyb', 'ldg', 'psk', 'nvg', 'olo', 'arh', 'kol', 'vlg',
+  'vol', 'vya', 'niz', 'srt', 'sim', 'ast', 'don', 'azv', 'vgd', 'kub', 'stv', 'kab', 'dag', 'gru', 'ura', 'orb', 'sib',
 ];
 /** Столицы держав: туда уходят нераспределённые рекруты. */
 export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
@@ -1177,19 +1241,27 @@ export const CAPITALS: Partial<Record<FactionId, RegionId>> = {
   POR: 'por',
   BOU: 'fra',
   POL: 'ppl',
+  MOS: 'rus',
+  ENG: 'gbr',
+  BRA: 'pru',
+  DNK: 'den',
+  NLD: 'ned',
+  SXN: 'sax',
 };
 /** Столица каждого государства, большого и малого: там на карте его флаг. */
 const seats = (states: States) =>
   Object.fromEntries(Object.entries(states).map(([state, { home, parts }]) => (home === 'NEU' ? [parts[0], state] : [CAPITALS[home]!, home]))) as Partial<Record<RegionId, Side>>;
 export const SEATS = seats(STATES);
-export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756) };
+export const SEATS_IN: Record<ScenarioId, Partial<Record<RegionId, Side>>> = { europe: SEATS, egypt: SEATS, seven: seats(STATES_1756), ...eachChapter((id) => ({ ...Object.fromEntries(CHAPTERS[id].powers.map((f) => [CAPITALS[f]!, f])), ...seats(CHAPTERS[id].states) })) };
 /** Города-столицы: провинция часто зовётся иначе. */
-export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон', BOU: 'Париж', POL: 'Варшава' };
+export const CAPITAL_CITY: Partial<Record<FactionId, string>> = { R: 'Париж', GBR: 'Лондон', AUT: 'Вена', PRU: 'Берлин', RUS: 'Петербург', ESP: 'Мадрид', OTT: 'Стамбул', SWE: 'Стокгольм', POR: 'Лиссабон', BOU: 'Париж', POL: 'Варшава', MOS: 'Москва', ENG: 'Лондон', BRA: 'Берлин', DNK: 'Копенгаген', NLD: 'Амстердам', SXN: 'Дрезден' };
 /** За кого можно играть в каждом сценарии. */
 export const PLAYABLE: Record<ScenarioId, FactionId[]> = {
   europe: ['R', 'GBR', 'AUT', 'PRU', 'RUS', 'ESP', 'OTT', 'SWE', 'POR'],
   seven: ['PRU', 'GBR', 'AUT', 'BOU', 'RUS', 'SWE', 'ESP', 'POR', 'POL', 'OTT'],
   egypt: ['R', 'OTT'],
+  // у кого в начале нет земель, за того не поиграешь: Португалия до 1640 года под Испанией
+  ...eachChapter((id) => CHAPTERS[id].powers.filter((f) => Object.values(CHAPTERS[id].states).some(({ home, parts }) => home === f && parts.length))),
 };
 
 /** Земли Египетского похода: Прованс с Тулоном, весь Египет, Палестина, Сирия, Мекка с Мединой и остальная Османская империя. */
@@ -1225,6 +1297,11 @@ export const SCENARIOS: Record<ScenarioId, ScenarioInfo> = {
     turns: LAST_TURN,
     view: { x: 200, y: 230, w: 620, h: 620 },
   },
+  ...eachChapter((id): ScenarioInfo => {
+    const { name, year, month, months, pace, powers, states, armies, history, view } = CHAPTERS[id];
+    const start = Object.fromEntries(REGION_IDS.map((x) => [x, { owner: states[STATE_IN[id][x]].home, troops: armies[x] ?? 0 }]));
+    return { name, year, month, months, pace, states, lands: REGION_IDS, goals: REGION_IDS, ai: powers, land: LAND_EDGES, sea: SEA_EDGES, start, turns: history.last, view };
+  }),
   egypt: {
     name: 'Египетский поход',
     year: 1798,
@@ -1308,6 +1385,19 @@ export const BALANCE = {
   capitalIncome: 0.5,
   /** Армия в окружении, без пути к столице: такая доля гибнет каждый ход, хотя бы один отряд… */
   cutOffLoss: 0.05,
+  /** Линия снабжения: какую долю силы отнимает каждая её земля — своя, союзная (или где пропускают), занятая в глубоком тылу, занятая рядом с врагом… */
+  supplyHome: 0.008,
+  supplyFriend: 0.02,
+  supplyRear: 0.015,
+  supplyOccupied: 0.05,
+  /** …и каждый морской отрезок. */
+  supplySea: 0.03,
+  /** Столица потеряна: сколько силы отнимают скудные склады на местах. */
+  supplyRefuge: 0.1,
+  /** Чужой хлеб: сколько отнимает линия от склада союзника. */
+  supplyAlly: 0.05,
+  /** Слабее этого армию даже самая длинная линия не сделает. */
+  supplyFloor: 0.45,
   /** …а остальные атакуют и обороняются только в такую силу. */
   cutOffPower: 0.75,
   /** Роман под управлением компьютера сильнее прочих: он главный соперник. */
@@ -1315,7 +1405,7 @@ export const BALANCE = {
   romanAiAttacks: 3,
   romanAiChance: 0.35,
   /** Прибавка к рекрутам остальных держав компьютера в Европе. */
-  foreignAiIncome: 1.05,
+  foreignAiIncome: 0.79,
   /** Вероятность, что держава, которая с Романом в мире, вступит в очередную коалицию. */
   coalitionJoin: 0.5,
   /** Сколько ходов после мира нельзя объявить войну. */
@@ -1336,6 +1426,8 @@ export const BALANCE = {
   claimStrength: [1.5, 1, 0.7],
   /** …а просит с запасом: от стольких требований можно отказаться. */
   claimSpare: 2,
+  /** Раз в столько ходов воюющая держава компьютера сама предлагает человеку мир, и не раньше чем через столько после начала войны. */
+  envoyEvery: 8,
   /** Для союза твоя армия должна быть не меньше армии общего врага, умноженной на это число. */
   allyStrength: 1,
   /** С какого размера тыловая армия компьютера идёт помогать союзнику. */
@@ -1365,6 +1457,8 @@ export const BALANCE = {
   courseRatio: 1.6,
   courseEdge: 2,
   courseLeast: 1.2,
+  /** Во сколько раз против живого игрока армия больше исторической в сценариях из `chapters.ts`. */
+  courseRally: 1.5,
   /** Сколько земель армия проходит за месяц по расписанию и сколько остаётся в столице. */
   courseMarch: 3,
   courseGuard: 1,

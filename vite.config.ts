@@ -11,7 +11,7 @@ const pwa = () =>
     // карта провинций большая: пусть она тоже работает без сети
     // skipWaiting: без него новая версия ждёт, пока закроют все вкладки с игрой, и обновление страницы не помогает
     // (плагин включает его сам, только если не задан injectRegister)
-    workbox: { skipWaiting: true, clientsClaim: true, maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, globPatterns: ['**/*.{js,css,html,woff,webp}'] },
+    workbox: { skipWaiting: true, clientsClaim: true, maximumFileSizeToCacheInBytes: 8 * 1024 * 1024, globPatterns: ['**/*.{js,css,html,woff,webp}'] },
     manifest: {
       name: 'Роман: Завоевание Европы',
       short_name: 'Роман',

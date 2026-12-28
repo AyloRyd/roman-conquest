@@ -6,6 +6,7 @@ import type { FactionId, GameState, RegionId, Side } from '../game/types';
 import { useMapView } from '../hooks/useMapView';
 import { atSea, groupPosts, posts } from '../map/armies';
 import type { Line } from '../map/pins';
+import { lineView } from '../game/supply';
 import { countryOps, friendly, groundOps, litOps } from '../map/scene';
 import type { Inset, Scene } from '../map/view';
 import { STANCE } from './Diplomacy';
@@ -29,8 +30,28 @@ function orders(game: GameState): Line[] {
 const wakes = (game: GameState): Line[] =>
   (game.landings ?? []).map((l) => ({ points: [...new Set([l.from, l.sea[0]])].map((id): readonly [number, number] => REGIONS[id].pos).concat([atSea(l)]), color: FACTIONS[l.owner].dark }));
 
+/** Линия снабжения армии: готовые куски сплошные, стройка — пунктиром. Или дорога, которую игрок прокладывает. */
+type Supplied = { f: FactionId; id: RegionId; path?: RegionId[]; via?: RegionId[] };
+function supplyLines(game: GameState, { f, id, path, via }: Supplied): Line[] {
+  const at = (ids: RegionId[]) => ids.map((x) => REGIONS[x].pos);
+  if (via) return [...(path ? [{ points: at(path), supply: 'gap' as const }] : []), ...via.map((x) => ({ points: at([x, x]), supply: 'mark' as const }))];
+  const view = lineView(game, f, id);
+  if (!view) return [];
+  const { now, plan } = view;
+  const lines: Line[] = now ? [{ points: at(now), supply: 'on' }] : [];
+  if (plan) {
+    const { head, tail } = plan;
+    lines.unshift(
+      { points: at(plan.path.slice(Math.max(0, head - 1), tail + 1)), supply: 'gap' },
+      { points: at(plan.path.slice(0, head)), supply: 'part' },
+      { points: at(plan.path.slice(tail)), supply: 'part' },
+    );
+  }
+  return lines.filter(({ points }) => points.length > 1);
+}
+
 /** Всё, что видно на карте в этой партии. `diplomacy` — чьими глазами раскрашен режим отношений; null — обычная карта. */
-function sceneOf(game: GameState, bare: boolean, diplomacy: Side | null, country: Side | null): Scene {
+function sceneOf(game: GameState, bare: boolean, diplomacy: Side | null, country: Side | null, supply: Supplied | null): Scene {
   return {
     ground: groundOps(game, diplomacy),
     lit: !diplomacy ? litOps(game) : country ? countryOps(game, diplomacy, country) : [],
@@ -38,7 +59,7 @@ function sceneOf(game: GameState, bare: boolean, diplomacy: Side | null, country
     groups: bare ? [] : groupPosts(game),
     pick: !!diplomacy,
     routes: bare ? [] : seaRoutes(game).map(([a, b]) => ({ points: [REGIONS[a].pos, REGIONS[b].pos] })),
-    orders: bare || diplomacy ? [] : [...wakes(game), ...orders(game)],
+    orders: bare || diplomacy ? [] : [...wakes(game), ...(supply ? supplyLines(game, supply) : orders(game))],
     snow: isWinter(game) && lands(game).some((id) => WINTER_LANDS.includes(id)),
     active: lands(game),
   };
@@ -60,16 +81,18 @@ interface Props {
   onToggleDiplo: () => void;
   /** Страна, выбранная в этом режиме. */
   country: Side | null;
+  /** Чью линию снабжения показать; тогда стрелок похода нет. */
+  supply: Supplied | null;
   /** Сколько карты закрыто боковой панелью. */
   inset: Inset;
 }
 
-export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, diplo, onToggleDiplo, country, inset }: Props) {
+export function GameMap({ game, bare, onToggleBare, onTap, onOpenLog, viewer, diplo, onToggleDiplo, country, supply, inset }: Props) {
   // выбрали страну — карта показывает её союзников и врагов, а не мои
   const mine = viewer ?? 'R';
   const diplomacy = diplo ? (country ?? mine) : null;
   const box = useRef<HTMLDivElement>(null);
-  const scene = useMemo(() => sceneOf(game, bare, diplomacy, country), [game, bare, diplomacy, country]);
+  const scene = useMemo(() => sceneOf(game, bare, diplomacy, country, supply), [game, bare, diplomacy, country, supply]);
   const map = useMapView(box, scene, scenario(game).view, inset, (id) => !bare && onTap(id));
   const news = game.log.find((entry) => entry.kind !== 'turn');
 

@@ -1,6 +1,7 @@
 
 import { NEIGHBORS, REGION_IDS, WINTER_LANDS } from './data';
 import { atWar, defence, forbidden, sideOf, troopsOf } from './diplomacy';
+import { pockets, resistance } from './supply';
 import { apply, assault, canMarch, crossing, isWinter, draftRoom, marchSize, newGame, ownedBy, routes } from './engine';
 import type { Action, GameState, RegionId } from './types';
 
@@ -93,7 +94,9 @@ export function botGame(seed: number) {
       for (let tries = 0; tries < 6 && !s.over && canMarch(s, id); tries++) {
         const target = foes(id).find((n) => !WINTER_LANDS.includes(n) || !isWinter(s));
         if (!target) break;
-        const enough = () => marchSize(s, id) > defence(s, target, 'R') * 1.1 + 1;
+        const rations = pockets(s);
+        // силу своей армии и чужой обороны игрок видит на карте
+        const enough = () => marchSize(s, id) * rations('R').power(id) > resistance(s, target, 'R', rations) * 1.1 + 1;
         if (s.share !== 'half') act({ type: 'cycleAmount' });
         if (!enough() && id !== 'fra') act({ type: 'cycleAmount' });
         if (!enough()) break;
@@ -110,7 +113,8 @@ export function botGame(seed: number) {
       const all = assault(plan)?.from ?? [];
       const out = all.filter((id) => id === 'fra' || (crossing(s, id, target) && landFoe(id)));
       const from = all.filter((id) => !out.includes(id));
-      if (from.length < 2 || from.reduce((sum, id) => sum + marchSize(plan, id), 0) <= defence(s, target, 'R') * 1.1 + 1) continue;
+      const rations = pockets(s);
+      if (from.length < 2 || from.reduce((sum, id) => sum + marchSize(plan, id) * rations('R').power(id), 0) <= resistance(s, target, 'R', rations) * 1.1 + 1) continue;
       if (s.share !== 'all') act({ type: 'cycleAmount' });
       act(tap(target));
       for (const region of out) act({ type: 'aside', region });

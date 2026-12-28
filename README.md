@@ -1,6 +1,6 @@
 # Roman: The Conquest of Europe
 
-**Version 2.18.1**
+**Version 2.21.0**
 
 **Play:** https://roman-conquest.pages.dev
 
@@ -16,7 +16,7 @@ zoom in or tap the label and it flies apart into provinces. When enemies stand i
 Close up only countries are named, next to their capitals; tap a province to read its name in the panel.
 The game itself is in Russian.
 
-292 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
+305 provinces of 25 states in 1803, from Ireland to Mecca. A turn is a month. An attack across the sea takes two turns: the landing force first puts to sea, where everyone can see it,
 and goes ashore on the next turn unless it is called back. Three unions proclaim themselves once Roman holds all of their lands (allied lands count for the Confederation of the Rhine) and give extra
 recruits every turn while they last: the Duchy of Warsaw (Prussian Poland; Austrian Poland is optional and joins once taken), the Kingdom of Italy (Milan, Bologna, Venice, Tuscany, Rome, Ancona) and the Confederation of the Rhine
 (Germany, Bavaria, Saxony, Hanover; the Prussian enclaves and Swedish Pomerania are optional and join once taken). While the Confederation lasts, Roman also drafts troops in the lands of its minor allied members, such as Bavaria, Baden and Württemberg, and gets their recruits.
@@ -27,13 +27,14 @@ To raise recruits, tap your province, set the number with the slider and press "
 Half of a beaten garrison retreats to a neighbouring friendly land, unless the province was ordered to stand to the death: then all of it falls, but the attacker pays more. With nowhere to retreat, it always stands.
 Attackers have an order too: by default they fall back and save half of the army when the assault fails; told to fight to the end, they all die in a failed attack, but kill more, and a garrison ordered to retreat gives way sooner.
 
-Armies need supplies: a path from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An allied power feeds its guests too, and the lands of its friend that it can reach, as long as its own supplies get there. An army with neither and an enemy next to it is encircled and gets a red mark on the close-up map:
-part of it dies every turn, it attacks and defends a quarter weaker, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
+Every army is fed by a supply line: a chain of provinces from the capital through your own lands, those of allies or of anyone who lets you through, or by sea. An allied power feeds its guests too, and the lands of its friend that it can reach.
+The longer the line, the weaker the army: the number next to its strength (×0,85) is the share that counts in battle. Your own provinces cost under a percent each, occupied ones near the enemy five. Select an army and press "Показать линию снабжения" (show the supply line) to see it on the map, and "Проложить самому" (lay it yourself) to choose its route; otherwise it follows the army and moves to a better road on its own.
+Cut the line and the army is encircled, even if another road exists: the line has to be laid again, growing from both surviving ends at the speed of a march. Until they meet, a part of the army dies every turn, it attacks and defends a quarter weaker still, and its province can only raise its own recruits. If the capital is taken or besieged alone, the richest remaining part of the country feeds the army (`src/game/supply.ts`).
 
 **Diplomacy:** every power and every minor state is a side of its own, at war, at peace or allied with each of the others. The game opens in the last
 spring of the Peace of Amiens: the great wars are still ahead. You can only attack a side you are at war with; declaring war pulls in the allies of both sides, peace brings
 an eighteen-turn truce, armies cross allied lands (and neutral ones that agree to it; the German states outside the French alliance let Prussia and Austria through from the start) and may stay in allied lands to defend them together, land taken back from an enemy returns to an allied lawful owner while the whole army that freed it stays there as a guest, and neutral powers may join a coalition against Roman. A neutral country that was conquered comes back to the map once an enemy of the conqueror retakes at least half of its provinces: it gets them back and grants the liberator the right of passage.
-Peace is made with the whole enemy alliance at once, or with one country. The talks are drawn on a map of both sides that zooms and drags: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back. An enemy that is not losing demands lands of yours, outlined in red; click one to refuse it. Another player can answer with terms of their own. A land can be lent to an allied power, recruits included.
+Peace is made with the whole enemy alliance at once, or with one country. The talks are drawn on a map of both sides that zooms and drags: the lands you occupy are marked from the start, and you may demand more (the computer gives up a few at most) or hand some back. An enemy that is not losing demands lands of yours, outlined in red; click one to refuse it. It asks for what the powers really fought over (`src/game/designs.ts`): occupied land back first, its own and that of third countries, then the borders of 1789 from France, Silesia or Bohemia between Austria and Prussia, Hungary between the Ottomans and Austria; only when there is nothing of the kind, rich lands at the border. Once history has turned, computer powers at war with you also send envoys with such terms from time to time, and answer your counter-terms at once. Another player can answer with terms of their own. A land can be lent to an allied power, recruits included.
 A button in the top left corner of the map lists your wars: the troops of both sides and the share of land you have taken (green) or lost (red) since each war began. Peace is offered there too, even to a country you hold entirely: keep its lands or hand some back and it returns to the map.
 A power that loses its capital loses part of its army at once and half of its recruits until it is retaken.
 In 1803 any of the nine powers can be played alone too; without a human Roman the computer leads France. Once history has turned, the player wins when all of Europe belongs to him and his allies. The map has a diplomacy mode: it shows your friends and enemies, and a tap there picks a whole country instead of one province and repaints the map with that country's own friends and enemies.
@@ -46,6 +47,12 @@ Attack before your time, take a wrong province or keep one you should have lost,
 Ten powers can be played, each with its own aim. While the people at the table fight the war as it was, the computer does the same: it declares wars, takes and leaves provinces and makes peace on the dates in `src/game/seven.ts`, and "Штаб" (headquarters) tells you what your power is expected to do next.
 Start a war that never was, take a wrong province, make an early peace or miss your part, and history turns: from then on every power fights by the situation (`src/game/history.ts`). Battles are still decided by troops and luck, so left alone the computer reaches the historical peace in 80–95% of the games.
 
+**The Thirty Years' War and the Deluge** (1618–1660): from the Defenestration of Prague in May 1618 to the Peace of Oliva, 169 turns of three months each, twelve powers to play. White Mountain, Gustavus Adolphus landing in Germany, the sack of Magdeburg, the Peace of Westphalia, Khmelnytsky's rising,
+the Swedish Deluge in Poland and Charles X marching over the ice to Copenhagen come on the dates in `src/game/thirty.ts`; the borders are in `src/game/states1618.json`.
+
+**The Great Northern War and the Spanish Succession** (1700–1721): two great wars on one map, from the Saxons before Riga in February 1700 to the Peace of Nystad, 260 turns of a month each, thirteen powers to play. Peter I and his allies fight Charles XII while the rest of Europe fights over Spain:
+Narva, the founding of Petersburg, Blenheim, Poltava, the Pruth, Gangut, Belgrade (`src/game/north.ts`, borders in `src/game/states1700.json`). In both, the computer follows history while the players do, and once it turns, everyone is on their own.
+
 **Egyptian campaign** (1798): a separate mode on the same map. Sail from Toulon, take Egypt, Palestine and Syria in
 18 turns. On the way: the Battle of the Pyramids, Nelson burning the fleet at Aboukir (no more reinforcements from
 France), the Rosetta Stone, the plague in Jaffa, the fortress of Acre and an Ottoman landing.
@@ -54,7 +61,7 @@ Mecca and Medina are optional: across the Red Sea from Egypt, they add recruits.
 sails home for 18 Brumaire.
 
 **Online multiplayer:** create a room, send the link, everyone picks a power (Roman, Britain, Austria, Prussia,
-Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan; in the Seven Years' War, any of its ten powers), the computer plays the rest. Players move in turn,
+Russia, Spain or the Ottomans; in Egypt, Roman or the Sultan; in the older wars, any of their powers), the computer plays the rest. Players move in turn,
 then the computer. The last power standing, or an alliance of players that holds all of Europe, wins. Peace and alliance offers
 to another player can be answered out of turn. The server runs the same engine,
 so moves are checked there, and a player who reloads the page or loses the connection comes back to the same game.
@@ -139,7 +146,7 @@ The site finds the server through `VITE_SERVER_URL` at build time (set in `deplo
 `npm run map` turns `tools/map/regions1800.geojson` into the SVG outlines in `src/assets/map1800.json`.
 The borders themselves are built by `tools/map/build_regions.py <data folder> tools/map/regions1800.geojson` (needs `shapely` and `numpy`).
 The cuts inside the old lands (capitals, governorates, half-regions) live in `tools/map/splits.py`; `tools/map/lines.py` draws the lines along rivers.
-The borders of 1756 are cut by `tools/map/seven.py`, called from there: 28 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves both eras; who owns what in 1756 is in `src/game/states1756.json`.
+The borders of 1756 are cut by `tools/map/seven.py`, called from there: 41 provinces such as Ermland, Polish Livonia, Limburg, Glatz or Savoy, so that one map serves all the eras; who owns what in 1756 is in `src/game/states1756.json`.
 To change only the cuts, run `python3 tools/map/splits.py <data folder> <old.geojson> tools/map/regions1800.geojson`: it takes about half a minute.
 `<old.geojson>` is the borders before the cuts: `git show e4a1c5f:tools/map/regions1800.geojson`.
 The folder must contain `world_1800.geojson`, `countries50.geojson` and `land50.geojson` (world-atlas `countries-50m` and `land-50m` converted to GeoJSON)

@@ -79,7 +79,7 @@ const EMOJI: Record<string, IconName> = {
   '🕊': 'olive', '🤝': 'rings', '💚': 'rings', '💔': 'broken', '🚪': 'gate', '🏴': 'flag', '🏳': 'flag', '🚩': 'flag', '📨': 'letter', '✋': 'close',
   '👑': 'crown', '🦅': 'eagle', '👥': 'people', '📈': 'recruits', '🗺': 'map', '🏛': 'castle', '📜': 'scroll', '💬': 'chat', '📖': 'book', '🔔': 'bell',
   '⏳': 'hourglass', '🏆': 'trophy', '🎖': 'medal', '💾': 'save', '⛵': 'ship', '🐫': 'pyramid', '🏝': 'palm', '🕌': 'mosque', '🌐': 'globe', '❄': 'snow',
-  '🌸': 'spring', '☀': 'summer', '🍂': 'autumn', '⚠': 'warn', '📡': 'wifi', '🧠': 'mind', '🔢': 'recruits', '🔁': 'repeat', '⏭': 'skip', '🏠': 'castle', '👁': 'eye',
+  '✂': 'broken', '📏': 'link', '🧵': 'edit', '🌸': 'spring', '☀': 'summer', '🍂': 'autumn', '⚠': 'warn', '📡': 'wifi', '🧠': 'mind', '🔢': 'recruits', '🔁': 'repeat', '⏭': 'skip', '🏠': 'castle', '👁': 'eye',
 };
 const LEAD = /^(\p{Extended_Pictographic})\uFE0F?\s*/u;
 

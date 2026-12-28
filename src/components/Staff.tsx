@@ -2,6 +2,7 @@ import { BALANCE, CAPITAL_CITY, FACTIONS, REGIONS, SCENARIOS, UNION_IDS, UNIONS 
 import { allied, atWar, defence, livingSides, relation, sideName, sideOf, truceLeft, troopsOf } from '../game/diplomacy';
 import { capitalLost, coalitionTarget, fleetLost, goalsTaken, lands, monthAt, neighbors, ownedBy, scenario, turnsLeft } from '../game/engine';
 import { men, menShort } from '../game/men';
+import { chapterOf } from '../game/chapters';
 import type { Step } from '../game/course';
 import { aimMet, historyOf, onCourse, tasksOf, warsAhead } from '../game/history';
 import type { FactionId, GameState, RegionId } from '../game/types';
@@ -203,7 +204,7 @@ export function Staff({ game, viewer }: { game: GameState; viewer: FactionId | n
   return (
     <div className="staff">
       {game.scenario !== 'egypt' && <Course game={game} f={f} />}
-      {game.scenario === 'seven' || (game.scenario === 'europe' && onCourse(game)) ? null : game.scenario === 'egypt' ? (
+      {game.scenario === 'seven' || chapterOf(game.scenario) || (game.scenario === 'europe' && onCourse(game)) ? null : game.scenario === 'egypt' ? (
         <section>
           <h5>
             <Icon name="target" /> Цели похода <b>{goalsTaken(game)} из {goals.length}</b>
