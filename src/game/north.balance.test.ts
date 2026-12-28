@@ -17,4 +17,4 @@ it(`Северная война и испанское наследство бе�
   console.log(`как в истории: ${historic} из ${GAMES}`, why);
   expect(historic / GAMES).toBeGreaterThanOrEqual(0.8);
   expect(historic / GAMES).toBeLessThanOrEqual(0.95);
-}, 600_000);
+}, 1_200_000);

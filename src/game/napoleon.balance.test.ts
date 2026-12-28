@@ -15,4 +15,4 @@ it(`Наполеоновские войны без игрока кончаютс
   console.log(`как в истории: ${historic} из ${GAMES}`);
   expect(historic / GAMES).toBeGreaterThanOrEqual(0.8);
   expect(historic / GAMES).toBeLessThanOrEqual(0.95);
-}, 600_000);
+}, 1_200_000);

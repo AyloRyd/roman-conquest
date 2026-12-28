@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
       },
     ],
     // в CI компьютер вчетверо медленнее: партии, которые здесь играются за секунду, там не укладывались в пять
-    test: { testTimeout: 30_000 },
+    test: { testTimeout: 120_000 },
     build: { outDir: single ? 'dist-single' : 'dist' },
   };
 });
